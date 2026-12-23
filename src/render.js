@@ -11,7 +11,9 @@
   var SPRITE_DRAW = {
     // width in tiles (height follows image aspect); anchor = bottom centre
     townhall: 3.6, house: 2.5, house2: 2.5, shrine: 2.45, farm: 3.3,
-    watchtower: 2.0, tree: 1.7, tree2: 1.65, pine: 1.45,
+    watchtower: 2.0, granary: 2.3, sawmill: 3.1, smithy: 2.5,
+    market: 3.2, tavern: 3.1, barracks: 3.1, well: 1.9, library: 2.4,
+    tree: 1.7, tree2: 1.65, pine: 1.45,
     rock: 1.35, iron: 1.35, gold: 1.35
   };
   // v1.1 animated character sheets (KayKit, CC0 — see CREDITS.md).
@@ -389,6 +391,54 @@
       }
     }
 
+    // ---- planned streets + plaza (v1.2 village planner) ----
+    // Dirt streets the planner sites buildings against: plaza in front
+    // of each town hall, main street south, cross street, plus a worn
+    // door path from every building toward its street.
+    if (SC.ai && SC.ai.villageLayout && tilePx > 10) {
+      for (var vi = 0; vi <= (state.rivals || []).length; vi++) {
+        var layout = SC.ai.villageLayout(state, vi);
+        var drawStreetTile = function (tx2, ty2, plazaTile) {
+          if (tx2 < x0 || tx2 > x1 || ty2 < y0 || ty2 > y1) return;
+          var ii = ty2 * m.w + tx2;
+          if (!state.explored[ii] || m.terrain[ii] === T.WATER) return;
+          var px2 = sx(tx2 * TILE), py2 = sy(ty2 * TILE);
+          ctx.fillStyle = plazaTile ? '#c9a86a' : '#bd9c5f';
+          ctx.fillRect(px2 - 0.5, py2 - 0.5, tilePx + 1, tilePx + 1);
+          ctx.fillStyle = 'rgba(120,92,52,0.35)';
+          var hv = m.variant[ii];
+          ctx.fillRect(px2 + tilePx * ((hv % 5) / 6 + 0.1),
+                       py2 + tilePx * (((hv >> 3) % 5) / 6 + 0.1),
+                       Math.max(1.5, tilePx * 0.09), Math.max(1.5, tilePx * 0.09));
+          ctx.fillRect(px2 + tilePx * (((hv >> 5) % 5) / 6 + 0.1),
+                       py2 + tilePx * (((hv >> 2) % 5) / 6 + 0.1),
+                       Math.max(1.5, tilePx * 0.07), Math.max(1.5, tilePx * 0.07));
+        };
+        Object.keys(layout.plaza).forEach(function (k) {
+          var p2 = k.split(','); drawStreetTile(+p2[0], +p2[1], true);
+        });
+        Object.keys(layout.street).forEach(function (k) {
+          var p2 = k.split(','); drawStreetTile(+p2[0], +p2[1], false);
+        });
+        // Door paths: worn dirt from each front door, two tiles south.
+        SC.buildings.list(state, vi).forEach(function (b) {
+          if (b.type === 'farm') return;
+          var doorX = b.x + Math.floor(b.w / 2);
+          for (var step = 0; step < 2; step++) {
+            var dty = b.y + b.h + step;
+            if (doorX < x0 || doorX > x1 || dty < y0 || dty > y1) continue;
+            var di2 = dty * m.w + doorX;
+            if (!state.explored[di2] || m.terrain[di2] === T.WATER) continue;
+            ctx.fillStyle = 'rgba(201,168,106,' + (step === 0 ? 0.85 : 0.45) + ')';
+            ctx.beginPath();
+            ctx.ellipse(sx((doorX + 0.5) * TILE), sy((dty + 0.5) * TILE),
+                        tilePx * 0.42, tilePx * 0.30, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        });
+      }
+    }
+
     // Nodes being worked right now (tree shake / rock jitter).
     var workedNodes = {};
     state.peasants.forEach(function (p) {
@@ -571,6 +621,19 @@
           ctx.fillRect(bcx - tw3 / 2 - 5, bbase - tilePx * 2.2 - 16, tw3 + 10, 16);
           ctx.fillStyle = '#ffd34d';
           ctx.fillText('Your village', bcx, bbase - tilePx * 2.2);
+        }
+        if (CFG.NEW_BUILDINGS.indexOf(b.type) >= 0 && tilePx >= 20) {
+          // v1.2 buildings carry a small name chip so their purpose
+          // reads at phone zoom without tapping each one.
+          var blabel = CFG.BUILDINGS[b.type].icon + ' ' + b.name;
+          ctx.font = 'bold 11px system-ui, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+          var btw = ctx.measureText(blabel).width;
+          var bly = bbase - tilePx * (b.type === 'well' ? 1.55 : 2.05);
+          ctx.fillStyle = 'rgba(0,0,0,0.62)';
+          ctx.fillRect(bcx - btw / 2 - 5, bly - 15, btw + 10, 16);
+          ctx.fillStyle = '#ffe9a8';
+          ctx.fillText(blabel, bcx, bly);
         }
         if (selected && selected.kind === 'building' && selected.id === b.id) {
           ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 2.5;

@@ -1,4 +1,4 @@
-# SHRINE & CROWN — Stage 6 · v1.1.1 Visual (complete)
+# SHRINE & CROWN — Stage 6 · v1.2 Buildings (complete)
 
 A 2D top-down god simulation for the web browser. You are the god. You
 watch over a small civilization — **you never control anyone directly.**
@@ -12,7 +12,7 @@ rebellion, and rival villages with trade, alliances and war.
 
 ## Play it
 
-Open `index.html` (or `~/workspace/Shrine-and-Crown-v1.1.1.html`) in
+Open `index.html` (or `~/workspace/Shrine-and-Crown-v1.2.html`) in
 any browser — phone or desktop. It is one self-contained file: no
 server, no CDN, no dependencies, works from `file://`.
 
@@ -102,6 +102,40 @@ starts that specific world directly.
   | 🛤️ Trade Roads | Caravan payment +20% |
   | 🏯 Fortification | Watchtower sight +3, strength per tower up |
 
+- **Buildings (v1.2).** Beyond house/farm/watchtower the king can now
+  decree eight civic buildings (caps 1–2, mid-game costs, traits bend
+  the choice — greedy→market/granary, warlike→barracks/smithy,
+  kind→tavern/well, pious→library). Every effect is real:
+
+  | Building | Cost | Cap | Effect |
+  |---|---|---|---|
+  | 🏚️ Granary | 60w 30s | 2 | Food soft-cap 240→+180 each; spoilage above cap halved per granary |
+  | 🪚 Sawmill | 70w 20s | 1 | Wood hauls +30% village-wide |
+  | ⚒️ Smithy | 50w 40s 10i | 1 | Militia strength +25%; stone/iron/gold hauls +25% (needs iron found) |
+  | 🧺 Market | 60w 20s 3g | 1 | Trade payment +25%; +1 gold/day dues |
+  | 🍺 Tavern | 70w 20s | 1 | Happiness +7, unrest eases, travelers likelier to join |
+  | 🛡️ Barracks | 70w 40s | 1 | Militia cap +2, muster twice as fast, strength +8% |
+  | 🪣 Well | 20w 40s | 2 | Disease ×0.65 each, fire save +25%, happiness +3 each |
+  | 📖 Library | 55w 30s 4g | 1 | Research 45% faster (needs pop 8+) |
+
+  Food above the soft cap spoils at 10%/day of the excess (early game
+  unchanged: starting food is 120). Rival villages build them too,
+  with the same effects on their economy/strength/happiness/research.
+  Your counsel can point at a missing building in calm prayers; crisis
+  prayers stay on-crisis. The King tab lists every building owned,
+  its effect, cost, and the king's next likely build.
+- **Village planner (v1.2).** Buildings are sited by a zoned planner,
+  not scattered: town hall + shrine anchor the centre, a plaza is kept
+  clear in front of the town hall, a main street runs north–south with
+  an east–west cross street (drawn as dirt streets with door paths).
+  Civic buildings (market/tavern/library/granary) hug the centre,
+  houses cluster in a neighbourhood with the well central to them,
+  farms form contiguous fields on fertile land at the edge, the
+  sawmill sits at the forest edge, and smithy/barracks/watchtower
+  guard the perimeter. Buildings front onto streets where they can,
+  keep a 1-tile alley gap, align into blocks, and expansion grows
+  outward in rings. Rival towns use the same planner. Existing
+  buildings from old saves never move.
 - **Saga.** The King tab keeps the story so far: reigns, births/deaths,
   wars won/lost, trades, counsel followed/half/ignored/silence,
   influence axes, explored %.
@@ -186,7 +220,9 @@ arts by day 25 (lazy kings may know none; that is who they are).
 6. ✅ Balancing, saving/loading, research and polish
 7. ✅ **v1.1 Visual** — animated KayKit characters visibly doing their
    jobs (chop/mine/harvest/build/carry/fight/pray), toon+outline world
-   restyle, work particles ← this build
+   restyle, work particles
+8. ✅ **v1.2 Buildings** — 8 new buildable buildings + zoned village
+   planner (plaza, main street, neighbourhoods) ← this build
 
 ## Project layout
 
@@ -196,7 +232,7 @@ shrine-and-crown/
   blender/make_characters.py ← KayKit rig → animated sprite sheets
   blender/make_world.py   ← Blender models → building/nature sprites
   blender/make_sprites.py ← original Stage 1 sprite script (superseded)
-  assets/sprites/*.png    ← 15 PNGs: 12 world sprites + char/king/militia sheets
+  assets/sprites/*.png    ← 23 PNGs: 20 world sprites + char/king/militia sheets
   assets/kaykit/LICENSE.txt ← KayKit CC0 license (see CREDITS.md)
   src/
     config.js    tuning numbers, building defs, terrain/node codes
@@ -226,6 +262,8 @@ shrine-and-crown/
     test_stage5.js  placement, growth, diplomacy, war, long sims
     test_stage6.js  save round-trip, research effects, balance harness
     test_visual.js  animation mapping, frame clock, sheets, v1.0 saves
+    test_buildings.js 8 buildings, planner zoning, effects, balance
+    cdp_buildings.js  grown-village + King-panel screenshots
     cdp_visual.js   staged job/battle/rival scenes at phone size
     cdp_shots.js    headless-Chrome screenshots + console-error check
     cdp_interact.js headless UI taps incl. save/load + reload-continue
@@ -240,7 +278,7 @@ Android file viewer.
 ## Rebuild & verify
 
 ```bash
-python3 build.py   # also writes ~/workspace/Shrine-and-Crown-v1.1.1.html
+python3 build.py   # also writes ~/workspace/Shrine-and-Crown-v1.2.html
 node tests/test_stage1.js   # 44 checks
 node tests/test_stage2.js   # 21 checks
 node tests/test_stage3.js   # 29 checks

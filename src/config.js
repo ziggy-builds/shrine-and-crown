@@ -1,10 +1,10 @@
 /* SHRINE & CROWN — config.js
-   All tuning numbers in one place. Stage 6: balancing, saving, research & polish (final). */
+   All tuning numbers in one place. v1.2: building expansion. */
 (function () {
   'use strict';
   var SC = (typeof window !== 'undefined' ? window : globalThis).SC =
     (typeof window !== 'undefined' ? window : globalThis).SC || {};
-  SC.VERSION = 'SHRINE & CROWN — Stage 6 · v1.1.1 Visual';
+  SC.VERSION = 'SHRINE & CROWN — Stage 6 · v1.2 Buildings';
   SC.CFG = {
     MAP_W: 96, MAP_H: 96, TILE: 32,
     DAY_SECONDS: 90,               // one in-game day at 1x
@@ -22,12 +22,47 @@
     // (greedy hoards, generous shares) — see king.js computeMods.
     STOCK_TARGETS: { food: 140, wood: 100, stone: 55, iron: 35, gold: 25 },
     BUILDINGS: {
-      townhall: { name: 'Town Hall', w: 3, h: 2, cost: {}, buildSeconds: 0, housing: 0 },
-      house:    { name: 'House',     w: 2, h: 2, cost: { wood: 40, stone: 10 }, buildSeconds: 42, housing: 4 },
-      shrine:   { name: 'Shrine',    w: 2, h: 2, cost: {}, buildSeconds: 0, housing: 0 },
-      farm:     { name: 'Farm',      w: 3, h: 2, cost: { wood: 30 }, buildSeconds: 24, housing: 0 },
-      watchtower:{ name: 'Watchtower', w: 2, h: 2, cost: { wood: 50, stone: 30 }, buildSeconds: 52, housing: 0 }
+      townhall: { name: 'Town Hall', icon: '🏛️', w: 3, h: 2, cost: {}, buildSeconds: 0, housing: 0,
+                  effect: 'Heart of the village; gatherers haul here.' },
+      house:    { name: 'House', icon: '🏠', w: 2, h: 2, cost: { wood: 40, stone: 10 }, buildSeconds: 42, housing: 4, cap: 10,
+                  effect: 'Houses 4 people.' },
+      shrine:   { name: 'Shrine', icon: '⛩️', w: 2, h: 2, cost: {}, buildSeconds: 0, housing: 0,
+                  effect: 'Where the king prays — and you may answer.' },
+      farm:     { name: 'Farm', icon: '🌾', w: 3, h: 2, cost: { wood: 30 }, buildSeconds: 24, housing: 0, cap: 4,
+                  effect: 'Farmers harvest food here.' },
+      watchtower:{ name: 'Watchtower', icon: '🗼', w: 2, h: 2, cost: { wood: 50, stone: 30 }, buildSeconds: 52, housing: 0, cap: 2,
+                  effect: 'Pushes back fog; adds village strength and safety.' },
+      // v1.2 expansion: mid-game buildings, caps 1-2, real effects
+      // consumed via SC.buildings.effects() below.
+      granary:  { name: 'Granary', icon: '🏚️', w: 2, h: 2, cost: { wood: 60, stone: 30 },
+                  buildSeconds: 58, housing: 0, cap: 2, goal: 'content',
+                  effect: 'Food soft-cap +180 each; spoilage above the cap is halved per granary.' },
+      sawmill:  { name: 'Sawmill', icon: '🪚', w: 3, h: 2, cost: { wood: 70, stone: 20 },
+                  buildSeconds: 62, housing: 0, cap: 1, goal: 'grow',
+                  effect: 'Woodcutters haul 30% more wood per trip (village-wide).' },
+      smithy:   { name: 'Smithy', icon: '⚒️', w: 2, h: 2, cost: { wood: 50, stone: 40, iron: 10 },
+                  buildSeconds: 68, housing: 0, cap: 1, goal: 'defend', prereq: 'iron discovered',
+                  effect: 'Militia strength +25%; stone/iron/gold hauls +25%. Needs iron discovered.' },
+      market:   { name: 'Market', icon: '🧺', w: 3, h: 2, cost: { wood: 60, stone: 20, gold: 3 },
+                  buildSeconds: 60, housing: 0, cap: 1, goal: 'grow',
+                  effect: 'Trade caravans bring 25% more payment; +1 gold/day in market dues.' },
+      tavern:   { name: 'Tavern', icon: '🍺', w: 3, h: 2, cost: { wood: 70, stone: 20 },
+                  buildSeconds: 64, housing: 0, cap: 1, goal: 'content',
+                  effect: 'Happiness +7, unrest eases; travelers more likely to join.' },
+      barracks: { name: 'Barracks', icon: '🛡️', w: 3, h: 2, cost: { wood: 70, stone: 40 },
+                  buildSeconds: 74, housing: 0, cap: 1, goal: 'defend',
+                  effect: 'Militia cap +2, recruits muster twice as fast, strength +8%.' },
+      well:     { name: 'Well', icon: '🪣', w: 2, h: 2, cost: { wood: 20, stone: 40 },
+                  buildSeconds: 44, housing: 0, cap: 2, goal: 'content',
+                  effect: 'Disease catches/spreads less; fires far likelier to be saved; happiness +3 each.' },
+      library:  { name: 'Library', icon: '📖', w: 2, h: 2, cost: { wood: 55, stone: 30, gold: 4 },
+                  buildSeconds: 72, housing: 0, cap: 1, goal: 'grow', prereq: 'population 8+',
+                  effect: 'Research runs 45% faster. Needs population 8+.' }
     },
+    NEW_BUILDINGS: ['granary', 'sawmill', 'smithy', 'market',
+                    'tavern', 'barracks', 'well', 'library'],
+    FOOD_SOFT_CAP: 240,           // spoilage above this without a granary
+    FOOD_SPOIL_PER_DAY: 0.10,     // fraction of the excess lost per day
     PLANNER: { maxFarms: 3, maxHouses: 7, maxWatchtowers: 1, tickSeconds: 1 },
     // Stage 4 people: 1 in-game day = 1 year of age. Population is
     // capped for performance; houses/farms caps rise with growth.
@@ -49,6 +84,55 @@
     RIVALS: { COUNT: 3, GRACE_DAYS: 4, DECISION_MIN_DAYS: 1.05,
               DECISION_MAX_DAYS: 2.0, MAX_PARTIES: 10,
               AGENTS_PER_VILLAGE: 5, POP_CAP: 34 }
+  };
+  // ---------- building helpers (v1.2) ----------
+  // idx 0 = player, 1..3 = rivals. Effects only count finished,
+  // standing buildings (hp > 40, same rule as housing).
+  function buildingsList(state, idx) {
+    if (!idx) return state.buildings || [];
+    return (state.rivalBuildings || []).filter(function (b) {
+      return b.owner === idx;
+    });
+  }
+  function buildingCount(state, idx, type, doneOnly) {
+    return buildingsList(state, idx).filter(function (b) {
+      return b.type === type && (!doneOnly || b.done);
+    }).length;
+  }
+  function buildingWorking(state, idx, type) {
+    return buildingsList(state, idx).filter(function (b) {
+      return b.type === type && b.done &&
+             (b.hp === undefined || b.hp > 40);
+    }).length;
+  }
+  function buildingEffects(state, idx) {
+    var n = function (t) { return buildingWorking(state, idx, t); };
+    var granaries = n('granary'), wells = n('well');
+    return {
+      granary: granaries, sawmill: n('sawmill'), smithy: n('smithy'),
+      market: n('market'), tavern: n('tavern'), barracks: n('barracks'),
+      well: wells, library: n('library'),
+      foodCap: SC.CFG.FOOD_SOFT_CAP + granaries * 180,
+      spoilMul: Math.pow(0.5, granaries),
+      woodYield: n('sawmill') ? 1.30 : 1,
+      mineYield: n('smithy') ? 1.25 : 1,
+      militiaStrength: (n('smithy') ? 1.25 : 1) * (n('barracks') ? 1.08 : 1),
+      militiaCapBonus: n('barracks') ? 2 : 0,
+      tradeMul: n('market') ? 1.25 : 1,
+      goldPerDay: n('market') ? 1 : 0,
+      happiness: (n('tavern') ? 7 : 0) + wells * 3,
+      unrestEase: n('tavern') ? 6 : 0,
+      diseaseMul: Math.pow(0.65, wells),
+      fireSaveBonus: wells ? 0.25 : 0,
+      researchMul: n('library') ? 1.45 : 1
+    };
+  }
+  SC.buildings = {
+    list: buildingsList, count: buildingCount, working: buildingWorking,
+    has: function (state, idx, type) {
+      return buildingWorking(state, idx, type) > 0;
+    },
+    effects: buildingEffects
   };
   // Terrain codes
   SC.T = { GRASS: 0, FERTILE: 1, WATER: 2, SAND: 3 };

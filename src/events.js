@@ -105,11 +105,12 @@
     var resist = SC.people.traitMod(p, 'resist', 1);
     // Stage 6 herbalism: harder to catch, quicker to shake off.
     var herb = SC.research && SC.research.has(state, 'herbalism');
+    var wellMul = SC.buildings.effects(state, 0).diseaseMul; // v1.2 well
     if (!quiet && !state.rng.chance(clamp(0.85 * resist *
-        (herb ? 0.55 : 1), 0.08, 1))) return false;
+        (herb ? 0.55 : 1) * wellMul, 0.05, 1))) return false;
     p.sick = true;
     p.sickT = CFG.DAY_SECONDS * state.rng.range(1.2, 2.4) * resist *
-      (herb ? 0.55 : 1);
+      (herb ? 0.55 : 1) * (wellMul < 1 ? 0.8 : 1);
     p.task = null; p.carry = null; p.job = 'Sick';
     p.idleReason = 'sick in bed';
     return true;
@@ -134,8 +135,8 @@
   }
   function evFire(state) {
     var candidates = state.buildings.filter(function (b) {
-      return b.done && (b.type === 'house' || b.type === 'farm' ||
-                        b.type === 'watchtower');
+      return b.done && b.type !== 'townhall' && b.type !== 'shrine' &&
+             b.type !== 'well'; // stone well does not burn
     });
     if (!candidates.length) return evHarvest(state);
     var b = state.rng.pick(candidates);
@@ -145,7 +146,8 @@
       for (var x = b.x - 4; x <= b.x + b.w + 3; x++)
         if (x >= 0 && y >= 0 && x < m.w && y < m.h &&
             m.terrain[y * m.w + x] === SC.T.WATER) waterNear = true;
-    b.hp = waterNear ? 55 : 32;
+    b.hp = (waterNear ? 55 : 32) +
+      (SC.buildings.has(state, 0, 'well') ? 18 : 0); // bucket line
     b.burningUntil = state.time + 20;
     var ev = startActive(state, 'fire',
       { buildingId: b.id, buildingType: b.type, waterNear: waterNear });
@@ -170,7 +172,8 @@
     if (!b) { endActive(state, ev); return; }
     b.burningUntil = 0;
     var savedChance = (ev.data.waterNear ? 0.72 : 0.34) +
-                      (ev.data.helped ? 0.25 : 0);
+                      (ev.data.helped ? 0.25 : 0) +
+                      SC.buildings.effects(state, 0).fireSaveBonus;
     if (state.rng.chance(savedChance)) {
       b.hp = 72;
       log(state, '🧯 The fire is beaten back! The ' + b.name.toLowerCase() +
@@ -235,9 +238,11 @@
     var pop = SC.economy.population(state);
     var housing = SC.economy.housingCap(state);
     var ev = { kind: 'travelers', title: EVENT_DEFS.travelers.title };
-    if (housing - pop >= 1 && state.stock.food > 55 &&
+    var tavern = SC.buildings.has(state, 0, 'tavern');
+    if (housing - pop >= 1 && state.stock.food > (tavern ? 40 : 55) &&
         pop < CFG.PEOPLE.POP_CAP) {
-      var n = housing - pop >= 2 && state.rng.chance(0.45) ? 2 : 1;
+      var n = housing - pop >= 2 &&
+        state.rng.chance(tavern ? 0.7 : 0.45) ? 2 : 1;
       var names = [];
       for (var i = 0; i < n; i++) names.push(SC.people.addTraveler(state).name);
       log(state, '🧭 TRAVELERS arrive seeking a home. ' + names.join(' and ') +
@@ -552,7 +557,8 @@
           var spreadChance = (ev.data.quarantine ? 0.10 : 0.34) *
                              Math.min(1, sickCount / 2) *
                              (SC.research &&
-                              SC.research.has(state, 'herbalism') ? 0.5 : 1);
+                              SC.research.has(state, 'herbalism') ? 0.5 : 1) *
+                             SC.buildings.effects(state, 0).diseaseMul;
           if (sickCount > 0 && state.rng.chance(spreadChance)) {
             var healthy = state.peasants.filter(function (p) { return !p.sick; });
             if (healthy.length) {

@@ -683,6 +683,13 @@
       diplomacy: SC.rivals ? SC.rivals.snapshotData(state) : null,
       stats: state.stats, exploredTiles: explored,
       research: SC.research ? SC.research.snapshotData(state) : null,
+      buildings: (function () {
+        var out = {};
+        Object.keys(CFG.BUILDINGS).forEach(function (t) {
+          out[t] = SC.buildings.count(state, 0, t, true);
+        });
+        return out;
+      })(),
       saga: SC.ui.sagaData ? SC.ui.sagaData(state) : null,
       save: SC.save ? { autosave: SC.save.autosaveSummary(),
                         slots: SC.save.allSlotSummaries(),

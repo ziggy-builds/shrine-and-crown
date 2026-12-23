@@ -221,7 +221,9 @@
     var militia = state.peasants.filter(function (q) { return q.militia; }).length;
     var threat = state.diplomacy ? state.diplomacy.threatLevel : 0;
     var safety = 54 + Math.min(26, towers * 13) +
-      Math.min(18, militia * 3.2) - threat * 17 -
+      Math.min(18, militia * 3.2) +
+      (SC.buildings.has(state, 0, 'barracks') ? 5 : 0) +
+      Math.min(6, SC.buildings.working(state, 0, 'well') * 3) - threat * 17 -
       (v ? v.trauma : 0) -
       (SC.events && SC.events.hasActive(state, 'bandits') ? 22 : 0) -
       (SC.events && SC.events.hasActive(state, 'disease') ? 8 : 0) -
@@ -283,6 +285,10 @@
     var healthPart = Math.round((p.health - 82) * 0.22) + (p.sick ? -16 : 0);
     parts.push([healthPart, p.sick ? 'Sick and suffering'
                              : healthPart >= 0 ? 'Healthy' : 'Poorly']);
+    var amenityPart = SC.buildings.effects(state, 0).happiness;
+    if (amenityPart) parts.push([amenityPart,
+      SC.buildings.has(state, 0, 'tavern')
+        ? 'Ale and laughter at the tavern' : 'Clean well-water nearby']);
     var moralePart = Math.round(v.morale);
     if (state.time < p.griefUntil) moralePart -= 14;
     parts.push([moralePart, moralePart >= 0 ? 'Village spirits are high'
@@ -331,6 +337,7 @@
     if (foodDays(state) < 0.45) t += 16;
     else if (foodDays(state) < 1) t += 7;
     if (pop > housing) t += Math.min(18, (pop - housing) * 4);
+    t -= SC.buildings.effects(state, 0).unrestEase; // tavern soothes
     if (state.time < state.celebrateUntil) t -= 10;
     if (state.time < v.feastUntil) t -= 14;
     if (state.time < v.crackdownUntil) t -= 18; // fear keeps streets quiet…

@@ -27,18 +27,18 @@
     pious:      { name: 'Pious', icon: '🙏', epithet: 'the Pious',
       desc: 'Visits your shrine often and trusts in you. Faith runs high.',
       goals: { grow: -4, defend: 0, content: 10 }, faith: 34,
-      mods: { idleScout: 0.9, shrine: 0.50, decree: { shrine: 3.4, rest: 1.3, fortify: 0.7, research: 1.5 },
+      mods: { idleScout: 0.9, shrine: 0.50, decree: { build_library: 2.2, build_well: 1.4, build_tavern: 0.7,  shrine: 3.4, rest: 1.3, fortify: 0.7, research: 1.5 },
               stock: { food: 1.08 } } },
     stubborn:   { name: 'Stubborn', icon: '🪨', epithet: 'the Unyielding',
       desc: 'Decides slowly and sticks to a decree long after needs change.',
       goals: { grow: 2, defend: 8, content: -6 }, faith: -8,
-      mods: { decision: 1.65, decree: { shrine: 0.7 } } },
+      mods: { decision: 1.65, decree: { build_granary: 1.2, build_barracks: 1.2,  shrine: 0.7 } } },
     greedy:     { name: 'Greedy', icon: '🪙', epithet: 'the Gilded',
       desc: 'Hoards food, wood and stone. Rest is wasted time; stores are wealth.',
       goals: { grow: 14, defend: 6, content: -16 }, faith: -6,
       mods: { idleScout: 0.85, decision: 0.9, pace: 1.05,
               stock: { food: 1.30, wood: 1.70, stone: 2.10 },
-              decree: { stockpile_stone: 2.0, stockpile_wood: 1.8, mine_gold: 2.3, mine_iron: 1.4, research: 1.25,
+              decree: { build_market: 2.6, build_granary: 2.0, build_sawmill: 1.5, build_library: 1.1, build_tavern: 0.6,  stockpile_stone: 2.0, stockpile_wood: 1.8, mine_gold: 2.3, mine_iron: 1.4, research: 1.25,
                         stockpile_food: 1.5, rest: 0.22, shrine: 0.5,
                         build_house: 0.7 } } },
     kind:       { name: 'Kind', icon: '💛', epithet: 'the Kind',
@@ -46,7 +46,7 @@
       goals: { grow: -2, defend: -6, content: 26 }, faith: 8,
       mods: { idleScout: 0.8, pace: 0.96, restBreak: 0.30, shrine: 0.16,
               stock: { food: 1.22, wood: 0.9, stone: 0.8 },
-              decree: { rest: 2.3, stockpile_food: 1.7, build_farm: 1.4, raise_militia: 0.35, mine_gold: 0.6,
+              decree: { build_tavern: 2.2, build_well: 2.0, build_granary: 1.4, build_barracks: 0.4, build_smithy: 0.6,  rest: 2.3, stockpile_food: 1.7, build_farm: 1.4, raise_militia: 0.35, mine_gold: 0.6,
                         fortify: 0.45, stockpile_stone: 0.6 } } },
     warlike:    { name: 'Warlike', icon: '⚔️', epithet: 'the Blade',
       desc: 'Fortifies early, raises watchtowers, scouts for threats.',
@@ -54,14 +54,14 @@
       mods: { idleScout: 1.6, decision: 0.85, pace: 1.08, scout: [12, 32],
               stock: { wood: 1.35, stone: 1.9, food: 1.05 },
               caps: { watchtower: 1 },
-              decree: { fortify: 2.8, scout: 1.8, stockpile_stone: 1.9, raise_militia: 2.7, mine_iron: 2.1, research: 1.15,
+              decree: { build_barracks: 2.6, build_smithy: 2.2, build_market: 0.7, build_tavern: 0.6,  fortify: 2.8, scout: 1.8, stockpile_stone: 1.9, raise_militia: 2.7, mine_iron: 2.1, research: 1.15,
                         rest: 0.45, shrine: 0.6 } } },
     cautious:   { name: 'Cautious', icon: '🛡️', epithet: 'the Careful',
       desc: 'Big food buffer before building; scouts stay close to home.',
       goals: { grow: -10, defend: 16, content: 8 }, faith: 5,
       mods: { idleScout: 0.6, decision: 1.25, scout: [7, 17], shrine: 0.14,
               stock: { food: 1.42, wood: 1.25, stone: 1.35 },
-              decree: { stockpile_food: 1.9, build_farm: 1.3, scout: 0.55, raise_militia: 1.5,
+              decree: { build_granary: 2.0, build_well: 1.8, build_barracks: 1.3, build_market: 0.8,  stockpile_food: 1.9, build_farm: 1.3, scout: 0.55, raise_militia: 1.5,
                         build_house: 0.65, fortify: 1.3 } } },
     paranoid:   { name: 'Paranoid', icon: '👁️', epithet: 'the Watchful',
       desc: 'Sees enemies in every fog bank. Walls, towers, constant scouting.',
@@ -69,7 +69,7 @@
       mods: { idleScout: 1.7, decision: 0.8, scout: [11, 30], shrine: 0.20,
               stock: { food: 1.15, wood: 1.3, stone: 2.2 },
               caps: { watchtower: 1 },
-              decree: { fortify: 3.1, scout: 2.1, stockpile_stone: 2.1, raise_militia: 2.5, mine_iron: 1.7,
+              decree: { build_barracks: 2.2, build_smithy: 1.8, build_well: 1.3, build_tavern: 0.5,  fortify: 3.1, scout: 2.1, stockpile_stone: 2.1, raise_militia: 2.5, mine_iron: 1.7,
                         rest: 0.35 } } },
     ambitious:  { name: 'Ambitious', icon: '🏰', epithet: 'the Builder',
       desc: 'Building sprees, more houses, scouts ranging far. Never satisfied.',
@@ -77,7 +77,7 @@
       mods: { idleScout: 1.9, decision: 0.75, pace: 1.06, scout: [17, 44],
               stock: { wood: 1.45, stone: 1.3, food: 1.05 },
               caps: { farm: 1, house: 2, watchtower: 1 },
-              decree: { build_house: 2.4, build_farm: 1.7, scout: 1.9, mine_gold: 1.6, raise_militia: 1.45, research: 1.5,
+              decree: { build_market: 1.8, build_library: 1.7, build_sawmill: 1.6, build_barracks: 1.4, build_granary: 1.3, build_tavern: 1.2,  build_house: 2.4, build_farm: 1.7, scout: 1.9, mine_gold: 1.6, raise_militia: 1.45, research: 1.5,
                         fortify: 1.5, rest: 0.55 } } },
     lazy:       { name: 'Lazy', icon: '😴', epithet: 'the Idle',
       desc: 'Long naps between rare decrees. The village drifts; rest is policy.',
@@ -85,7 +85,7 @@
       mods: { idleScout: 0.55, decision: 2.7, pace: 0.88, restBreak: 0.35, shrine: 0.05,
               scout: [8, 20],
               stock: { food: 0.85, wood: 0.72, stone: 0.7 },
-              decree: { rest: 2.6, build_house: 0.45, build_farm: 0.6, raise_militia: 0.3, mine_iron: 0.5, mine_gold: 0.5, research: 0.35,
+              decree: { build_granary: 0.45, build_sawmill: 0.45, build_smithy: 0.45, build_market: 0.45, build_barracks: 0.45, build_well: 0.45, build_library: 0.45, build_tavern: 1.3,  rest: 2.6, build_house: 0.45, build_farm: 0.6, raise_militia: 0.3, mine_iron: 0.5, mine_gold: 0.5, research: 0.35,
                         fortify: 0.3, scout: 0.5, stockpile_stone: 0.55 } } },
     industrious:{ name: 'Industrious', icon: '🔨', epithet: 'the Tireless',
       desc: 'Constant decrees, constant building, brisk pace. Idle hands offend him.',
@@ -93,7 +93,7 @@
       mods: { idleScout: 1.25, decision: 0.45, pace: 1.12,
               stock: { wood: 1.35, stone: 1.4, food: 1.1 },
               caps: { farm: 1, house: 1 },
-              decree: { build_house: 1.9, build_farm: 1.8, fortify: 1.4, mine_iron: 1.7, mine_gold: 1.5, research: 1.7,
+              decree: { build_sawmill: 2.0, build_smithy: 1.8, build_granary: 1.6, build_market: 1.5, build_library: 1.5, build_barracks: 1.4, build_well: 1.4, build_tavern: 1.1,  build_house: 1.9, build_farm: 1.8, fortify: 1.4, mine_iron: 1.7, mine_gold: 1.5, research: 1.7,
                         stockpile_wood: 1.5, stockpile_stone: 1.4,
                         rest: 0.4 } } },
     generous:   { name: 'Generous', icon: '🎁', epithet: 'the Generous',
@@ -101,14 +101,14 @@
       goals: { grow: 0, defend: -8, content: 30 }, faith: 10,
       mods: { idleScout: 0.8, pace: 0.97, restBreak: 0.4, shrine: 0.18,
               stock: { food: 1.28, wood: 0.8, stone: 0.65 },
-              decree: { rest: 2.9, stockpile_food: 1.6, build_farm: 1.4, mine_gold: 0.45, raise_militia: 0.55,
+              decree: { build_tavern: 2.4, build_well: 1.6, build_market: 1.4, build_granary: 1.3,  rest: 2.9, stockpile_food: 1.6, build_farm: 1.4, mine_gold: 0.45, raise_militia: 0.55,
                         stockpile_stone: 0.5, fortify: 0.4 } } },
     cruel:      { name: 'Cruel', icon: '⛓️', epithet: 'the Iron-Fisted',
       desc: 'No rest, driven pace, grumbling peasants. The work gets done.',
       goals: { grow: 12, defend: 14, content: -30 }, faith: -12,
       mods: { idleScout: 1.15, decision: 0.9, pace: 1.20, restBreak: 0, shrine: 0.03,
               stock: { food: 0.9, wood: 1.25, stone: 1.5 },
-              decree: { rest: 0.04, stockpile_stone: 1.6, fortify: 1.8, raise_militia: 1.9, mine_iron: 1.5,
+              decree: { build_barracks: 2.0, build_smithy: 1.7, build_tavern: 0.35, build_well: 0.6,  rest: 0.04, stockpile_stone: 1.6, fortify: 1.8, raise_militia: 1.9, mine_iron: 1.5,
                         stockpile_wood: 1.5, shrine: 0.35 } } }
   };
   var TRAIT_IDS = Object.keys(TRAITS);
@@ -153,7 +153,16 @@
     raise_militia:   { label: 'Raise the militia', icon: '⚔️', goal: 'defend' },
     rest:            { label: 'Rest & celebrate', icon: '🎉', goal: 'content' },
     shrine:          { label: 'Pray at the shrine', icon: '🙏', goal: 'content' },
-    research:        { label: 'Research & study', icon: '📚', goal: 'grow' }
+    research:        { label: 'Research & study', icon: '📚', goal: 'grow' },
+    // v1.2 building expansion decrees.
+    build_granary:   { label: 'Build a granary', icon: '🏚️', goal: 'content', build: 'granary' },
+    build_sawmill:   { label: 'Build a sawmill', icon: '🪚', goal: 'grow', build: 'sawmill' },
+    build_smithy:    { label: 'Build a smithy', icon: '⚒️', goal: 'defend', build: 'smithy' },
+    build_market:    { label: 'Build a market', icon: '🧺', goal: 'grow', build: 'market' },
+    build_tavern:    { label: 'Build a tavern', icon: '🍺', goal: 'content', build: 'tavern' },
+    build_barracks:  { label: 'Build barracks', icon: '🛡️', goal: 'defend', build: 'barracks' },
+    build_well:      { label: 'Dig a well', icon: '🪣', goal: 'content', build: 'well' },
+    build_library:   { label: 'Build a library', icon: '📖', goal: 'grow', build: 'library' }
   };
 
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
@@ -362,11 +371,22 @@
   }
   function caps(state) {
     var k = state.king, P = SC.CFG.PLANNER;
-    return {
+    var out = {
       farm: Math.min(4, P.maxFarms + k.mods.caps.farm),
       house: Math.min(10, P.maxHouses + k.mods.caps.house),
       watchtower: Math.min(2, P.maxWatchtowers + k.mods.caps.watchtower)
     };
+    SC.CFG.NEW_BUILDINGS.forEach(function (t) {
+      out[t] = SC.CFG.BUILDINGS[t].cap;
+    });
+    return out;
+  }
+  // Prerequisites for the v1.2 buildings (player village).
+  function buildingAvailable(state, type) {
+    if (type === 'smithy') return !!(state.discovered && state.discovered.iron);
+    if (type === 'library')
+      return SC.economy.population(state) >= 8;
+    return true;
   }
   // Stock targets scale with population (Stage 4 growth): a village of
   // 18 needs deeper stores than a village of 6.
@@ -472,19 +492,79 @@
     // Stage 6 research: steady background ambition, never above a
     // crisis. A half-finished study pulls him back to finish it.
     need.research = 0;
+    var studyActive = false;
     if (SC.research && SC.research.available(state, 0).length) {
-      need.research = state.day < 2 ? 0.16 : state.day < 5 ? 0.38 : 0.62;
+      need.research = state.day < 2 ? 0.22 : state.day < 5 ? 0.58 : 0.92;
       var rsNow = SC.research.researchOf(state, 0);
-      if (rsNow.current && rsNow.progress > 0) need.research += 0.44;
+      if (rsNow.current && rsNow.progress > 0) {
+        need.research += 0.85; studyActive = true;
+      }
       if (rsNow.nudge) need.research += 0.30;
       if (s.food < 45 || unrest > 55) need.research *= 0.25;
       if (underConstruction) need.research *= 0.7;
     }
+    // v1.2 buildings: mid-game ambitions. Essentials (food/roofs)
+    // still outrank them in a crisis; traits bend the choice hard.
+    var knownRivals = (state.rivals || []).filter(function (r) {
+      return r.discovered;
+    }).length;
+    var diseaseNow = SC.events && SC.events.hasActive(state, 'disease');
+    SC.CFG.NEW_BUILDINGS.forEach(function (type) {
+      var id = 'build_' + type;
+      var have = countType(state, type);
+      if (have >= cap[type] || !buildingAvailable(state, type)) {
+        need[id] = 0; return;
+      }
+      var n = 0;
+      if (type === 'granary')
+        n = have ? (s.food > 340 ? 0.55 : 0.10)
+                 : 0.34 + (s.food > 170 ? 0.48 : 0) + (farms >= 2 ? 0.22 : 0);
+      else if (type === 'sawmill')
+        n = pop >= 8 ? 0.58 + (stockFrac(state, 'wood') < 0.9 ? 0.28 : 0) : 0.12;
+      else if (type === 'smithy')
+        n = 0.68 + threat * 0.55 + (militia > 0 ? 0.22 : 0);
+      else if (type === 'market')
+        n = (knownRivals ? 0.98 : 0.34) + (pop >= 9 ? 0.22 : 0);
+      else if (type === 'tavern')
+        n = pop >= 9 ? 0.52 + unrest / 130 + (avgHappy < 65 ? 0.30 : 0) : 0.10;
+      else if (type === 'barracks')
+        n = pop >= 9 ? 0.78 + threat * 0.95 + (militia > 0 ? 0.15 : 0) : 0.10;
+      else if (type === 'well')
+        n = have ? (pop >= 14 ? 0.38 : 0.08)
+                 : 0.56 + (diseaseNow ? 0.65 : 0) + (pop >= 11 ? 0.18 : 0);
+      else if (type === 'library') {
+        var rsLib = SC.research ? SC.research.researchOf(state, 0) : null;
+        n = rsLib && rsLib.known.length >= 8 ? 0.05
+          : 1.05 + (rsLib && rsLib.current ? 0.22 : 0);
+      }
+      if (state.day < 3) n *= type === 'well' ? 0.5 : 0.22;
+      if ((type === 'smithy' || type === 'barracks') && pop < 7) n *= 0.45;
+      // Diminishing appetite: each civic building owned makes the
+      // next one less urgent than research/rest/essentials.
+      var ownedNew = 0;
+      SC.CFG.NEW_BUILDINGS.forEach(function (t2) { ownedNew += countType(state, t2); });
+      n *= 1 / (1 + ownedNew * 0.16);
+      if (studyActive) n *= 0.7; // he finishes the study first
+      if (s.food < 45 || housing - pop <= 0) n *= 0.32; // essentials first
+      // Can't pay yet? Still decree-able (gather first), just less urgent.
+      var cost = SC.CFG.BUILDINGS[type].cost;
+      var affordFrac = 1;
+      Object.keys(cost).forEach(function (r) {
+        affordFrac = Math.min(affordFrac, (s[r] || 0) / cost[r]);
+      });
+      if (affordFrac < 0.5) n *= 0.55;
+      else if (affordFrac < 1) n *= 0.8;
+      need[id] = n;
+    });
     if (underConstruction) { // one site at a time; gather meanwhile
       need.build_farm *= 0.15; need.build_house *= 0.15; need.fortify *= 0.3;
+      SC.CFG.NEW_BUILDINGS.forEach(function (type) {
+        need['build_' + type] *= 0.15;
+      });
     }
 
     var best = null;
+    var scores = {};
     Object.keys(DECREES).forEach(function (id) {
       var def = DECREES[id];
       if (need[id] <= 0) return;
@@ -499,10 +579,12 @@
                k.decreeHistory.indexOf(id) >= 0)
         score *= 0.62; // variety: he ruled on that recently
       score *= rng.range(0.86, 1.16);
+      scores[id] = score;
       if (!best || score > best.score)
         best = { id: id, label: def.label, icon: def.icon, score: score,
                  need: need[id], traitW: traitW };
     });
+    k.lastScores = scores; // UI: next likely build, no extra rng draws
     best.why = whyText(state, best);
     return best;
   }
@@ -559,7 +641,15 @@
           ? 'the village must learn ' + SC.research.TECHS[id].name +
             ' — ' + SC.research.TECHS[id].desc.toLowerCase()
           : 'knowledge is a wall no raider can climb';
-      })()
+      })(),
+      build_granary: 'the harvest rots without dry storage — a granary keeps food sound',
+      build_sawmill: 'a sawmill turns trees into timber far faster',
+      build_smithy: 'a smithy means sharper spears and better tools',
+      build_market: 'a market makes every caravan pay richer dues',
+      build_tavern: 'a tavern gives the people somewhere to laugh — and travelers a reason to stay',
+      build_barracks: 'barracks mean more spears, mustered faster',
+      build_well: 'clean water fights sickness and fire alike',
+      build_library: 'a library makes every study fly'
     }[choice.id];
     var driver = drivingTrait(k, choice.id);
     return needWhy + (driver ? ' — ' + TRAIT_WHY[driver] + '.' : '.');
@@ -638,6 +728,7 @@
     DECREES: DECREES, generate: generate, applyTraits: applyTraits,
     validTraitSet: validTraitSet, oppositeOf: oppositeOf,
     traitNames: traitNames, has: has, caps: caps,
+    buildingAvailable: buildingAvailable,
     chooseDecree: chooseDecree, issueDecree: issueDecree, setTraits: setTraits,
     tickBrain: tickBrain, updateMood: updateMood, tickFaith: tickFaith,
     stockTarget: stockTarget, responsiveness: responsiveness

@@ -60,7 +60,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const seedAfter = await evl('window.__SC.state.seed');
   check('New World reseeds', seedAfter !== seedBefore, seedBefore + ' -> ' + seedAfter);
   check('new world village intact',
-    await evl('window.__SC.snapshot().buildings.length') >= 5);
+    await evl('window.__SC.state.buildings.length') >= 5); // v1.2 snapshot.buildings is a counts object
   await evl(`document.getElementById('btn-pause').click()`); // freeze king for tap
   // tap the king himself via real input events (project world -> screen)
   const kp = JSON.parse(await evl(`JSON.stringify((() => {
@@ -229,7 +229,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     seedBeforeSave + ' day ' + autoDay + ' -> ' +
       await evl(`window.__SC.state.seed + ' day ' + window.__SC.state.day`));
   check('version marker Stage 6',
-    await evl(`document.getElementById('version').textContent`) === 'Stage 6 · v1.1.1 Visual');
+    await evl(`document.getElementById('version').textContent`) === 'Stage 6 · v1.2 Buildings');
   check('no page exceptions', errors.length === 0, errors.join('; ') || 'none');
   console.log(`RESULT: ${pass} passed, ${fail} failed`);
   ws.close(); chrome.kill();

@@ -185,7 +185,8 @@
                           p.task.phase === 'work');
     }
     var pace = state.king.mods ? state.king.mods.pace : 1;
-    rs.progress += dt * pace * (scholarWorking ? 1.35 : 0.55);
+    rs.progress += dt * pace * (scholarWorking ? 1.35 : 0.55) *
+      SC.buildings.effects(state, 0).researchMul; // v1.2 library
     if (rs.progress >= rs.total) complete(state, 0);
   }
   // Rival aggregate research: called from rivals.rivalEconomy.
@@ -202,7 +203,8 @@
     var pace = r.ruler.traits.indexOf('industrious') >= 0 ? 1.35
              : r.ruler.traits.indexOf('lazy') >= 0 ? 0.55 : 1;
     // total is in player-seconds; a rival day of study ~ 22 seconds' worth.
-    rs.progress += dtDays * 22 * pace;
+    rs.progress += dtDays * 22 * pace *
+      SC.buildings.effects(state, r.index).researchMul; // rival library
     if (rs.progress >= rs.total) complete(state, r.index);
   }
   // Prayer counsel nudge: point the king's next research choice.

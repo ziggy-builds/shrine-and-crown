@@ -326,6 +326,29 @@
       label: 'Send scouts into the dark — know your world before it knows you.' });
     list.push({ leaning: 'devotion', decree: 'shrine', metric: 'faith',
       label: 'Kneel longer. Let them see their king pray, and believe.' });
+    // v1.2: counsel can point at a building the village lacks.
+    var BUILD_COUNSEL = {
+      granary: ['wealth', 'Raise a granary — let no harvest rot in store.'],
+      sawmill: ['growth', 'Raise a sawmill — timber twice as fast from every tree.'],
+      smithy: ['war', 'Raise a smithy — sharper spears, stronger tools.'],
+      market: ['wealth', 'Raise a market — let every caravan pay richer dues.'],
+      tavern: ['mercy', 'Raise a tavern — laughter is also a kind of bread.'],
+      barracks: ['war', 'Raise barracks — more spears, mustered faster.'],
+      well: ['mercy', 'Dig a well — clean water against sickness and fire.'],
+      library: ['devotion', 'Raise a library — let learning have a house of its own.']
+    };
+    // Only in calm counsel — a food crisis prayer must offer food
+    // counsel, not a well. (Event prayers have their own curated sets.)
+    var calmKind = ['periodic', 'idle_drift', 'stores_full',
+      'milestone_farm', 'milestone_tower', 'milestone_housing']
+      .indexOf(kind) >= 0;
+    SC.CFG.NEW_BUILDINGS.forEach(function (type) {
+      if (calmKind && count(type) < cap[type] &&
+          SC.king.buildingAvailable(state, type))
+        list.push({ leaning: BUILD_COUNSEL[type][0],
+                    decree: 'build_' + type, metric: 'buildings',
+                    label: BUILD_COUNSEL[type][1] });
+    });
     // Stage 6: counsel can point his research. The suggested tech is
     // the one his traits/needs already favour (or the one you nudged).
     if (SC.research && SC.research.available(state, 0).length) {
@@ -367,6 +390,11 @@
       if (t.decree === 'research' &&
           (kind === 'periodic' || kind === 'idle_drift' ||
            kind === 'stores_full' || kind === 'founding')) t.score += 1.1;
+      if (t.decree.indexOf('build_') === 0 &&
+          SC.CFG.NEW_BUILDINGS.indexOf(t.decree.slice(6)) >= 0 &&
+          (kind === 'periodic' || kind === 'idle_drift' ||
+           kind === 'stores_full' || kind === 'milestone_housing'))
+        t.score += 1.35; // v1.2 buildings surface in counsel
       return t;
     }).sort(function (a, b) { return b.score - a.score; });
     var picked = [], usedLeaning = {};

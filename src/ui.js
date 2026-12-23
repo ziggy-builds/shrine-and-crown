@@ -213,6 +213,9 @@
       Math.floor(k.age || 0),
       SC.rivals ? SC.rivals.militiaOf(state, 0) + ',' +
                   SC.rivals.strengthOf(state, 0) : '',
+      state.buildings.map(function (b) {
+        return b.type + (b.done ? '' : Math.round(b.progress / b.buildSeconds * 10));
+      }).join(','),
       SC.research ? SC.research.snapshotData(state).known.join(',') + ':' +
         (SC.research.snapshotData(state).current || '-') + ':' +
         Math.round(SC.research.progressFrac(state, 0) * 20) : '',
@@ -280,7 +283,7 @@
                 ' · ' + esc(r.end) + '</div>';
             }).join('')
           : '') +
-        researchHtml(state) + sagaHtml(state) +
+        buildingsHtml(state) + researchHtml(state) + sagaHtml(state) +
         (SC.rivals ? '<p>⚔️ Militia <b>' + SC.rivals.militiaOf(state, 0) +
           '</b> · village strength <b>' + SC.rivals.strengthOf(state, 0) +
           '</b> · ⛏️ iron ' + Math.floor(state.stock.iron || 0) +
@@ -540,6 +543,7 @@
           rv.ruler.traits.map(function (id) {
             return SC.king.TRAITS[id].icon + ' ' + SC.king.TRAITS[id].name;
           }).join(' · ') +
+          '<br>' + esc(SC.CFG.BUILDINGS[rb.type].effect || '') +
           '<br>👥 ' + Math.round(rv.pop) + ' · ⚔️ strength ' +
           SC.rivals.strengthOf(state, rb.owner) + ' · relations ' +
           Math.round(SC.rivals.relation(state, 0, rb.owner)) + ' (' +
@@ -609,6 +613,11 @@
       } else if (b.type === 'farm') {
         body = 'Crops grow on fertile land. A farmer harvests food here and ' +
           'hauls it to the town hall.';
+      } else {
+        body = esc(SC.CFG.BUILDINGS[b.type].effect || '') +
+          (b.hp !== undefined && b.hp < 90
+            ? '<br>Condition: ' + Math.round(b.hp) +
+              '% — villagers repair it slowly.' : '');
       }
     }
     $('sel-title').textContent = title;
@@ -616,6 +625,40 @@
     box.classList.remove('hidden');
   }
 
+  function buildingsHtml(state) {
+    var cap = SC.king.caps(state);
+    var types = ['house', 'farm', 'watchtower'].concat(SC.CFG.NEW_BUILDINGS);
+    var rows = types.map(function (type) {
+      var def = SC.CFG.BUILDINGS[type];
+      var done = SC.buildings.count(state, 0, type, true);
+      var building = SC.buildings.count(state, 0, type, false) - done;
+      var cost = Object.keys(def.cost).map(function (r) {
+        return def.cost[r] + ' ' + r;
+      }).join(', ');
+      var locked = !SC.king.buildingAvailable(state, type);
+      return '<div class="building-row">' + def.icon + ' <b>' + def.name +
+        '</b> ' + done + '/' + cap[type] +
+        (building ? ' <span class="dim">(building…)</span>' : '') +
+        (locked ? ' <span class="dim">🔒 ' + esc(def.prereq) + '</span>' : '') +
+        '<br><span class="dim">' + esc(def.effect) +
+        (done < cap[type] ? ' Cost: ' + cost + '.' : '') +
+        '</span></div>';
+    }).join('');
+    var next = null, nextScore = -1;
+    var scores = state.king.lastScores || {};
+    Object.keys(scores).forEach(function (id) {
+      if (id.indexOf('build_') === 0 && scores[id] > nextScore) {
+        nextScore = scores[id]; next = SC.king.DECREES[id];
+      }
+    });
+    return '<p id="buildings-section" style="margin:8px 0 2px"><b>🏗️ Buildings</b> ' +
+      '<span class="dim">(the king chooses; your counsel can nudge)</span></p>' +
+      rows +
+      '<p class="dim" style="margin:3px 0 4px">Next likely build: <b>' +
+      (next ? next.icon + ' ' + esc(next.label.replace(/^Build (a |an )?/, ''))
+            : '— he has not weighed the options yet') +
+      '</b> (from his last decree scoring).</p>';
+  }
   function researchHtml(state) {
     if (!SC.research) return '';
     var rs = SC.research.researchOf(state, 0);
@@ -699,7 +742,7 @@
   function renderStart(info) {
     var box = $('start-screen');
     var html = '<div class="start-title">SHRINE &amp; CROWN</div>' +
-      '<div class="start-sub">Stage 6 · v1.1.1 Visual — the complete game<br>' +
+      '<div class="start-sub">Stage 6 · v1.2 Buildings — the complete game<br>' +
       'You are the god. You watch — you do not command.</div>' +
       '<div class="start-loop">👑 A king rules a small village by his ' +
       'own traits. 🙏 When he prays at your shrine, you may counsel ' +

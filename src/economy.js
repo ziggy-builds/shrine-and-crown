@@ -153,6 +153,29 @@
     state.peasants.forEach(function (p) {
       mouths += p.age !== undefined && p.age < CFG.PEOPLE.ADULT_AGE ? 0.55 : 1;
     });
+    // v1.2: granary soft-cap + spoilage; market dues trickle gold.
+    var fx = SC.buildings.effects(state, 0);
+    if (state.stock.food > fx.foodCap) {
+      var spoiled = (state.stock.food - fx.foodCap) *
+        CFG.FOOD_SPOIL_PER_DAY * fx.spoilMul * dt / CFG.DAY_SECONDS;
+      state.stock.food -= spoiled;
+      state.stats.spoiled = (state.stats.spoiled || 0) + spoiled;
+      if (spoiled > 0 && (!state.warnT.spoil ||
+          state.time - state.warnT.spoil > CFG.DAY_SECONDS * 2)) {
+        state.warnT.spoil = state.time;
+        log(state, '🌾 Food above ' + fx.foodCap + ' spoils in store' +
+          (fx.granary ? ' — the granary slows the rot.'
+                      : ' — a granary would keep it sound.'), 'warn');
+      }
+    }
+    if (fx.goldPerDay)
+      state.stock.gold += fx.goldPerDay * dt / CFG.DAY_SECONDS;
+    // Villagers slowly repair fire/raid damage (not while burning).
+    state.buildings.concat(state.rivalBuildings || []).forEach(function (b) {
+      if (b.done && b.hp !== undefined && b.hp < 100 &&
+          !(b.burningUntil && state.time < b.burningUntil))
+        b.hp = Math.min(100, b.hp + 3 * dt / CFG.DAY_SECONDS);
+    });
     var foodUseMul = state.eventMods ? state.eventMods.foodUseMul : 1;
     state.eatAcc += dt * mouths * CFG.EAT_PER_PERSON_DAY * foodUseMul /
                     CFG.DAY_SECONDS;

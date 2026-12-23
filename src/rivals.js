@@ -88,7 +88,8 @@
           return !SC.people || SC.people.isAdult(p);
         }).length
       : popOf(state, idx) * 0.8;
-    return +(militiaOf(state, idx) * 1.7 * ironBonus * ironwork +
+    return +(militiaOf(state, idx) * 1.7 * ironBonus * ironwork *
+             SC.buildings.effects(state, idx).militiaStrength +
              towers * towerEach +
              adults * 0.34).toFixed(1);
   }
@@ -164,6 +165,12 @@
     return true;
   }
   function findRivalSite(state, idx, type) {
+    // v1.2: rivals use the same zoned village planner as the player
+    // (plaza, streets, neighbourhoods) so their towns look planned too.
+    if (SC.ai && SC.ai.planSite) {
+      var planned = SC.ai.planSite(state, idx, type);
+      if (planned) return planned;
+    }
     var def = CFG.BUILDINGS[type], c = centerOf(state, idx);
     var best = null, bestScore = -1e9;
     for (var r = 3; r <= 11; r++)
@@ -727,8 +734,8 @@
     var greedy = hasTraits(traitsOf(state, a), 'greedy') ? 1.28
                : hasTraits(traitsOf(state, a), 'generous') ? 0.82 : 1;
     if (allied(state, a, b)) greedy *= 0.92; // alliance trade bonus
-    var roads = SC.research && SC.research.has(state, 'trade_roads', a)
-      ? 1.2 : 1; // Stage 6: paved roads, fuller carts
+    var roads = (SC.research && SC.research.has(state, 'trade_roads', a)
+      ? 1.2 : 1) * SC.buildings.effects(state, a).tradeMul; // + v1.2 market
     var getAmt = Math.max(5, Math.round(giveAmt * rate * greedy * roads));
     return { giveRes: giveRes, giveAmt: giveAmt, getRes: getRes, getAmt: getAmt };
   }
@@ -1155,14 +1162,20 @@
       (hasTraits(t, 'kind') || hasTraits(t, 'generous') ? 1.08 : 1);
     var eat = r.pop * CFG.EAT_PER_PERSON_DAY *
       (state.eventMods ? state.eventMods.foodUseMul : 1);
+    var rfx = SC.buildings.effects(state, r.index); // v1.2 buildings
     r.stock.food = clamp(r.stock.food + (foodProd - eat) * dtDays, 0, 620);
-    r.stock.wood = clamp(r.stock.wood + workers * 3.1 * pace * dtDays -
-      r.pop * 0.35 * dtDays, 0, 520);
-    r.stock.stone = clamp(r.stock.stone + workers * 1.45 * pace * dtDays, 0, 420);
+    if (r.stock.food > rfx.foodCap)
+      r.stock.food -= (r.stock.food - rfx.foodCap) *
+        CFG.FOOD_SPOIL_PER_DAY * rfx.spoilMul * dtDays;
+    r.stock.wood = clamp(r.stock.wood + workers * 3.1 * pace *
+      rfx.woodYield * dtDays - r.pop * 0.35 * dtDays, 0, 520);
+    r.stock.stone = clamp(r.stock.stone + workers * 1.45 * pace *
+      rfx.mineYield * dtDays, 0, 420);
     if (r.ironNear) r.stock.iron = clamp(r.stock.iron +
-      workers * 0.5 * pace * dtDays, 0, 220);
+      workers * 0.5 * pace * rfx.mineYield * dtDays, 0, 220);
     if (r.goldNear) r.stock.gold = clamp(r.stock.gold +
-      workers * 0.32 * pace * dtDays, 0, 220);
+      workers * 0.32 * pace * rfx.mineYield * dtDays, 0, 220);
+    r.stock.gold = clamp(r.stock.gold + rfx.goldPerDay * dtDays, 0, 220);
     // Happiness / unrest (simplified mirror of people.js).
     var foodDays = r.stock.food / Math.max(1, r.pop * CFG.EAT_PER_PERSON_DAY);
     var atWarNow = Object.keys(state.diplomacy.wars).some(function (k) {
@@ -1174,11 +1187,12 @@
       (r.pop <= housing ? 7 : -14) +
       (hasTraits(t, 'kind') ? 8 : 0) + (hasTraits(t, 'generous') ? 6 : 0) -
       (hasTraits(t, 'cruel') ? 15 : 0) - (hasTraits(t, 'greedy') ? 5 : 0) -
-      (atWarNow ? 13 : 0) + countBuildings(state, r.index, 'watchtower') * 3;
+      (atWarNow ? 13 : 0) + countBuildings(state, r.index, 'watchtower') * 3 +
+      rfx.happiness;
     r.happiness += (clamp(happyTarget, 4, 97) - r.happiness) *
       Math.min(1, dtDays * 0.55);
     r.unrest = clamp(72 - r.happiness * 0.85 +
-      (hasTraits(t, 'cruel') ? 10 : 0), 0, 100);
+      (hasTraits(t, 'cruel') ? 10 : 0) - rfx.unrestEase, 0, 100);
     // Population growth / decline.
     if (r.stock.food > r.pop * 9 && r.pop < housing &&
         r.pop < CFG.RIVALS.POP_CAP && r.happiness > 47) {
@@ -1201,8 +1215,10 @@
       (hasTraits(t, 'warlike') ? 0.40 : hasTraits(t, 'paranoid') ? 0.36
        : hasTraits(t, 'ambitious') ? 0.27 : hasTraits(t, 'cruel') ? 0.29
        : hasTraits(t, 'kind') ? 0.14 : hasTraits(t, 'generous') ? 0.12
-       : hasTraits(t, 'lazy') ? 0.10 : 0.20) + threat)), 1, 14);
-    if (r.militia < want && state.rng.chance(0.5 * dtDays + 0.02)) r.militia++;
+       : hasTraits(t, 'lazy') ? 0.10 : 0.20) + threat)), 1,
+      14 + rfx.militiaCapBonus) + rfx.militiaCapBonus;
+    if (r.militia < want && state.rng.chance(
+        (rfx.barracks ? 1.0 : 0.5) * dtDays + 0.02)) r.militia++;
     else if (r.militia > want + 2 && state.rng.chance(0.3 * dtDays)) r.militia--;
     // Ruler ages; succession mirrors the player's.
     r.ruler.age += dtDays;
@@ -1235,6 +1251,30 @@
       else if (houses < 10 && (hasTraits(t, 'ambitious') || r.pop > housing - 5))
         type = 'house';
       else if (farms < 4) type = 'farm';
+      // v1.2: expansion buildings, trait-weighted like the player's
+      // king (same decree weights), caps + prereqs honoured. Often
+      // pre-empts another house/farm once the village is established.
+      if (r.pop >= 8 && state.rng.chance(type ? 0.62 : 1)) {
+        var bestType = null, bestScore = 0.55;
+        CFG.NEW_BUILDINGS.forEach(function (bt) {
+          if (countBuildings(state, r.index, bt) >= CFG.BUILDINGS[bt].cap)
+            return;
+          if (bt === 'smithy' && !r.ironNear && r.stock.iron < 10) return;
+          if (bt === 'library' && r.pop < 10) return;
+          var w = 1;
+          t.forEach(function (tid) {
+            var dw = (SC.king.TRAITS[tid].mods.decree || {})['build_' + bt];
+            if (dw) w *= dw;
+          });
+          var score = Math.sqrt(w) * state.rng.range(0.8, 1.2);
+          if (bt === 'granary' && r.stock.food > 200) score *= 1.5;
+          if (bt === 'tavern' && r.unrest > 35) score *= 1.5;
+          if (bt === 'barracks' && threat > 0.1) score *= 1.6;
+          if (bt === 'market' && r.discovered) score *= 1.3;
+          if (score > bestScore) { bestScore = score; bestType = bt; }
+        });
+        if (bestType) type = bestType;
+      }
       if (type) {
         var baseCost = CFG.BUILDINGS[type].cost, cost = {};
         var costMul = SC.research && SC.research.has(state, 'masonry', r.index)
@@ -1251,7 +1291,8 @@
             Object.keys(cost).forEach(function (k) { r.stock[k] -= cost[k]; });
             addRivalBuilding(state, r.index, type, site.x, site.y);
             if (r.discovered)
-              dlog(state, '🏠 ' + r.name + ' raises a new ' + type + '.',
+              dlog(state, (CFG.BUILDINGS[type].icon || '🏠') + ' ' + r.name +
+                ' raises a new ' + CFG.BUILDINGS[type].name.toLowerCase() + '.',
                 r.index, 0);
           }
         }
@@ -1293,9 +1334,12 @@
                    SC.king.has(state.king, 'paranoid') ? 0.30
                  : SC.king.has(state.king, 'kind') ||
                    SC.king.has(state.king, 'generous') ? 0.10 : 0.18;
+    var barracksBonus = SC.buildings.effects(state, 0).militiaCapBonus;
     var want = Math.round(clamp(adults.length *
       (baseFrac + d.threatLevel * 0.34 +
-       (decree === 'raise_militia' ? 0.22 : 0)), 0, 12));
+       (decree === 'raise_militia' ? 0.22 : 0)), 0, 12 + barracksBonus)) +
+      (d.threatLevel >= 0.25 || decree === 'raise_militia'
+        ? barracksBonus : 0);
     // Peacetime: spears down, hands to work. A token guard only once
     // the village is established; real musters need threat or decree.
     if (d.threatLevel < 0.25 && decree !== 'raise_militia') {
@@ -1306,7 +1350,7 @@
     }
     d._militiaT = (d._militiaT || 0) - dt;
     if (d._militiaT > 0) return;
-    d._militiaT = 2.5;
+    d._militiaT = barracksBonus ? 1.25 : 2.5; // barracks musters faster
     if (militia.length < want) {
       var recruit = adults.filter(function (p) { return !p.militia; })
         .sort(function (a, b) { return b.health - a.health; })[0];

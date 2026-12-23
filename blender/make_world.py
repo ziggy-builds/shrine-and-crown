@@ -264,14 +264,14 @@ def door(x, y, z_base, w_=0.56, h=1.05, material=WOOD):
     box('door_plank', (x, y-0.08, z_base+h/2), (0.05, 0.04, h*0.92), TIMBER)
     ball('knob', (x+w_*0.32, y-0.10, z_base+h*0.48), (0.05,0.05,0.05), GOLD, 1)
 
-def timber_front(w_, y, z0, z1, studs=()):
+def timber_front(w_, y, z0, z1, studs=(), cx=0.0):
     """Corner posts + top/bottom beams + studs on a front wall at depth y."""
     for sx in (-w_/2+0.09, w_/2-0.09):
-        box('post', (sx, y, (z0+z1)/2), (0.17, 0.14, z1-z0), TIMBER)
-    box('beam_t', (0, y, z1-0.08), (w_+0.06, 0.14, 0.17), TIMBER)
-    box('beam_b', (0, y, z0+0.09), (w_+0.06, 0.14, 0.15), TIMBER)
+        box('post', (cx+sx, y, (z0+z1)/2), (0.17, 0.14, z1-z0), TIMBER)
+    box('beam_t', (cx, y, z1-0.08), (w_+0.06, 0.14, 0.17), TIMBER)
+    box('beam_b', (cx, y, z0+0.09), (w_+0.06, 0.14, 0.15), TIMBER)
     for sx in studs:
-        box('stud', (sx, y, (z0+z1)/2), (0.13, 0.12, z1-z0-0.2), TIMBER)
+        box('stud', (cx+sx, y, (z0+z1)/2), (0.13, 0.12, z1-z0-0.2), TIMBER)
 
 def shingles_front(w_, y_front, z_base, depth, height, mats, rows=4):
     """Shingle rows on the front slope of a ridge-along-X roof."""
@@ -635,6 +635,207 @@ def build_gold():
     for i,(x,y,z) in enumerate([(-0.58,-0.60,0.52),(0.88,-0.48,0.36)]):
         ball(f'gold_nugget{i}', (x,y,z), (0.13,0.11,0.11), GOLD_B, 1, jitter=0.2, seed=111+i)
 
+# ---------------------------------------------------------------- v1.2 buildings
+STEEL    = mat('steel',    (0.62, 0.66, 0.72))
+WATER_M  = mat('water_m',  (0.10, 0.38, 0.72), emit=(0.04, 0.16, 0.38), emit_strength=0.8)
+CANVAS_G = mat('canvas_g', (0.10, 0.42, 0.24))
+CANVAS_Y = mat('canvas_y', (0.92, 0.68, 0.16))
+
+def build_granary():
+    """Silo + store barn: tall round silo, wheat sheaves, grain sacks."""
+    box('foundation', (0,0,0.14), (2.7,1.5,0.28), STONE_D)
+    box('barn', (-0.55,0,1.05), (1.7,1.3,1.55), WOOD)
+    timber_front(1.7, -0.66, 0.28, 1.82, studs=(), cx=-0.55)
+    # shift timber front to barn centre
+    prism_x('roof', (-0.55,0,1.82), 2.05, 1.62, 0.72, HAY)
+    for i in range(3):
+        t = (i + 0.5) / 3
+        box('hay_row', (-0.55, -0.81 + t*0.81 - 0.03, 1.82 + t*0.72 + 0.04),
+            (2.0, 0.42, 0.05), WHEAT if i % 2 else HAY,
+            (math.atan2(0.72, 0.81), 0, 0))
+    box('ridge', (-0.55,0,2.58), (2.1,0.18,0.12), TIMBER)
+    door(-0.55, -0.68, 0.28, 0.62, 1.1, material=TIMBER)
+    cyl('silo', (0.95,0.05,1.55), 0.62, 3.1, STONE_L, verts=16)
+    cyl('silo_band1', (0.95,0.05,1.0), 0.65, 0.12, STONE_D, verts=16)
+    cyl('silo_band2', (0.95,0.05,2.15), 0.65, 0.12, STONE_D, verts=16)
+    cone('silo_cap', (0.95,0.05,3.45), 0.78, 0.05, 0.75, ROOF_R, verts=16)
+    ball('silo_finial', (0.95,0.05,3.88), (0.10,0.10,0.10), GOLD, 1)
+    window(0.95, -0.58, 2.55, 0.34, 0.42)
+    for sx in (-1.35, 0.28):  # wheat sheaves
+        cone('sheaf', (sx,-0.85,0.42), 0.20, 0.05, 0.85, WHEAT, verts=8)
+        cyl('sheaf_band', (sx,-0.85,0.30), 0.15, 0.08, TIMBER, verts=8)
+    for sx, sz in ((-1.05,0.28),(1.45,0.28)):  # grain sacks
+        ball('sack', (sx,-0.82,sz), (0.26,0.22,0.30), HAY, 2, jitter=0.08, seed=3)
+        cyl('sack_tie', (sx,-0.82,sz+0.30), 0.09, 0.12, WOOD, verts=8)
+
+def build_sawmill():
+    """Open shed, log pile, big circular saw, plank stack."""
+    box('deck', (0,0,0.12), (3.4,1.6,0.24), WOOD)
+    for px in (-1.55, 1.55):
+        box('post', (px,-0.62,1.05), (0.18,0.18,1.9), TIMBER)
+        box('post_b', (px,0.62,1.25), (0.18,0.18,2.3), TIMBER)
+    box('roof', (0,0.18,2.34), (3.7,1.55,0.14), WOOD, (math.radians(-13),0,0))
+    box('roof_ridge', (0,0.82,2.52), (3.7,0.16,0.14), TIMBER)
+    # log pile left: horizontal cylinders with pale cut ends
+    for i, (lx, lz) in enumerate([(-1.15,0.42),(-0.55,0.42),(-0.85,0.82)]):
+        cyl('log', (lx,-0.55,lz), 0.21, 1.0, WOOD, (0,math.radians(90),0), verts=10)
+        cyl('log_end', (lx-0.51,-0.55,lz), 0.18, 0.04, WOOD_L, (0,math.radians(90),0), verts=10)
+    # circular saw right on a bench
+    box('bench', (0.95,-0.45,0.55), (1.25,0.7,0.16), WOOD_L)
+    for px in (0.45, 1.45):
+        box('bench_leg', (px,-0.45,0.28), (0.14,0.6,0.55), TIMBER)
+    cyl('saw', (0.95,-0.66,1.28), 0.74, 0.06, STEEL, (math.radians(90),0,0), verts=28)
+    cyl('saw_hub', (0.95,-0.74,1.28), 0.16, 0.10, RED, (math.radians(90),0,0), verts=10)
+    box('saw_guard', (0.95,-0.66,1.94), (1.05,0.12,0.20), RED)
+    # plank stack front-right
+    for i in range(3):
+        box('plank', (1.35,-0.95,0.14+i*0.13), (0.95,0.34,0.10), WOOD_L,
+            (0,0,math.radians(4-i*3)))
+    barrel(-1.62, -0.85)
+
+def build_smithy():
+    """Stone forge, tall chimney, glowing forge mouth, anvil out front."""
+    box('foundation', (0,0,0.15), (2.6,1.5,0.30), STONE_D)
+    box('walls', (0,0,1.05), (2.4,1.3,1.5), STONE)
+    roof_x(2.85, 1.72, 1.80, 0.85, (ROOF_B, ROOF_B2, ROOF_B_D), rows=3)
+    chimney(0.78, 0.25, 2.05, 1.55)
+    ball('smoke1', (0.78,0.25,3.85), (0.20,0.18,0.16), WHITE, 2, jitter=0.15, seed=5)
+    ball('smoke2', (0.95,0.30,4.12), (0.27,0.24,0.20), WHITE, 2, jitter=0.15, seed=6)
+    # forge arch with fire glow, front-left
+    box('forge_frame', (-0.62,-0.67,0.82), (0.92,0.12,1.15), STONE_D)
+    box('forge_glow', (-0.62,-0.72,0.78), (0.68,0.10,0.92), FLAME)
+    cyl('forge_arch', (-0.62,-0.72,1.24), 0.34, 0.10, FLAME, (math.radians(90),0,0), verts=14)
+    ball('coals', (-0.62,-0.80,0.42), (0.30,0.14,0.14), FLAME, 2, jitter=0.2, seed=9)
+    door(0.62, -0.68, 0.30, 0.54, 1.05, material=TIMBER)
+    window(0.62, -0.68, 1.62, 0.36, 0.36)
+    # anvil on a stump, front centre
+    cyl('stump', (-0.05,-1.02,0.24), 0.24, 0.48, WOOD, verts=10)
+    box('anvil_base', (-0.05,-1.02,0.55), (0.52,0.30,0.14), STONE_D)
+    box('anvil_waist', (-0.05,-1.02,0.68), (0.26,0.24,0.16), STEEL)
+    box('anvil_top', (-0.05,-1.02,0.82), (0.72,0.28,0.16), STEEL)
+    cone('anvil_horn', (0.42,-1.02,0.82), 0.11, 0.02, 0.34, STEEL,
+         (0,math.radians(-90),0), verts=10)
+    barrel(1.30, -0.80)  # quench barrel
+    cyl('quench_water', (1.30,-0.80,0.63), 0.21, 0.04, WATER_M, verts=12)
+
+def build_market():
+    """Two striped-awning stalls with goods, crates and a banner pole."""
+    for i, (cx, c1, c2) in enumerate([(-0.92, RED, WHITE), (0.92, CANVAS_G, CANVAS_Y)]):
+        box('counter', (cx,-0.35,0.48), (1.55,0.85,0.72), WOOD)
+        box('counter_top', (cx,-0.35,0.88), (1.68,0.95,0.10), WOOD_L)
+        for px in (cx-0.72, cx+0.72):
+            box('stall_post', (px,-0.72,1.05), (0.12,0.12,2.1), TIMBER)
+            box('stall_post_b', (px,0.15,1.20), (0.12,0.12,2.4), TIMBER)
+        for s in range(5):  # striped awning, sloped toward viewer
+            box('awning', (cx-0.72+s*0.36, -0.30, 2.22), (0.37,1.25,0.07),
+                c1 if s % 2 == 0 else c2, (math.radians(-24),0,0))
+        box('awning_valance', (cx,-0.86,1.98), (1.85,0.06,0.26), c1)
+        # goods on the counter
+        goods = [APPLE, WHEAT, CANVAS_Y, LEAF2] if i == 0 else [GOLD_B, PURPLE, APPLE, WHITE]
+        for g in range(4):
+            ball('goods', (cx-0.55+g*0.37,-0.55,1.06), (0.15,0.14,0.13),
+                 goods[g], 2, jitter=0.12, seed=20+i*4+g)
+        crate(cx-0.55, -1.02, 0.44, 10)
+        barrel(cx+0.62, -1.00)
+    cyl('pole', (0,0.30,1.55), 0.055, 3.1, TIMBER, verts=8)
+    flag('market_flag', (0.03,0.30,3.05), 0.85, 0.42, GOLD)
+    ball('pole_top', (0,0.30,3.14), (0.09,0.09,0.09), GOLD, 1)
+
+def build_tavern():
+    """Two-storey inn: hanging mug sign, warm windows, barrels."""
+    box('foundation', (0,0,0.15), (3.1,1.55,0.30), STONE_D)
+    box('ground', (0,0,0.92), (2.95,1.38,1.25), PLASTER)
+    box('upper', (0,0,2.02), (3.05,1.44,0.98), PLASTER2)
+    timber_front(3.05, -0.73, 0.30, 2.50, studs=(-1.0, 1.0))
+    roof_x(3.5, 1.85, 2.50, 0.95, (ROOF_R, ROOF_R2, ROOF_R_D), rows=4)
+    chimney(-1.15, 0.30, 2.85, 0.9)
+    door(0, -0.72, 0.30, 0.62, 1.18, material=TIMBER)
+    box('porch_roof', (0,-0.95,1.72), (1.15,0.55,0.08), ROOF_R2, (math.radians(26),0,0))
+    window(-1.02, -0.72, 1.05, 0.50, 0.58)
+    window(1.02, -0.72, 1.05, 0.50, 0.58)
+    window(-1.02, -0.74, 2.05, 0.44, 0.50)
+    window(0, -0.74, 2.05, 0.44, 0.50)
+    window(1.02, -0.74, 2.05, 0.44, 0.50)
+    # hanging sign: post + arm + board with a mug
+    box('sign_post', (1.72,-0.85,1.05), (0.14,0.14,2.1), TIMBER)
+    box('sign_arm', (1.55,-0.85,2.02), (0.75,0.11,0.11), TIMBER)
+    box('sign_board', (1.72,-0.85,1.58), (0.62,0.07,0.62), WOOD)
+    box('sign_frame', (1.72,-0.90,1.58), (0.68,0.05,0.10), TIMBER)
+    cyl('mug', (1.72,-0.93,1.54), 0.16, 0.32, CANVAS_Y, verts=12)
+    ball('mug_foam', (1.72,-0.93,1.74), (0.17,0.14,0.08), WHITE, 2, jitter=0.1, seed=4)
+    box('mug_handle', (1.92,-0.93,1.54), (0.07,0.05,0.20), CANVAS_Y)
+    barrel(-1.62, -0.85); barrel(-1.18, -0.95)
+    box('step', (0,-1.02,0.10), (0.95,0.42,0.20), STONE)
+
+def build_barracks():
+    """Long hall, red banner, shield row, spear rack."""
+    box('foundation', (0,0,0.15), (3.3,1.55,0.30), STONE_D)
+    box('walls', (0,0,1.08), (3.15,1.38,1.58), PLASTER)
+    timber_front(3.15, -0.70, 0.30, 1.87, studs=(-1.05, 1.05))
+    roof_x(3.6, 1.82, 1.87, 0.88, (ROOF_B, ROOF_B2, ROOF_B_D), rows=4)
+    door(0, -0.72, 0.30, 0.66, 1.22, material=TIMBER)
+    window(-1.15, -0.72, 1.25, 0.40, 0.48)
+    window(1.15, -0.72, 1.25, 0.40, 0.48)
+    banner('war_banner', (0,-0.82,2.42), 0.78, 1.15, RED)
+    for sx in (-1.35, -0.82, 0.82, 1.35):  # shields along the front
+        cyl('shield', (sx,-0.80,0.62), 0.27, 0.08, STEEL, (math.radians(90),0,0), verts=16)
+        cyl('shield_face', (sx,-0.85,0.62), 0.20, 0.05, RED, (math.radians(90),0,0), verts=16)
+        ball('shield_boss', (sx,-0.89,0.62), (0.07,0.05,0.07), GOLD, 1)
+    for i, sx in enumerate((-1.72, -1.58, 1.58, 1.72)):  # spears racked at the ends
+        cyl('spear_shaft', (sx,-0.72,0.85), 0.035, 1.7, WOOD,
+            (math.radians(8 if sx < 0 else -8),0,0), verts=6)
+        cone('spear_tip', (sx + (0.12 if sx < 0 else -0.12),-0.72,1.82),
+             0.07, 0.01, 0.30, STEEL, verts=8)
+    box('step', (0,-1.0,0.10), (1.0,0.42,0.20), STONE)
+
+def build_well():
+    """Stone ring, posts, pitched cap, rope and bucket."""
+    cyl('ring', (0,0,0.40), 0.80, 0.80, STONE, verts=14)
+    cyl('ring_rim', (0,0,0.86), 0.78, 0.14, STONE_L, verts=14)
+    cyl('water', (0,0,0.80), 0.58, 0.06, WATER_M, verts=14)
+    for px in (-0.68, 0.68):
+        box('post', (px,0,1.15), (0.16,0.16,2.3), TIMBER)
+    cyl('axle', (0,0,2.05), 0.09, 1.5, WOOD, (0,math.radians(90),0), verts=10)
+    cyl('rope_wrap', (0,0,2.05), 0.13, 0.30, HAY, (0,math.radians(90),0), verts=10)
+    prism_x('cap', (0,0,2.32), 1.80, 1.15, 0.58, ROOF_T)
+    box('cap_ridge', (0,0,2.94), (1.85,0.16,0.12), TIMBER)
+    cyl('rope', (0,-0.24,1.68), 0.025, 0.80, HAY, (math.radians(24),0,0), verts=6)
+    frustum('bucket', (0,-0.42,0.98), 0.34, 0.46, 0.34, 0.46, 0.40, WOOD_L)
+    cyl('bucket_band', (0,-0.42,1.30), 0.24, 0.06, TIMBER, verts=10)
+    box('crank', (0.86,0,2.05), (0.10,0.10,0.55), TIMBER)
+    ball('crank_knob', (0.86,-0.22,1.82), (0.08,0.08,0.08), WOOD_L, 1)
+    for sx in (-0.95, 0.95):
+        ball('bush', (sx,-0.55,0.26), (0.30,0.26,0.26), LEAF2, 2, jitter=0.14, seed=11)
+    box('trough', (0,-1.02,0.16), (1.05,0.42,0.32), WOOD)
+    box('trough_water', (0,-1.02,0.33), (0.92,0.30,0.05), WATER_M)
+
+def build_library():
+    """Stone scriptorium tower: glowing book window, teal spire, annex."""
+    box('foundation', (0,0,0.15), (2.6,1.5,0.30), STONE_D)
+    box('annex', (-0.72,0,0.95), (1.35,1.30,1.32), PLASTER2)
+    timber_front(1.35, -0.66, 0.30, 1.60, studs=(), cx=-0.72)
+    prism_x('annex_roof', (-0.72,0,1.60), 1.65, 1.58, 0.58, ROOF_T)
+    door(-0.72, -0.68, 0.30, 0.54, 1.05, material=TIMBER)
+    box('tower', (0.62,0,1.85), (1.35,1.35,3.42), STONE_L)
+    box('tower_band', (0.62,0,2.55), (1.46,1.46,0.16), STONE_D)
+    box('tower_band2', (0.62,0,0.95), (1.46,1.46,0.16), STONE_D)
+    cone('spire', (0.62,0,4.12), 1.02, 0.04, 1.25, ROOF_T, verts=4)
+    ball('orb', (0.62,0,4.86), (0.14,0.14,0.14), ORB, 2)
+    cyl('orb_stem', (0.62,0,4.68), 0.035, 0.24, GOLD, verts=6)
+    # tall arched window full of glowing book spines
+    box('book_frame', (0.62,-0.69,2.85), (0.78,0.10,1.30), TIMBER)
+    box('book_glow', (0.62,-0.72,2.85), (0.64,0.08,1.16), GLOW)
+    cyl('book_arch', (0.62,-0.72,3.43), 0.32, 0.08, GLOW, (math.radians(90),0,0), verts=14)
+    book_cols = [RED, ROOF_B2, CANVAS_G, PURPLE, CANVAS_Y]
+    for i in range(5):
+        box('book', (0.40+i*0.115,-0.77,2.62), (0.09,0.05,0.52), book_cols[i])
+        box('book2', (0.40+i*0.115,-0.77,3.18), (0.09,0.05,0.44), book_cols[(i+2) % 5])
+    box('shelf', (0.62,-0.77,2.90), (0.64,0.05,0.06), TIMBER)
+    window(0.62, -0.70, 1.55, 0.40, 0.50)
+    banner('lib_banner', (-0.72,-0.80,1.95), 0.52, 0.80, PURPLE)
+    crate(1.48, -0.85, 0.42, -12)
+    ball('bush', (-1.55,-0.70,0.28), (0.32,0.28,0.28), LEAF, 2, jitter=0.14, seed=13)
+
 # name -> (builder, ortho_scale, target_z, final_width_px, phone_width_px, colors)
 SPRITE_DEFS = {
     'townhall':   (build_townhall,   5.6, 1.85, 232, 95, 64),
@@ -649,6 +850,14 @@ SPRITE_DEFS = {
     'rock':       (build_rock,       3.1, 0.50, 160, 50, 96),
     'iron':       (build_iron,       3.1, 0.55, 160, 50, 96),
     'gold':       (build_gold,       3.1, 0.58, 160, 50, 96),
+    'granary':    (build_granary,    4.9, 1.75, 176, 72, 40),
+    'sawmill':    (build_sawmill,    5.0, 1.25, 208, 88, 40),
+    'smithy':     (build_smithy,     4.9, 1.85, 176, 72, 40),
+    'market':     (build_market,     5.0, 1.45, 208, 88, 40),
+    'tavern':     (build_tavern,     5.1, 1.70, 208, 88, 40),
+    'barracks':   (build_barracks,   5.1, 1.40, 208, 88, 40),
+    'well':       (build_well,       4.2, 1.45, 144, 58, 40),
+    'library':    (build_library,    5.2, 2.20, 176, 72, 40),
 }
 
 only = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
@@ -744,7 +953,7 @@ if len(final) == len(names):
         dr.text((x + pw//2, base + 6), name, fill=(255,255,255), font=small,
                 anchor='ma', stroke_width=2, stroke_fill=(30,50,20))
         x += pw + 24
-    out = os.path.join(ROOT, 'shots', 'visual-v11', 'world-contact.png')
+    out = os.path.join(ROOT, 'shots', 'visual-v12', 'world-contact.png')
     sheet.save(out, optimize=True)
     print('contact', out, sheet.size, os.path.getsize(out), 'bytes')
 '''

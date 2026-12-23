@@ -199,39 +199,171 @@
     return state.buildings.filter(function (b) { return b.id === id; })[0] || null;
   }
 
-  // ---------- village planner ----------
-  function findSite(state, type) {
-    var def = CFG.BUILDINGS[type], m = state.map, s = m.start;
+  // ---------- village planner (v1.2) ----------
+  // Cat: "realistic logic on where they build, making the village look
+  // real instead of a bunch of random building." Zoned, street-fronting
+  // placement shared by the player village and every rival:
+  //  - town hall + shrine anchor the centre; a plaza is kept clear in
+  //    front of the town hall; a main street runs south from the plaza
+  //    with an east-west cross street (rendered as dirt streets).
+  //  - civic (market/tavern/library/granary) hug the centre/plaza;
+  //    houses cluster in a neighbourhood, the well central to them;
+  //    farms form contiguous fields on fertile land at the edge;
+  //    sawmill at the forest edge; smithy/barracks/watchtower toward
+  //    the perimeter. Buildings front onto streets where they can,
+  //    keep a 1-tile alley gap, align into blocks, and expansion
+  //    grows outward in rings. Existing buildings never move.
+  var ZONE_IDEAL = { house: 5.5, farm: 8.5, watchtower: 8.5, granary: 5,
+    sawmill: 8.5, smithy: 7.5, market: 3.8, tavern: 4.2, barracks: 8,
+    well: 5, library: 4 };
+  var CIVIC = { market: 1, tavern: 1, library: 1, granary: 1 };
+
+  function villageLayout(state, idx) {
+    var list = SC.buildings.list(state, idx), th = null;
+    list.forEach(function (b) { if (b.type === 'townhall') th = b; });
+    var cx, cy;
+    if (th) { cx = th.x + 1; cy = th.y + 1; }
+    else if (idx === 0) { cx = state.map.start.x; cy = state.map.start.y; }
+    else { var r = state.rivals[idx - 1]; cx = r ? r.x : 0; cy = r ? r.y : 0; }
+    var plaza = {}, street = {}, x, y;
+    for (x = cx - 2; x <= cx + 2; x++)
+      for (y = cy + 1; y <= cy + 2; y++) plaza[x + ',' + y] = 1;
+    for (y = cy - 8; y <= cy + 11; y++) {
+      street[(cx - 1) + ',' + y] = 1; street[cx + ',' + y] = 1;
+    }
+    for (x = cx - 7; x <= cx + 7; x++) {
+      street[x + ',' + (cy + 5)] = 1; street[x + ',' + (cy + 6)] = 1;
+    }
+    return { cx: cx, cy: cy, plaza: plaza, street: street };
+  }
+
+  function planSite(state, idx, type) {
+    var m = state.map, def = CFG.BUILDINGS[type];
+    var layout = villageLayout(state, idx), cx = layout.cx, cy = layout.cy;
+    var mine = SC.buildings.list(state, idx);
+    var all = [];
+    for (var vi2 = 0; vi2 <= (state.rivals || []).length; vi2++)
+      all = all.concat(SC.buildings.list(state, vi2));
     var occupied = {};
-    state.buildings.forEach(function (b) {
+    all.forEach(function (b) {
       for (var y = b.y - 1; y < b.y + b.h + 1; y++)
-        for (var x = b.x - 1; x < b.x + b.w + 1; x++) occupied[y * m.w + x] = 1;
+        for (var x = b.x - 1; x < b.x + b.w + 1; x++)
+          occupied[x + ',' + y] = 1;
     });
+    function centreOf(b) { return { x: b.x + b.w / 2, y: b.y + b.h / 2 }; }
+    var houses = mine.filter(function (b) { return b.type === 'house'; });
+    var farms = mine.filter(function (b) { return b.type === 'farm'; });
+    var defence = mine.filter(function (b) {
+      return b.type === 'watchtower' || b.type === 'barracks' || b.type === 'smithy';
+    });
+    var ideal = (ZONE_IDEAL[type] || 6) +
+      (type === 'house' ? houses.length * 0.3 : mine.length * 0.08);
     var best = null, bestScore = -1e9;
-    for (var r = 3; r <= 11; r++) {
-      for (var y = s.y - r; y <= s.y + r; y++)
-        for (var x = s.x - r; x <= s.x + r; x++) {
-          if (Math.max(Math.abs(x - s.x), Math.abs(y - s.y)) !== r) continue;
-          var ok = true, fertile = 0;
-          for (var yy = y; yy < y + def.h && ok; yy++)
-            for (var xx = x; xx < x + def.w; xx++) {
-              if (xx < 1 || yy < 1 || xx >= m.w - 1 || yy >= m.h - 1) { ok = false; break; }
-              var i = yy * m.w + xx;
-              if (occupied[i] || m.node[i] !== N.NONE) { ok = false; break; }
-              if (m.terrain[i] === T.WATER || m.terrain[i] === T.SAND) { ok = false; break; }
-              if (m.terrain[i] === T.FERTILE) fertile++;
-            }
-          if (!ok) continue;
-          var score = -r * 3 + state.rng.next() * 3 +
-            (type === 'farm' ? fertile * 6 : (def.w * def.h - fertile) * 1.5);
-          if (type === 'farm' && fertile < 2) score -= 40;
-          if (score > bestScore) { bestScore = score; best = { x: x, y: y, fertile: fertile }; }
+    for (var pass = 0; pass < 2 && !best; pass++) {
+      var R = pass === 0 ? 14 : 19;
+      for (var y0 = cy - R; y0 <= cy + R; y0++)
+      for (var x0 = cx - R; x0 <= cx + R; x0++) {
+        var ok = true, fertile = 0;
+        for (var dy = 0; dy < def.h && ok; dy++)
+        for (var dx = 0; dx < def.w; dx++) {
+          var tx = x0 + dx, ty = y0 + dy;
+          if (tx < 1 || ty < 1 || tx >= m.w - 1 || ty >= m.h - 1) { ok = false; break; }
+          var i = ty * m.w + tx;
+          if (m.terrain[i] === T.WATER || m.terrain[i] === T.SAND) { ok = false; break; }
+          if (m.node[i] !== N.NONE) { ok = false; break; }
+          if (occupied[tx + ',' + ty]) { ok = false; break; }
+          if (layout.plaza[tx + ',' + ty]) { ok = false; break; }
+          if (pass === 0 && layout.street[tx + ',' + ty]) { ok = false; break; }
+          if (m.terrain[i] === T.FERTILE) fertile++;
         }
-      if (best && type !== 'farm') break;
-      if (best && best.fertile >= 4) break;
+        if (!ok) continue;
+        // Door tile (front-centre, south) must stay walkable.
+        var doorX = x0 + Math.floor(def.w / 2), doorY = y0 + def.h;
+        if (doorY >= m.h - 1) continue;
+        var di = doorY * m.w + doorX;
+        if (m.terrain[di] === T.WATER || m.node[di] !== N.NONE) continue;
+        var doorBlocked = all.some(function (b) {
+          return doorX >= b.x && doorX < b.x + b.w && doorY >= b.y && doorY < b.y + b.h;
+        });
+        if (doorBlocked) continue;
+        var frontage = false;
+        for (var fy = y0 - 1; fy <= y0 + def.h; fy++)
+        for (var fx = x0 - 1; fx <= x0 + def.w; fx++)
+          if (layout.street[fx + ',' + fy] || layout.plaza[fx + ',' + fy]) frontage = true;
+        var bx = x0 + def.w / 2, by = y0 + def.h / 2;
+        var dist = Math.hypot(bx - cx, by - cy);
+        var nearStreet = Math.min(Math.abs(bx - (cx - 0.5)), Math.abs(by - (cy + 5.5)));
+        var score = -Math.abs(dist - ideal) * 2.3;
+        var ring = 7 + mine.length * 0.55;
+        if (dist > ring) score -= (dist - ring) * 1.6;
+        if (frontage) score += (CIVIC[type] || type === 'house') ? 9 : 5;
+        else if (nearStreet <= 2.5) score += 3;
+        if (layout.street[doorX + ',' + doorY] || layout.plaza[doorX + ',' + doorY]) score += 4;
+        mine.forEach(function (b) { if (b.x === x0 || b.y === y0) score += 1.1; });
+        function nearest(list) {
+          var nd = 99;
+          list.forEach(function (b) {
+            var c = centreOf(b);
+            nd = Math.min(nd, Math.hypot(bx - c.x, by - c.y));
+          });
+          return nd;
+        }
+        function avgDist(list) {
+          if (!list.length) return 99;
+          var s = 0;
+          list.forEach(function (b) {
+            var c = centreOf(b); s += Math.hypot(bx - c.x, by - c.y);
+          });
+          return s / list.length;
+        }
+        if (type === 'farm') {
+          score += fertile * 9;
+          if (fertile < 2) score -= 40;
+          if (farms.length) score -= Math.abs(nearest(farms) - 3.4) * 1.7;
+          if (houses.length && nearest(houses) < 4.5)
+            score -= (4.5 - nearest(houses)) * 2.2;
+          if (frontage) score -= 4;
+        } else {
+          score -= fertile * (type === 'well' ? 2 : 5);
+        }
+        if (type === 'house') {
+          if (houses.length) {
+            score -= Math.abs(nearest(houses) - 3.6) * 2.6;
+            score -= Math.max(0, avgDist(houses) - 7) * 1.4;
+          }
+          if (farms.length && nearest(farms) < 3.5) score -= 3;
+        }
+        if (type === 'well' && houses.length) score -= avgDist(houses) * 3.2;
+        if (CIVIC[type]) score -= dist * (type === 'market' ? 2.0 : 1.3);
+        if (type === 'granary' && farms.length)
+          score -= Math.abs(nearest(farms) - 4.2) * 1.6;
+        if (type === 'sawmill') {
+          var trees = 0;
+          for (var sy2 = y0 - 5; sy2 <= y0 + def.h + 5; sy2++)
+          for (var sx2 = x0 - 5; sx2 <= x0 + def.w + 5; sx2++) {
+            if (sx2 < 0 || sy2 < 0 || sx2 >= m.w || sy2 >= m.h) continue;
+            var nd2 = m.node[sy2 * m.w + sx2];
+            if (nd2 === N.TREE || nd2 === N.PINE) trees++;
+          }
+          score += Math.min(20, trees * 1.15);
+          if (houses.length && nearest(houses) < 4)
+            score -= (4 - nearest(houses)) * 1.8;
+        }
+        if (type === 'smithy' || type === 'barracks' || type === 'watchtower') {
+          score += Math.min(dist, 9) * 0.9;
+          if (defence.length) score -= Math.abs(nearest(defence) - 4.5) * 1.2;
+          if (type === 'smithy' && houses.length && nearest(houses) < 3.5) score -= 3;
+        }
+        // Deterministic hash jitter (no RNG draws: siting a building
+        // must not perturb the sim's random stream).
+        score += (((x0 * 73856093) ^ (y0 * 19349663) ^
+                   (type.length * 83492791)) >>> 0) % 100 / 100 * 0.8;
+        if (score > bestScore) { bestScore = score; best = { x: x0, y: y0, fertile: fertile, score: score }; }
+      }
     }
     return best;
   }
+  function findSite(state, type) { return planSite(state, 0, type); }
   function effectiveCost(state, type) {
     var cost = CFG.BUILDINGS[type].cost, out = {};
     var mul = SC.research && SC.research.has(state, 'masonry') ? 0.8 : 1;
@@ -310,6 +442,16 @@
     else if (d === 'mine_iron') { w.iron = 2.8; w.wood = 0.6; w.food = 0.7; }
     else if (d === 'mine_gold') { w.gold = 2.8; w.wood = 0.6; w.food = 0.7; }
     else if (d === 'raise_militia') { w.food = 1.15; w.iron = 1.5; }
+    else if (d && d.indexOf('build_') === 0) {
+      // v1.2: gather whatever the new building costs.
+      var bdef = SC.king.DECREES[d];
+      var cost = bdef && CFG.BUILDINGS[bdef.build]
+        ? CFG.BUILDINGS[bdef.build].cost : {};
+      Object.keys(cost).forEach(function (r) {
+        if (w[r] !== undefined) w[r] = Math.max(w[r], 2.1);
+      });
+      w.food = Math.max(w.food, 0.65);
+    }
     return w;
   }
   function restTask(state, p, label) {
@@ -415,7 +557,9 @@
         return q !== p && q.task && q.task.type === 'study';
       }).length;
       if (rs.current && scholars < 1) {
-        var studyB = (SC.research.has(state, 'theology')
+        var studyB = (SC.buildings.has(state, 0, 'library')
+          ? buildingByType(state, 'library') : null) ||
+          (SC.research.has(state, 'theology')
           ? buildingByType(state, 'shrine') : null) || townHall(state);
         rs.scholarId = p.id;
         p.job = 'Scholar';
@@ -652,7 +796,7 @@
             (b.type === 'farm' ? 'Food will grow here now.'
              : b.type === 'house' ? 'Room for ' + SC.economy.housingCap(state) + ' people now.'
              : b.type === 'watchtower' ? 'Its watch pushes back the fog.'
-             : ''), 'build');
+             : (CFG.BUILDINGS[b.type].effect || '')), 'build');
           p.task = null;
           if (SC.people) SC.people.assignHomes(state);
         }
@@ -678,8 +822,12 @@
         haulHome(state, p);
         return;
       }
-      // gather
+      // gather (v1.2: sawmill/smithy raise haul sizes)
       var amt = CFG.CARRY[task.res];
+      var bfx = SC.buildings.effects(state, 0);
+      if (task.res === 'wood') amt = Math.round(amt * bfx.woodYield);
+      if (task.res === 'stone' || task.res === 'iron' || task.res === 'gold')
+        amt = Math.round(amt * bfx.mineYield);
       if (task.res === 'food' && state.eventMods)
         amt = Math.max(2, Math.round(amt * state.eventMods.yieldMul));
       if (task.res !== 'food') {
@@ -852,6 +1000,7 @@
   SC.ai = {
     tick: tick, fastForward: fastForward, updateFog: updateFog,
     findPath: findPath, planner: planner, decide: decide, tileOf: tileOf,
-    kingGoToBuilding: kingGoTo, effectiveCost: effectiveCost
+    kingGoToBuilding: kingGoTo, effectiveCost: effectiveCost,
+    findSite: findSite, planSite: planSite, villageLayout: villageLayout
   };
 })();
