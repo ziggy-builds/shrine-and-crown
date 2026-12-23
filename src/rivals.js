@@ -77,13 +77,19 @@
   function strengthOf(state, idx) {
     var stock = stockOf(state, idx);
     var ironBonus = 1 + Math.min(0.45, (stock.iron || 0) / 160);
+    // Stage 6 research: forged spears + fortified towers.
+    var ironwork = SC.research && SC.research.has(state, 'ironworking', idx)
+      ? 1.35 : 1;
+    var towerEach = SC.research && SC.research.has(state, 'fortification', idx)
+      ? 3.6 : 2.3;
     var towers = countBuildings(state, idx, 'watchtower');
     var adults = idx === 0
       ? state.peasants.filter(function (p) {
           return !SC.people || SC.people.isAdult(p);
         }).length
       : popOf(state, idx) * 0.8;
-    return +(militiaOf(state, idx) * 1.7 * ironBonus + towers * 2.3 +
+    return +(militiaOf(state, idx) * 1.7 * ironBonus * ironwork +
+             towers * towerEach +
              adults * 0.34).toFixed(1);
   }
   function distance(state, a, b) {
@@ -135,7 +141,9 @@
     var def = CFG.BUILDINGS[type];
     var r = rival(state, idx);
     var b = { id: state.nextId++, type: type, name: def.name, x: x, y: y,
-              w: def.w, h: def.h, done: true, hp: 100, burningUntil: 0,
+              w: def.w, h: def.h, done: true,
+              hp: (SC.research && SC.research.has(state, 'masonry', idx)) ? 130 : 100,
+              burningUntil: 0,
               progress: def.buildSeconds, buildSeconds: def.buildSeconds,
               housing: def.housing, builderId: null, owner: idx,
               color: r.color };
@@ -327,15 +335,25 @@
     if (d.pendingPrayers.some(function (q) {
           return q.kind === kind && q.context.rival === context.rival;
         })) return;
-    d.pendingPrayers.push({ kind: kind, context: context, crisis: !!crisis });
+    var entry = { kind: kind, context: context, crisis: !!crisis };
+    if (crisis) {
+      // Crises jump ahead of ordinary queued moments (Stage 6 fix:
+      // a war prayer could starve behind first-contact/trade offers).
+      var at = 0;
+      while (at < d.pendingPrayers.length && d.pendingPrayers[at].crisis) at++;
+      d.pendingPrayers.splice(at, 0, entry);
+    } else d.pendingPrayers.push(entry);
   }
   function tickPrayerQueue(state) {
     var d = state.diplomacy;
     if (!d.pendingPrayers.length || !state.prayer ||
         state.prayer.phase !== 'none' || !state.prayer.foundingDone) return;
-    var q = d.pendingPrayers[0];
+    var qi = 0;
+    for (var i = 0; i < d.pendingPrayers.length; i++)
+      if (d.pendingPrayers[i].crisis) { qi = i; break; }
+    var q = d.pendingPrayers[qi];
     if (SC.prayer.requestPrayer(state, q.kind, q.crisis, q.context))
-      d.pendingPrayers.shift();
+      d.pendingPrayers.splice(qi, 1);
   }
 
   // ---------- parties: caravans, raids, armies ----------
@@ -465,6 +483,7 @@
 
   // ---------- battle ----------
   function startBattle(state, party) {
+    if (SC.sound) SC.sound.play('battle');
     party.phase = 'battling';
     party.battleT = 0; party.rounds = 0;
     var ironBonus = 1 + Math.min(0.45, (stockOf(state, party.from).iron || 0) / 160);
@@ -586,6 +605,13 @@
         (attackerWon ? -10 : 8), -25, 25);
       if (!attackerWon) state.village.loyaltyMod += 4;
     }
+    if (state.stats && party.kind === 'war') {
+      if ((party.from === 0 && attackerWon) ||
+          (party.to === 0 && !attackerWon))
+        state.stats.warsWon = (state.stats.warsWon || 0) + 1;
+      else if (party.from === 0 || party.to === 0)
+        state.stats.warsLost = (state.stats.warsLost || 0) + 1;
+    }
     var war = party.warKey ? d.wars[party.warKey] : null;
     if (war) {
       war.exhaustion += attackerWon ? 26 : 18;
@@ -695,13 +721,15 @@
     var getRes = deficitRes(state, b, giveRes);
     if (getRes === giveRes) getRes = giveRes === 'food' ? 'wood' : 'food';
     var giveAmt = Math.max(8, Math.min(46,
-      Math.floor((stockOf(state, a)[giveRes] || 0) * 0.28)));
+      Math.floor((stockOf(state, a)[giveRes] || 0) * 0.22)));
     var value = { food: 1, wood: 1.15, stone: 1.5, iron: 2.6, gold: 4 };
     var rate = value[giveRes] / value[getRes];
     var greedy = hasTraits(traitsOf(state, a), 'greedy') ? 1.28
                : hasTraits(traitsOf(state, a), 'generous') ? 0.82 : 1;
     if (allied(state, a, b)) greedy *= 0.92; // alliance trade bonus
-    var getAmt = Math.max(5, Math.round(giveAmt * rate * greedy));
+    var roads = SC.research && SC.research.has(state, 'trade_roads', a)
+      ? 1.2 : 1; // Stage 6: paved roads, fuller carts
+    var getAmt = Math.max(5, Math.round(giveAmt * rate * greedy * roads));
     return { giveRes: giveRes, giveAmt: giveAmt, getRes: getRes, getAmt: getAmt };
   }
   function doTrade(state, a, b, terms) {
@@ -852,6 +880,8 @@
     if (!atWar(state, a, b)) return false;
     delete d.wars[warKey(a, b)];
     d.counts.peaces++;
+    if (state.stats && (a === 0 || b === 0))
+      state.stats.peaces = (state.stats.peaces || 0) + 1;
     addRel(state, a, b, 26);
     dlog(state, '🕊️ PEACE between ' + villageName(state, a) + ' and ' +
       villageName(state, b) + '.', a, b);
@@ -1071,9 +1101,11 @@
     var pick = cands[0];
     if (pick.score < 0.42) return null;
     var target = pick.target;
+    // Stage 6 balance: longer pair cooldowns (was trade 2.4d) —
+    // harness saw 33 trades/25d and runaway hoarding.
     pairCool(state, actor, target,
-      pick.action === 'trade' ? 2.4 : pick.action === 'gift' ? 2.2
-      : pick.action === 'alliance' ? 2.5 : 3.1);
+      pick.action === 'trade' ? 4.4 : pick.action === 'gift' ? 3.4
+      : pick.action === 'alliance' ? 3.2 : 3.8);
     switch (pick.action) {
       case 'trade':
         if (target === 0) offerTrade(state, actor);
@@ -1116,7 +1148,10 @@
              : hasTraits(t, 'lazy') ? 0.78
              : hasTraits(t, 'cruel') ? 1.07 : 1;
     var seasonMul = state.eventMods ? state.eventMods.yieldMul : 1;
-    var foodProd = (farms * 20 + workers * 2.8) * pace * seasonMul *
+    if (SC.research) SC.research.tickRival(state, r, dtDays);
+    var cropMul = SC.research && SC.research.has(state, 'crop_rotation', r.index)
+      ? 1.35 : 1;
+    var foodProd = (farms * 20 + workers * 2.8) * pace * seasonMul * cropMul *
       (hasTraits(t, 'kind') || hasTraits(t, 'generous') ? 1.08 : 1);
     var eat = r.pop * CFG.EAT_PER_PERSON_DAY *
       (state.eventMods ? state.eventMods.foodUseMul : 1);
@@ -1201,7 +1236,12 @@
         type = 'house';
       else if (farms < 4) type = 'farm';
       if (type) {
-        var cost = CFG.BUILDINGS[type].cost;
+        var baseCost = CFG.BUILDINGS[type].cost, cost = {};
+        var costMul = SC.research && SC.research.has(state, 'masonry', r.index)
+          ? 0.8 : 1;
+        Object.keys(baseCost).forEach(function (k) {
+          cost[k] = Math.max(1, Math.round(baseCost[k] * costMul));
+        });
         var afford = Object.keys(cost).every(function (k) {
           return r.stock[k] >= cost[k];
         });
@@ -1745,6 +1785,8 @@
           relation: Math.round(rel(state, 0, r.index)),
           relationState: relationState(state, 0, r.index),
           lastAction: r.lastAction,
+          research: r.research ? { known: r.research.known.slice(),
+            current: r.research.current } : { known: [], current: null },
           direction: directionHint(state, r.index),
           distance: Math.round(distance(state, 0, r.index))
         };

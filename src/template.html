@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>SHRINE &amp; CROWN — Stage 5 v1</title>
+<title>SHRINE &amp; CROWN — Stage 6 v1 · v1.0</title>
 <style>/*__CSS__*/</style>
 </head>
 <body>
 <canvas id="game"></canvas>
 
 <div id="topbar">
-  <div id="title">SHRINE &amp; CROWN <span id="version">Stage 5 v1</span></div>
+  <div id="title">SHRINE &amp; CROWN <span id="version">Stage 6 v1 · v1.0</span></div>
   <div id="resources">
     <span class="res" id="res-food" title="Food">🍞 <b>–</b></span>
     <span class="res" id="res-wood" title="Wood">🪵 <b>–</b></span>
@@ -37,6 +37,10 @@
   <button class="ctl speed" data-speed="2">2×</button>
   <button class="ctl speed" data-speed="4">4×</button>
   <button id="btn-newworld" class="ctl wide" aria-label="New world">🌍 New</button>
+  <button id="btn-save" class="ctl wide" aria-label="Save and load">💾 Save</button>
+  <button id="btn-sound" class="ctl wide" aria-label="Toggle sound">🔇 Sound</button>
+  <button id="btn-follow-king" class="ctl wide" aria-label="Follow the king">👑 Follow</button>
+  <button id="btn-village" class="ctl wide" aria-label="Jump to village">🏠 Village</button>
 </div>
 
 <div id="selection" class="hidden">
@@ -117,8 +121,32 @@
       <p>⛏️🪙 <b>Iron and gold can be mined</b> once scouts find a seam
       and the king decrees it. Iron strengthens the militia; gold is
       trade and tribute wealth.</p>
-      <p class="dim">Stage 5 of 6: rival villages, trade, alliances &amp;
-      war. Coming later — saving, balancing &amp; polish (6).</p>
+      <p>📚 <b>Research:</b> the king also decides what to <i>learn</i>.
+      When he decrees study, a scholar works at the town hall on one of
+      eight arts — Crop Rotation, Masonry, Ironworking, Herbalism,
+      Cartography, Theology, Trade Roads, Fortification — chosen by his
+      traits and the village's needs. Your counsel at the shrine can
+      point him at one. Rival villages research too. Known arts and
+      progress live in the King tab.</p>
+      <p>💾 <b>Saving:</b> tap <b>💾 Save</b>. The game autosaves about
+      every 30 seconds, each dawn, and when you leave; on return you
+      can Continue or start a New World — your world is never silently
+      wiped. There are 3 manual slots, plus <b>Export</b> (downloads a
+      .json save file) and <b>Import</b> (load one back). Honest note:
+      some phone file viewers do not keep browser storage between
+      visits, so an exported .json is the guaranteed way to keep a
+      world. Saving mid-prayer restores the prayer card exactly.</p>
+      <p>📜 <b>The saga:</b> the King tab keeps the story of your world
+      so far — reigns, births and deaths, wars won and lost, trades,
+      and how often he followed, half-followed, ignored, or never
+      heard your counsel.</p>
+      <p>🔊 <b>Sound</b> is off until you tap the Sound button (prayer
+      chime, decree tick, event sting, battle thud). <b>👑 Follow</b>
+      tracks the king, <b>🏠 Village</b> jumps home, and tapping the
+      minimap jumps the camera.</p>
+      <p class="dim">Stage 6 of 6 — the complete game: map &amp; village,
+      king &amp; traits, shrine prayers, happiness &amp; rebellion,
+      rivals &amp; war, research, saving, balancing &amp; polish.</p>
     </div>
   </div>
 </div>
@@ -134,6 +162,14 @@
   <div id="outcome-title">–</div>
   <div id="outcome-body">–</div>
 </div>
+
+<div id="start-screen" class="hidden" role="dialog" aria-label="Shrine and Crown">
+  <div id="start-card"></div>
+</div>
+<div id="save-panel" class="hidden" role="dialog" aria-label="Save and load">
+  <div id="save-card"></div>
+</div>
+<input id="import-file" type="file" accept=".json,application/json" class="hidden">
 
 <script>/*__JS__*/</script>
 </body>

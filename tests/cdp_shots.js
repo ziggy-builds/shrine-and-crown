@@ -201,6 +201,58 @@ async function main() {
     `document.getElementById('event-banner').textContent`));
   await shot('phone-war-banner.png', 412, 915, 2);
 
+  // Stage 6 moments: research + saga in King panel, save panel,
+  // start/continue screen, late-game village, desktop.
+  // Fresh sensible-counsel world for representative Stage 6 shots.
+  await evl(`window.__SC.newWorld('stage6')`);
+  await evl(`window.__SC.autoPray = function (pr) {
+    var pref = ['mercy','defence','wealth','growth','devotion','exploration','war'];
+    for (var i = 0; i < pref.length; i++) {
+      var o = pr.options.filter(function (x) { return x.leaning === pref[i]; })[0];
+      if (o) return o.index;
+    }
+    return 0;
+  }`);
+  await evl(`window.__SC.fastForward(1080)`);
+  await evl(`document.querySelector('[data-tab="king"]').click()`);
+  await sleep(500);
+  await evl(`var el = document.getElementById('research-section');
+             if (el) el.scrollIntoView();`);
+  await sleep(400);
+  console.log('research:', JSON.stringify(
+    (await evl('window.__SC.snapshot()')).research));
+  console.log('saga:', JSON.stringify(
+    (await evl('window.__SC.snapshot()')).saga));
+  await shot('phone-research-saga.png', 412, 915, 2);
+  await evl(`var el2 = document.getElementById('saga-section');
+             if (el2) el2.scrollIntoView();`);
+  await sleep(400);
+  await shot('phone-saga.png', 412, 915, 2);
+  await evl(`window.__SC.saveNow()`);
+  await evl(`document.getElementById('btn-save').click()`);
+  await sleep(500);
+  await shot('phone-save-panel.png', 412, 915, 2);
+  await evl(`document.querySelector('[data-save="save"][data-slot="1"]').click()`);
+  await sleep(400);
+  await shot('phone-save-slots.png', 412, 915, 2);
+  await evl(`document.querySelector('[data-save="close"]').click()`);
+  await evl(`document.getElementById('btn-village').click()`);
+  await evl(`document.getElementById('sheet-toggle').click()`);
+  await sleep(500);
+  await shot('phone-late-game.png', 412, 915, 2);
+  await shot('desktop-late-game.png', 1280, 800, 1);
+  // Start/continue screen (autosave exists now).
+  await send('Emulation.setDeviceMetricsOverride',
+    { width: 412, height: 915, deviceScaleFactor: 2, mobile: true });
+  await send('Page.navigate', { url: 'file://' + path.join(ROOT, 'index.html') });
+  await sleep(2500);
+  console.log('start screen:', await evl(
+    `document.getElementById('start-card').textContent.slice(0, 160)`));
+  await shot('phone-start-continue.png', 412, 915, 2);
+  await evl(`document.querySelector('[data-start="continue"]').click()`);
+  await sleep(600);
+  console.log('continued day:', await evl(`window.__SC.state.day`));
+
   console.log('console errors:', errors.length ? errors : 'NONE');
   ws.close();
   chrome.kill();

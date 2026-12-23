@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>SHRINE &amp; CROWN — Stage 5 v1</title>
+<title>SHRINE &amp; CROWN — Stage 6 v1 · v1.0</title>
 <style>/* SHRINE & CROWN — Stage 2 UI. Phone-first, big tap targets.
    Heights are set from JS at runtime (viewport units collapse in Cat's
    file viewer); CSS here only uses % of the JS-sized body. */
@@ -97,7 +97,7 @@ button { font-family: inherit; cursor: pointer; }
   #sheet-body { height: 256px; }
   #selection { bottom: 24px; }
   #minimap { width: 128px; height: 128px; }
-  #controls { top: 182px; }
+  #controls { top: 198px; }
   #title { font-size: 20px; }
 }
 
@@ -215,13 +215,82 @@ button { font-family: inherit; cursor: pointer; }
   .tab { font-size: 12.5px; }
   .rival-head { font-size: 14px; }
 }
+
+/* Stage 6: start screen, save panel, extra controls, saga/research */
+.ctl { height: 40px; }
+#controls { top: 142px; }
+#start-screen, #save-panel { position: absolute; left: 0; right: 0; top: 0;
+  bottom: 0; background: rgba(5,8,18,0.72); z-index: 50; display: flex;
+  align-items: center; justify-content: center; padding: 12px; }
+#start-card, #save-card { width: 100%; max-width: 520px; max-height: 100%;
+  overflow-y: auto; -webkit-overflow-scrolling: touch;
+  background: linear-gradient(180deg, rgba(38,28,12,0.98), rgba(24,18,10,0.98));
+  border: 2px solid #ffd34d; border-radius: 18px; padding: 18px 16px 14px;
+  box-shadow: 0 0 42px rgba(255,211,77,0.30); }
+.start-title { text-align: center; font-size: 27px; font-weight: 900;
+  letter-spacing: 0.05em; color: #ffd34d; margin: 2px 0 0; }
+.start-sub { text-align: center; color: #ffe9a8; font-size: 14.5px;
+  margin: 4px 0 10px; line-height: 1.45; }
+.start-loop { font-size: 14px; line-height: 1.55; color: #f3ead8;
+  background: rgba(255,255,255,0.06); border-radius: 10px;
+  padding: 10px 12px; margin: 10px 0; }
+.big-btn { display: block; width: 100%; min-height: 54px; margin: 0 0 9px;
+  padding: 11px 12px; border-radius: 12px; font-size: 16px; font-weight: 800;
+  color: #241a08; background: #ffd34d; border: 1px solid #ffe9a8; }
+.big-btn.secondary { color: #ffe9a8; background: rgba(255,211,77,0.12);
+  border-color: rgba(255,211,77,0.55); }
+.big-btn.danger { color: #ffd9d2; background: rgba(160,40,30,0.35);
+  border-color: rgba(255,120,100,0.6); }
+.big-btn:disabled { opacity: 0.45; }
+.seed-row { display: flex; gap: 8px; margin: 0 0 9px; }
+.seed-row input { flex: 1; min-width: 0; min-height: 50px; border-radius: 12px;
+  border: 1px solid rgba(255,211,77,0.5); background: rgba(0,0,0,0.35);
+  color: #fff; font-size: 16px; padding: 0 12px; }
+.seed-row .big-btn { width: auto; flex: none; margin: 0; }
+.slot-card { border: 1px solid rgba(255,255,255,0.16); border-radius: 12px;
+  padding: 10px; margin: 0 0 9px; background: rgba(255,255,255,0.045); }
+.slot-head { font-size: 15.5px; font-weight: 800; color: #ffe9a8; }
+.slot-sum { font-size: 13px; color: #cbbfa5; margin: 3px 0 8px; line-height: 1.45; }
+.slot-btns { display: flex; gap: 7px; }
+.slot-btns button { flex: 1; min-height: 48px; border-radius: 10px;
+  font-size: 14.5px; font-weight: 800; color: #ffe9a8;
+  background: rgba(255,211,77,0.13); border: 1px solid rgba(255,211,77,0.5); }
+.slot-btns button:disabled { opacity: 0.4; }
+.slot-btns button.confirm { background: #8a2d1d; color: #fff;
+  border-color: #ff9a7a; }
+#save-status { font-size: 13.5px; line-height: 1.5; color: #a8d8ff;
+  background: rgba(80,140,220,0.12); border-radius: 10px;
+  padding: 9px 11px; margin: 10px 0; }
+#import-paste { width: 100%; min-height: 64px; border-radius: 10px;
+  border: 1px solid rgba(255,211,77,0.45); background: rgba(0,0,0,0.35);
+  color: #fff; font-size: 12px; padding: 8px; margin: 0 0 9px; }
+.saga-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px;
+  font-size: 13px; margin: 4px 0 8px; }
+.saga-grid b { color: #ffd34d; }
+.tech-chip { display: inline-block; padding: 3px 9px; margin: 0 4px 5px 0;
+  border-radius: 999px; font-size: 12.5px; font-weight: 700;
+  color: #d8f3c8; background: rgba(110,200,90,0.16);
+  border: 1px solid rgba(140,230,110,0.5); }
+@media (max-width: 520px) {
+  .start-title { font-size: 23px; }
+  #controls { top: 138px; }
+  .ctl { min-width: 44px; height: 38px; font-size: 14px; }
+  .ctl.wide { font-size: 12.5px; padding: 0 6px; }
+}
+
+@media (max-width: 520px) {
+  #title { font-size: 14.5px; }
+  #version { font-size: 10.5px; }
+  #save-card .big-btn { min-height: 48px; }
+  .slot-btns button { min-height: 44px; }
+}
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
 
 <div id="topbar">
-  <div id="title">SHRINE &amp; CROWN <span id="version">Stage 5 v1</span></div>
+  <div id="title">SHRINE &amp; CROWN <span id="version">Stage 6 v1 · v1.0</span></div>
   <div id="resources">
     <span class="res" id="res-food" title="Food">🍞 <b>–</b></span>
     <span class="res" id="res-wood" title="Wood">🪵 <b>–</b></span>
@@ -248,6 +317,10 @@ button { font-family: inherit; cursor: pointer; }
   <button class="ctl speed" data-speed="2">2×</button>
   <button class="ctl speed" data-speed="4">4×</button>
   <button id="btn-newworld" class="ctl wide" aria-label="New world">🌍 New</button>
+  <button id="btn-save" class="ctl wide" aria-label="Save and load">💾 Save</button>
+  <button id="btn-sound" class="ctl wide" aria-label="Toggle sound">🔇 Sound</button>
+  <button id="btn-follow-king" class="ctl wide" aria-label="Follow the king">👑 Follow</button>
+  <button id="btn-village" class="ctl wide" aria-label="Jump to village">🏠 Village</button>
 </div>
 
 <div id="selection" class="hidden">
@@ -328,8 +401,32 @@ button { font-family: inherit; cursor: pointer; }
       <p>⛏️🪙 <b>Iron and gold can be mined</b> once scouts find a seam
       and the king decrees it. Iron strengthens the militia; gold is
       trade and tribute wealth.</p>
-      <p class="dim">Stage 5 of 6: rival villages, trade, alliances &amp;
-      war. Coming later — saving, balancing &amp; polish (6).</p>
+      <p>📚 <b>Research:</b> the king also decides what to <i>learn</i>.
+      When he decrees study, a scholar works at the town hall on one of
+      eight arts — Crop Rotation, Masonry, Ironworking, Herbalism,
+      Cartography, Theology, Trade Roads, Fortification — chosen by his
+      traits and the village's needs. Your counsel at the shrine can
+      point him at one. Rival villages research too. Known arts and
+      progress live in the King tab.</p>
+      <p>💾 <b>Saving:</b> tap <b>💾 Save</b>. The game autosaves about
+      every 30 seconds, each dawn, and when you leave; on return you
+      can Continue or start a New World — your world is never silently
+      wiped. There are 3 manual slots, plus <b>Export</b> (downloads a
+      .json save file) and <b>Import</b> (load one back). Honest note:
+      some phone file viewers do not keep browser storage between
+      visits, so an exported .json is the guaranteed way to keep a
+      world. Saving mid-prayer restores the prayer card exactly.</p>
+      <p>📜 <b>The saga:</b> the King tab keeps the story of your world
+      so far — reigns, births and deaths, wars won and lost, trades,
+      and how often he followed, half-followed, ignored, or never
+      heard your counsel.</p>
+      <p>🔊 <b>Sound</b> is off until you tap the Sound button (prayer
+      chime, decree tick, event sting, battle thud). <b>👑 Follow</b>
+      tracks the king, <b>🏠 Village</b> jumps home, and tapping the
+      minimap jumps the camera.</p>
+      <p class="dim">Stage 6 of 6 — the complete game: map &amp; village,
+      king &amp; traits, shrine prayers, happiness &amp; rebellion,
+      rivals &amp; war, research, saving, balancing &amp; polish.</p>
     </div>
   </div>
 </div>
@@ -345,6 +442,14 @@ button { font-family: inherit; cursor: pointer; }
   <div id="outcome-title">–</div>
   <div id="outcome-body">–</div>
 </div>
+
+<div id="start-screen" class="hidden" role="dialog" aria-label="Shrine and Crown">
+  <div id="start-card"></div>
+</div>
+<div id="save-panel" class="hidden" role="dialog" aria-label="Save and load">
+  <div id="save-card"></div>
+</div>
+<input id="import-file" type="file" accept=".json,application/json" class="hidden">
 
 <script>/* generated by build.py — Blender sprites as data URIs */
 window.SC = window.SC || {};
@@ -367,12 +472,12 @@ SC.SPRITES = {
 
 /* ===== src/config.js ===== */
 /* SHRINE & CROWN — config.js
-   All tuning numbers in one place. Stage 5: rival villages, trade, alliances, war. */
+   All tuning numbers in one place. Stage 6: balancing, saving, research & polish (final). */
 (function () {
   'use strict';
   var SC = (typeof window !== 'undefined' ? window : globalThis).SC =
     (typeof window !== 'undefined' ? window : globalThis).SC || {};
-  SC.VERSION = 'SHRINE & CROWN — Stage 5 v1';
+  SC.VERSION = 'SHRINE & CROWN — Stage 6 v1 · v1.0';
   SC.CFG = {
     MAP_W: 96, MAP_H: 96, TILE: 32,
     DAY_SECONDS: 90,               // one in-game day at 1x
@@ -408,12 +513,14 @@ SC.SPRITES = {
     // prayers ~0.7 day (crisis can break it); followed counsel holds
     // the decree ~0.6 day and is judged after 1 day; 3 followed
     // counsels of one leaning (12 pts each) reshape the king.
-    PRAYER: { FOUNDING_AT: 14, COOLDOWN_SECONDS: 63,
+    PRAYER: { FOUNDING_AT: 14, COOLDOWN_SECONDS: 90,
               COUNSEL_SECONDS: 55, JUDGE_SECONDS: 90,
               SHAPE_THRESHOLD: 36 },
     // Stage 5 rivals: 3 neighbours, early grace, capped parties/agents.
-    RIVALS: { COUNT: 3, GRACE_DAYS: 4, DECISION_MIN_DAYS: 0.8,
-              DECISION_MAX_DAYS: 1.6, MAX_PARTIES: 10,
+    // Stage 6 balance: decisions 0.8-1.6d -> 1.05-2.0d (33 trades/25d
+    // and stock hoarding measured in the balance harness).
+    RIVALS: { COUNT: 3, GRACE_DAYS: 4, DECISION_MIN_DAYS: 1.05,
+              DECISION_MAX_DAYS: 2.0, MAX_PARTIES: 10,
               AGENTS_PER_VILLAGE: 5, POP_CAP: 34 }
   };
   // Terrain codes
@@ -456,6 +563,10 @@ SC.SPRITES = {
       int: function (lo, hi) { return lo + Math.floor(next() * (hi - lo + 1)); },
       chance: function (p) { return next() < p; },
       pick: function (arr) { return arr[Math.floor(next() * arr.length)]; },
+      // Stage 6: expose/restore the internal state for save/load so a
+      // loaded world continues the exact same random stream.
+      getState: function () { return a >>> 0; },
+      setState: function (v) { a = (v >>> 0) | 0; if (!a) a = 1; },
       shuffle: function (arr) {
         for (var i = arr.length - 1; i > 0; i--) {
           var j = Math.floor(next() * (i + 1)), t = arr[i]; arr[i] = arr[j]; arr[j] = t;
@@ -865,7 +976,7 @@ SC.SPRITES = {
     pious:      { name: 'Pious', icon: '🙏', epithet: 'the Pious',
       desc: 'Visits your shrine often and trusts in you. Faith runs high.',
       goals: { grow: -4, defend: 0, content: 10 }, faith: 34,
-      mods: { idleScout: 0.9, shrine: 0.50, decree: { shrine: 3.4, rest: 1.3, fortify: 0.7 },
+      mods: { idleScout: 0.9, shrine: 0.50, decree: { shrine: 3.4, rest: 1.3, fortify: 0.7, research: 1.5 },
               stock: { food: 1.08 } } },
     stubborn:   { name: 'Stubborn', icon: '🪨', epithet: 'the Unyielding',
       desc: 'Decides slowly and sticks to a decree long after needs change.',
@@ -876,7 +987,7 @@ SC.SPRITES = {
       goals: { grow: 14, defend: 6, content: -16 }, faith: -6,
       mods: { idleScout: 0.85, decision: 0.9, pace: 1.05,
               stock: { food: 1.30, wood: 1.70, stone: 2.10 },
-              decree: { stockpile_stone: 2.0, stockpile_wood: 1.8, mine_gold: 2.3, mine_iron: 1.4,
+              decree: { stockpile_stone: 2.0, stockpile_wood: 1.8, mine_gold: 2.3, mine_iron: 1.4, research: 1.25,
                         stockpile_food: 1.5, rest: 0.22, shrine: 0.5,
                         build_house: 0.7 } } },
     kind:       { name: 'Kind', icon: '💛', epithet: 'the Kind',
@@ -892,7 +1003,7 @@ SC.SPRITES = {
       mods: { idleScout: 1.6, decision: 0.85, pace: 1.08, scout: [12, 32],
               stock: { wood: 1.35, stone: 1.9, food: 1.05 },
               caps: { watchtower: 1 },
-              decree: { fortify: 2.8, scout: 1.8, stockpile_stone: 1.9, raise_militia: 2.7, mine_iron: 2.1,
+              decree: { fortify: 2.8, scout: 1.8, stockpile_stone: 1.9, raise_militia: 2.7, mine_iron: 2.1, research: 1.15,
                         rest: 0.45, shrine: 0.6 } } },
     cautious:   { name: 'Cautious', icon: '🛡️', epithet: 'the Careful',
       desc: 'Big food buffer before building; scouts stay close to home.',
@@ -915,7 +1026,7 @@ SC.SPRITES = {
       mods: { idleScout: 1.9, decision: 0.75, pace: 1.06, scout: [17, 44],
               stock: { wood: 1.45, stone: 1.3, food: 1.05 },
               caps: { farm: 1, house: 2, watchtower: 1 },
-              decree: { build_house: 2.4, build_farm: 1.7, scout: 1.9, mine_gold: 1.6, raise_militia: 1.45,
+              decree: { build_house: 2.4, build_farm: 1.7, scout: 1.9, mine_gold: 1.6, raise_militia: 1.45, research: 1.5,
                         fortify: 1.5, rest: 0.55 } } },
     lazy:       { name: 'Lazy', icon: '😴', epithet: 'the Idle',
       desc: 'Long naps between rare decrees. The village drifts; rest is policy.',
@@ -923,7 +1034,7 @@ SC.SPRITES = {
       mods: { idleScout: 0.55, decision: 2.7, pace: 0.88, restBreak: 0.35, shrine: 0.05,
               scout: [8, 20],
               stock: { food: 0.85, wood: 0.72, stone: 0.7 },
-              decree: { rest: 2.6, build_house: 0.45, build_farm: 0.6, raise_militia: 0.3, mine_iron: 0.5, mine_gold: 0.5,
+              decree: { rest: 2.6, build_house: 0.45, build_farm: 0.6, raise_militia: 0.3, mine_iron: 0.5, mine_gold: 0.5, research: 0.35,
                         fortify: 0.3, scout: 0.5, stockpile_stone: 0.55 } } },
     industrious:{ name: 'Industrious', icon: '🔨', epithet: 'the Tireless',
       desc: 'Constant decrees, constant building, brisk pace. Idle hands offend him.',
@@ -931,7 +1042,7 @@ SC.SPRITES = {
       mods: { idleScout: 1.25, decision: 0.45, pace: 1.12,
               stock: { wood: 1.35, stone: 1.4, food: 1.1 },
               caps: { farm: 1, house: 1 },
-              decree: { build_house: 1.9, build_farm: 1.8, fortify: 1.4, mine_iron: 1.7, mine_gold: 1.5,
+              decree: { build_house: 1.9, build_farm: 1.8, fortify: 1.4, mine_iron: 1.7, mine_gold: 1.5, research: 1.7,
                         stockpile_wood: 1.5, stockpile_stone: 1.4,
                         rest: 0.4 } } },
     generous:   { name: 'Generous', icon: '🎁', epithet: 'the Generous',
@@ -990,7 +1101,8 @@ SC.SPRITES = {
     mine_gold:       { label: 'Mine gold', icon: '🪙', goal: 'grow', res: 'gold' },
     raise_militia:   { label: 'Raise the militia', icon: '⚔️', goal: 'defend' },
     rest:            { label: 'Rest & celebrate', icon: '🎉', goal: 'content' },
-    shrine:          { label: 'Pray at the shrine', icon: '🙏', goal: 'content' }
+    shrine:          { label: 'Pray at the shrine', icon: '🙏', goal: 'content' },
+    research:        { label: 'Research & study', icon: '📚', goal: 'grow' }
   };
 
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
@@ -1209,9 +1321,11 @@ SC.SPRITES = {
   // 18 needs deeper stores than a village of 6.
   function stockTarget(state, res) {
     var pop = SC.economy.population(state);
-    var scale = res === 'food' ? clamp(pop / 7, 1, 2.4)
+    // Stage 6 balance: gentler scaling (was food pop/7 cap 2.4,
+    // wood/stone pop/9 cap 2.1) — harness showed runaway hoarding.
+    var scale = res === 'food' ? clamp(pop / 8, 1, 2.0)
               : res === 'iron' || res === 'gold' ? clamp(pop / 10, 1, 2)
-              : clamp(pop / 9, 1, 2.1);
+              : clamp(pop / 11, 1, 1.7);
     return Math.round(state.king.mods.stockTargets[res] * scale);
   }
   function stockFrac(state, res) {
@@ -1304,6 +1418,17 @@ SC.SPRITES = {
       : 0.10 + threat * 1.6 + Math.max(0, militiaWanted - militia) * 0.18;
     if (state.day < 6 && threat < 0.25) need.raise_militia *= 0.3;
     need.shrine = 0.30 + (k.faith < 35 ? 0.25 : 0);
+    // Stage 6 research: steady background ambition, never above a
+    // crisis. A half-finished study pulls him back to finish it.
+    need.research = 0;
+    if (SC.research && SC.research.available(state, 0).length) {
+      need.research = state.day < 2 ? 0.16 : state.day < 5 ? 0.38 : 0.62;
+      var rsNow = SC.research.researchOf(state, 0);
+      if (rsNow.current && rsNow.progress > 0) need.research += 0.44;
+      if (rsNow.nudge) need.research += 0.30;
+      if (s.food < 45 || unrest > 55) need.research *= 0.25;
+      if (underConstruction) need.research *= 0.7;
+    }
     if (underConstruction) { // one site at a time; gather meanwhile
       need.build_farm *= 0.15; need.build_house *= 0.15; need.fortify *= 0.3;
     }
@@ -1317,8 +1442,10 @@ SC.SPRITES = {
       var score = (0.12 + need[id]) * goalFactor * traitW;
       // Don't repeat the same decree forever — unless stubborn.
       if (k.decree && k.decree.id === id)
-        score *= has(k, 'stubborn') ? 0.92 : 0.52;
-      else if (!has(k, 'stubborn') && k.decreeHistory.indexOf(id) >= 0)
+        score *= id === 'research' ? 0.95 // study is a long project
+               : has(k, 'stubborn') ? 0.92 : 0.52;
+      else if (id !== 'research' && !has(k, 'stubborn') &&
+               k.decreeHistory.indexOf(id) >= 0)
         score *= 0.62; // variety: he ruled on that recently
       score *= rng.range(0.86, 1.16);
       if (!best || score > best.score)
@@ -1373,7 +1500,15 @@ SC.SPRITES = {
         ' — wealth buys friends and buys off enemies',
       raise_militia: 'neighbours watch this village, and spears must answer spears',
       rest: 'the people have earned a breath',
-      shrine: 'he seeks your counsel in silence'
+      shrine: 'he seeks your counsel in silence',
+      research: (function () {
+        var rs = SC.research ? SC.research.researchOf(state, 0) : null;
+        var id = rs && (rs.current || rs.nudge);
+        return id && SC.research.TECHS[id]
+          ? 'the village must learn ' + SC.research.TECHS[id].name +
+            ' — ' + SC.research.TECHS[id].desc.toLowerCase()
+          : 'knowledge is a wall no raider can climb';
+      })()
     }[choice.id];
     var driver = drivingTrait(k, choice.id);
     return needWhy + (driver ? ' — ' + TRAIT_WHY[driver] + '.' : '.');
@@ -1412,6 +1547,9 @@ SC.SPRITES = {
     k.decreeHistory.push(choice.id);
     if (k.decreeHistory.length > 3) k.decreeHistory.shift();
     if (choice.id === 'shrine' && !opts.counsel) k.pendingShrine = true;
+    if (choice.id === 'research' && SC.research)
+      SC.research.start(state, 0);
+    if (!repeat && SC.sound) SC.sound.play('decree');
     if (!repeat || has(k, 'stubborn')) {
       SC.economy.log(state, '👑 ' + k.name + ' decrees: ' + choice.label +
         ' — ' + choice.why, 'decree');
@@ -1452,6 +1590,250 @@ SC.SPRITES = {
     chooseDecree: chooseDecree, issueDecree: issueDecree, setTraits: setTraits,
     tickBrain: tickBrain, updateMood: updateMood, tickFaith: tickFaith,
     stockTarget: stockTarget, responsiveness: responsiveness
+  };
+})();
+
+
+/* ===== src/research.js ===== */
+/* SHRINE & CROWN — research.js  (Stage 6: research, the last spec gap)
+   The king "decides what to build, gather, research…" — eight small
+   technologies, chosen by his traits/goals/needs through the decree
+   brain (king.js 'research' decree). A scholar studies at the town
+   hall / shrine while the decree stands; progress is kept if the king
+   changes his mind, and resumed when he returns to it. Rivals research
+   too, in aggregate, and it moves their economy and strength.
+   Every effect below is real and consumed elsewhere:
+     crop_rotation  farm yield x1.35            (ai.js)
+     masonry        building cost -20%, new buildings hp 130 (ai/economy)
+     ironworking    militia strength up         (rivals.strengthOf)
+     herbalism      disease shorter/weaker      (events.js, people.js)
+     cartography    sight +2, scouts faster     (ai.js fog/path)
+     theology       faith/trust gains up        (prayer.js, ai.js)
+     trade_roads    caravan payment +20%        (rivals.tradeTerms)
+     fortification  tower strength/sight up     (rivals/ai fog)
+   Pure logic: browser + Node. Loaded after king.js. */
+(function () {
+  'use strict';
+  var root = (typeof window !== 'undefined' ? window : globalThis);
+  var SC = root.SC = root.SC || {};
+
+  var TECHS = {
+    crop_rotation: { name: 'Crop Rotation', icon: '🌾', seconds: 150,
+      desc: 'Farms yield 35% more food.',
+      traits: { kind: 1.5, generous: 1.3, industrious: 1.3, cautious: 1.2 } },
+    masonry: { name: 'Masonry', icon: '🧱', seconds: 165,
+      desc: 'New buildings cost 20% less and stand stronger (130 hp).',
+      traits: { industrious: 1.6, ambitious: 1.4, cautious: 1.2, paranoid: 1.2 } },
+    ironworking: { name: 'Ironworking', icon: '⚒️', seconds: 190,
+      desc: 'Better-forged spears: militia strength rises sharply.',
+      needsIron: true,
+      traits: { warlike: 1.9, paranoid: 1.5, cruel: 1.4, ambitious: 1.2 } },
+    herbalism: { name: 'Herbalism', icon: '🌿', seconds: 140,
+      desc: 'Disease is shorter, spreads less, and kills less.',
+      traits: { kind: 1.7, generous: 1.4, pious: 1.3, cautious: 1.3 } },
+    cartography: { name: 'Cartography', icon: '🗺️', seconds: 150,
+      desc: 'Everyone sees 2 tiles further; scouts move 25% faster.',
+      traits: { ambitious: 1.6, paranoid: 1.4, warlike: 1.3, industrious: 1.2 } },
+    theology: { name: 'Theology', icon: '📿', seconds: 165,
+      desc: 'Shrine visits and good counsel build faith and trust faster.',
+      traits: { pious: 2.1, kind: 1.2, generous: 1.2 } },
+    trade_roads: { name: 'Trade Roads', icon: '🛤️', seconds: 165,
+      desc: 'Caravans bring back 20% more in payment.',
+      traits: { greedy: 1.8, ambitious: 1.4, generous: 1.3, industrious: 1.2 } },
+    fortification: { name: 'Fortification', icon: '🏯', seconds: 190,
+      desc: 'Watchtowers watch further and count for more strength.',
+      traits: { paranoid: 1.9, warlike: 1.6, cautious: 1.5, stubborn: 1.2 } }
+  };
+  var TECH_IDS = Object.keys(TECHS);
+
+  function newResearchState() {
+    return { known: [], current: null, progress: 0, total: 0,
+             scholarId: null, completed: 0, lastCompleted: null,
+             nudge: null };
+  }
+  function initState(state) {
+    state.research = newResearchState();
+    return state.research;
+  }
+  function initRivals(state) {
+    (state.rivals || []).forEach(function (r) {
+      if (!r.research) r.research = newResearchState();
+    });
+  }
+  function ensure(state) {
+    if (!state.research) initState(state);
+    initRivals(state);
+    return state.research;
+  }
+  // idx 0 = player, 1..3 = rivals.
+  function researchOf(state, idx) {
+    if (!idx) return ensure(state);
+    var r = state.rivals && state.rivals[idx - 1];
+    if (!r) return newResearchState();
+    if (!r.research) r.research = newResearchState();
+    return r.research;
+  }
+  function has(state, id, idx) {
+    return researchOf(state, idx || 0).known.indexOf(id) >= 0;
+  }
+  function available(state, idx) {
+    var rs = researchOf(state, idx || 0);
+    return TECH_IDS.filter(function (id) {
+      if (rs.known.indexOf(id) >= 0) return false;
+      if (TECHS[id].needsIron) {
+        if (!idx) return !!(state.discovered && state.discovered.iron);
+        var r = state.rivals[idx - 1];
+        return !!(r && (r.ironNear > 0 || (r.stock && r.stock.iron > 0)));
+      }
+      return true;
+    });
+  }
+
+  // Score a tech for a ruler: traits first, then the village's needs.
+  function scoreTech(state, idx, id, traits) {
+    var def = TECHS[id], score = 1;
+    (traits || []).forEach(function (t) {
+      if (def.traits[t]) score *= def.traits[t];
+      if (t === 'lazy') score *= 0.55;
+      if (t === 'stubborn') score *= 0.85;
+    });
+    if (!idx) {
+      var s = state.stock, pop = SC.economy ? SC.economy.population(state) : 6;
+      var foodDays = s.food / Math.max(1, pop * SC.CFG.EAT_PER_PERSON_DAY);
+      if (id === 'crop_rotation' && foodDays < 2.5) score *= 1.7;
+      if (id === 'herbalism' && SC.events && SC.events.hasActive(state, 'disease'))
+        score *= 2.2;
+      if (id === 'herbalism' && state.peasants.some(function (p) { return p.sick; }))
+        score *= 1.6;
+      if (id === 'fortification' && state.village && state.village.safety < 45)
+        score *= 1.7;
+      if (id === 'ironworking' && state.diplomacy &&
+          state.diplomacy.threatLevel > 0.3) score *= 1.6;
+      if (id === 'theology' && state.king.faith < 40) score *= 1.5;
+      if (id === 'trade_roads' && state.rivals &&
+          state.rivals.some(function (r) { return r.discovered; })) score *= 1.35;
+      if (id === 'masonry' && (s.wood < 60 || s.stone < 35)) score *= 1.3;
+      var rs = researchOf(state, 0);
+      if (rs.nudge === id) score *= 2.4; // your counsel pointed this way
+    } else {
+      var r = state.rivals[idx - 1];
+      if (id === 'crop_rotation' && r.stock.food < r.pop * 12) score *= 1.6;
+      if (id === 'fortification' && r.unrest > 40) score *= 1.3;
+    }
+    return score * state.rng.range(0.85, 1.18);
+  }
+  function chooseTech(state, idx) {
+    var traits = !idx ? state.king.traits
+                       : state.rivals[idx - 1].ruler.traits;
+    var best = null, bestScore = -1;
+    available(state, idx).forEach(function (id) {
+      var sc = scoreTech(state, idx, id, traits);
+      if (sc > bestScore) { bestScore = sc; best = id; }
+    });
+    return best;
+  }
+  // Start (or resume) research. Keeps progress when re-chosen.
+  function start(state, idx, techId) {
+    var rs = researchOf(state, idx || 0);
+    var id = techId || rs.current || chooseTech(state, idx || 0);
+    if (!id || rs.known.indexOf(id) >= 0) { rs.current = null; return null; }
+    if (rs.current !== id) { rs.current = id; rs.progress = 0; }
+    rs.total = TECHS[id].seconds;
+    if (!idx && SC.economy) {
+      SC.economy.log(state, '📚 ' + state.king.name + ' sets the village to ' +
+        'study ' + TECHS[id].icon + ' ' + TECHS[id].name + ' — ' +
+        TECHS[id].desc, 'research');
+    }
+    return id;
+  }
+  function complete(state, idx) {
+    var rs = researchOf(state, idx || 0);
+    var id = rs.current;
+    if (!id) return null;
+    rs.known.push(id);
+    rs.completed++;
+    rs.lastCompleted = id;
+    rs.current = null; rs.progress = 0; rs.total = 0; rs.scholarId = null;
+    if (rs.nudge === id) rs.nudge = null;
+    if (!idx) {
+      if (SC.economy) SC.economy.log(state, '🔬 RESEARCH COMPLETE: ' +
+        TECHS[id].icon + ' ' + TECHS[id].name + ' — ' + TECHS[id].desc,
+        'research');
+      if (SC.people) SC.people.setBanner(state, '🔬 ' + TECHS[id].name +
+        ' researched — ' + TECHS[id].desc, 'god', 14);
+      if (SC.sound) SC.sound.play('research');
+    } else if (state.rivals[idx - 1].discovered && SC.economy) {
+      SC.economy.log(state, '🔬 Rumour: ' + state.rivals[idx - 1].name +
+        ' has mastered ' + TECHS[id].name + '.', 'diplomacy');
+    }
+    return id;
+  }
+  // Player research advances while the research decree stands. The
+  // scholar (ai.js assigns one) roughly doubles the pace; the king
+  // studying alone still makes progress, so it can never stall forever.
+  function tick(state, dt) {
+    var rs = ensure(state);
+    if (!state.king.decree || state.king.decree.id !== 'research') return;
+    if (!rs.current) { if (!start(state, 0)) return; }
+    var scholarWorking = false;
+    if (rs.scholarId !== null && SC.people) {
+      var p = SC.people.personById(state, rs.scholarId);
+      scholarWorking = !!(p && p.task && p.task.type === 'study' &&
+                          p.task.phase === 'work');
+    }
+    var pace = state.king.mods ? state.king.mods.pace : 1;
+    rs.progress += dt * pace * (scholarWorking ? 1.35 : 0.55);
+    if (rs.progress >= rs.total) complete(state, 0);
+  }
+  // Rival aggregate research: called from rivals.rivalEconomy.
+  function tickRival(state, r, dtDays) {
+    if (!r.research) r.research = newResearchState();
+    var rs = r.research;
+    if (!rs.current) {
+      // Lazy rulers dawdle; industrious ones always have a project.
+      var lazy = r.ruler.traits.indexOf('lazy') >= 0;
+      if (!state.rng.chance((lazy ? 0.25 : 0.8) * Math.min(1, dtDays * 2)))
+        return;
+      if (!start(state, r.index)) return;
+    }
+    var pace = r.ruler.traits.indexOf('industrious') >= 0 ? 1.35
+             : r.ruler.traits.indexOf('lazy') >= 0 ? 0.55 : 1;
+    // total is in player-seconds; a rival day of study ~ 22 seconds' worth.
+    rs.progress += dtDays * 22 * pace;
+    if (rs.progress >= rs.total) complete(state, r.index);
+  }
+  // Prayer counsel nudge: point the king's next research choice.
+  function nudge(state, techId) {
+    var rs = ensure(state);
+    if (techId && TECHS[techId] && rs.known.indexOf(techId) < 0)
+      rs.nudge = techId;
+    return rs.nudge;
+  }
+  function progressFrac(state, idx) {
+    var rs = researchOf(state, idx || 0);
+    return rs.current && rs.total ? Math.min(1, rs.progress / rs.total) : 0;
+  }
+  function snapshotData(state) {
+    var rs = ensure(state);
+    return {
+      known: rs.known.slice(),
+      knownNames: rs.known.map(function (id) { return TECHS[id].name; }),
+      current: rs.current,
+      currentName: rs.current ? TECHS[rs.current].name : null,
+      progress: +progressFrac(state, 0).toFixed(3),
+      completed: rs.completed,
+      available: available(state, 0)
+    };
+  }
+
+  SC.research = {
+    TECHS: TECHS, TECH_IDS: TECH_IDS,
+    initState: initState, initRivals: initRivals, ensure: ensure,
+    researchOf: researchOf, has: has, available: available,
+    chooseTech: chooseTech, start: start, complete: complete,
+    tick: tick, tickRival: tickRival, nudge: nudge,
+    progressFrac: progressFrac, snapshotData: snapshotData,
+    newResearchState: newResearchState
   };
 })();
 
@@ -2021,6 +2403,7 @@ SC.SPRITES = {
     a.birthCooldownUntil = cool; b.birthCooldownUntil = cool;
     state.peasants.push(child);
     state.stats.births++;
+    if (SC.sound) SC.sound.play('birth');
     state.village.morale = clamp(state.village.morale + 3, -25, 25);
     log(state, '👶 A child is born to ' + a.name + ' and ' + b.name +
       ' — welcome, little ' + name + '. Population ' +
@@ -2058,6 +2441,7 @@ SC.SPRITES = {
   // ---------- death ----------
   function killPerson(state, p, cause) {
     state.stats.deaths++;
+    if (SC.sound) SC.sound.play('death');
     state.graves.push({ x: p.x, y: p.y, name: p.name, day: state.day });
     if (state.graves.length > 40) state.graves.shift();
     var partner = personById(state, p.partnerId);
@@ -2083,7 +2467,8 @@ SC.SPRITES = {
     if (p.age > 72) perDay += (p.age - 72) * 0.05;
     if (p.health < 22) perDay += (22 - p.health) * 0.02;
     if (p.hunger > 88) perDay += 0.10;
-    if (p.sick && p.health < 38) perDay += 0.05;
+    if (p.sick && p.health < 38) perDay += (SC.research &&
+      SC.research.has(state, 'herbalism')) ? 0.018 : 0.05;
     perDay *= traitMod(p, 'resist', 1);
     if (perDay > 0 && state.rng.chance(perDay * dt / CFG.DAY_SECONDS)) {
       var cause = p.hunger > 88 ? 'starvation'
@@ -2399,8 +2784,10 @@ SC.SPRITES = {
   }
 
   function periodicInterval(state) {
-    var days = has(state, 'pious') ? 1.35
-             : state.king.faith >= 65 ? 1.8 : 2.6;
+    // Stage 6 balance: was 1.35/1.8/2.6 days; harness measured
+    // 1.35 prayers/day overall — counsel should feel meaningful.
+    var days = has(state, 'pious') ? 2.2
+             : state.king.faith >= 65 ? 2.7 : 3.7;
     return CFG.DAY_SECONDS * days * state.rng.range(0.9, 1.15);
   }
 
@@ -2631,6 +3018,19 @@ SC.SPRITES = {
       label: 'Send scouts into the dark — know your world before it knows you.' });
     list.push({ leaning: 'devotion', decree: 'shrine', metric: 'faith',
       label: 'Kneel longer. Let them see their king pray, and believe.' });
+    // Stage 6: counsel can point his research. The suggested tech is
+    // the one his traits/needs already favour (or the one you nudged).
+    if (SC.research && SC.research.available(state, 0).length) {
+      var rs = SC.research.researchOf(state, 0);
+      var techId = rs.current || rs.nudge || SC.research.chooseTech(state, 0);
+      if (techId) list.push({
+        leaning: techId === 'theology' ? 'devotion' : 'growth',
+        decree: 'research', metric: 'research', effect: 'research:' + techId,
+        label: 'Learn, and the village learns with you — study ' +
+          SC.research.TECHS[techId].icon + ' ' +
+          SC.research.TECHS[techId].name + ' (' +
+          SC.research.TECHS[techId].desc + ')' });
+    }
     return list;
   }
   // How relevant each leaning is to each situation.
@@ -2656,6 +3056,9 @@ SC.SPRITES = {
       if (t.leaning === 'devotion') t.score += 0.8; // the god's own path
       if (t.decree === 'build_farm' && f.farms === 0) t.score += 1.5;
       if (t.decree === 'build_house' && f.housing - f.pop <= 2) t.score += 1.5;
+      if (t.decree === 'research' &&
+          (kind === 'periodic' || kind === 'idle_drift' ||
+           kind === 'stores_full' || kind === 'founding')) t.score += 1.1;
       return t;
     }).sort(function (a, b) { return b.score - a.score; });
     var picked = [], usedLeaning = {};
@@ -2732,7 +3135,7 @@ SC.SPRITES = {
     var p = state.prayer;
     if (p.phase !== 'none' || !p.foundingDone) return false;
     var since = state.time - p.lastResolvedAt;
-    if (crisis ? since < 35 : since < CFG.PRAYER.COOLDOWN_SECONDS) return false;
+    if (crisis ? since < 55 : since < CFG.PRAYER.COOLDOWN_SECONDS) return false;
     if (!SITUATIONS[kind]) kind = 'periodic';
     return startPrayer(state, kind, context);
   }
@@ -2754,7 +3157,8 @@ SC.SPRITES = {
     if (p.phase !== 'going') return;
     p.phase = 'kneeling'; p.kneelT = 1.4;
     k.shrineVisits++; k.lastShrineVisitAt = state.time;
-    k.faith = clamp(k.faith + 1.6, 0, 100);
+    k.faith = clamp(k.faith + (SC.research &&
+      SC.research.has(state, 'theology') ? 3.0 : 1.6), 0, 100);
     k.action = 'shrine'; k.actionPhase = 'wait'; k.waitT = 999;
     k.job = 'Praying at the shrine'; k.moving = false; k.path = null;
     p.current = buildPrayer(state, p.pendingKind || 'periodic',
@@ -2780,6 +3184,10 @@ SC.SPRITES = {
       return 'food_low';
     }
     if (!cooled) return null;
+    // Queued diplomacy moments get the next prayer slot; ordinary
+    // triggers must not keep resetting the cooldown ahead of them.
+    if (state.diplomacy && state.diplomacy.pendingPrayers &&
+        state.diplomacy.pendingPrayers.length) return null;
     if (state.discovered.iron && !p.seen.iron) { p.seen.iron = true; return 'discovery_iron'; }
     if (state.discovered.gold && !p.seen.gold) { p.seen.gold = true; return 'discovery_gold'; }
     if (f.farms > p.seen.farm) {
@@ -2853,6 +3261,10 @@ SC.SPRITES = {
     var f = facts(state);
     if (metric === 'relations' && context && context.rival && SC.rivals)
       return Math.round(SC.rivals.relation(state, 0, context.rival));
+    if (metric === 'research' && SC.research) {
+      var rs2 = SC.research.researchOf(state, 0);
+      return +(rs2.known.length + SC.research.progressFrac(state, 0)).toFixed(3);
+    }
     return { food: f.food, wood: f.wood, stone: f.stone,
              iron: f.iron, gold: f.gold, relations: 0,
              housing: f.housing - f.pop, buildings: f.buildings,
@@ -2884,7 +3296,9 @@ SC.SPRITES = {
         celebrateSeconds: full ? 22 : 10 });
     applyBoost(state, option.boost, duration, full ? 1 : 0.5);
     if (option.leaning === 'devotion') {
-      state.king.faith = clamp(state.king.faith + (full ? 6 : 3), 0, 100);
+      var faithGain = (full ? 6 : 3) * (SC.research &&
+        SC.research.has(state, 'theology') ? 1.6 : 1);
+      state.king.faith = clamp(state.king.faith + faithGain, 0, 100);
       state.king.waitT = full ? 8 : 4;
     }
     return duration;
@@ -2960,6 +3374,8 @@ SC.SPRITES = {
             '(Faith ' + faithDelta + ')') +
             (silentDiplo ? ' ' + silentDiplo : ''),
         decree: k.decree ? k.decree.id : null };
+      if (state.stats) state.stats.counselSilence =
+        (state.stats.counselSilence || 0) + 1;
       log(state, '🤫 You stay silent. ' + outcome.text, 'god');
       p.history.push({ day: state.day, kind: prayer.kind, title: prayer.title,
                        advice: 'Stayed silent', leaning: null, result: 'silent' });
@@ -2968,6 +3384,11 @@ SC.SPRITES = {
         : prayer.options.filter(function (o) { return o.leaning === choice; })[0] ||
           prayer.options[0];
       var roll = compliance(state, option);
+      if (state.stats) {
+        var statKey = roll.outcome === 'follow' ? 'counselFollowed'
+          : roll.outcome === 'partly' ? 'counselPartly' : 'counselIgnored';
+        state.stats[statKey] = (state.stats[statKey] || 0) + 1;
+      }
       var why = roll.factors.length ? roll.factors.join('; ') : 'the moment moved him';
       if (roll.outcome === 'ignore') {
         SC.king.issueDecree(state); // his own brain decides instead
@@ -2984,7 +3405,14 @@ SC.SPRITES = {
       } else {
         var duration = forceDecree(state, option, roll.outcome);
         var effectMsg = '';
-        if (option.effect && option.effect.indexOf('diplo:') === 0 &&
+        if (option.effect && option.effect.indexOf('research:') === 0 &&
+            SC.research) {
+          var techId2 = option.effect.slice('research:'.length);
+          SC.research.nudge(state, techId2);
+          SC.research.start(state, 0, techId2);
+          effectMsg = 'A scholar is set to study ' +
+            SC.research.TECHS[techId2].name + '.';
+        } else if (option.effect && option.effect.indexOf('diplo:') === 0 &&
             SC.rivals && SC.rivals.applyCounselEffect)
           effectMsg = SC.rivals.applyCounselEffect(state, option,
                         roll.outcome, prayer.context);
@@ -3031,7 +3459,8 @@ SC.SPRITES = {
     food: [6, -18], wood: [10, -25], stone: [8, -20], housing: [1, -1],
     buildings: [1, -1], explored: [60, 5], rests: [2, 0], faith: [2, -4],
     happiness: [3, -8], safety: [4, -10], pop: [1, -1],
-    relations: [6, -16], iron: [4, -4], gold: [4, -6]
+    relations: [6, -16], iron: [4, -4], gold: [4, -6],
+    research: [0.25, -0.1]
   };
   // Metrics where DOWN is good: [goodDrop, badRise].
   var JUDGE_INVERSE = { unrest: [-8, 12] };
@@ -3052,8 +3481,12 @@ SC.SPRITES = {
         var th = JUDGE[j.metric] || [1, -1];
         verdict = gain >= th[0] ? 'good' : gain <= th[1] ? 'bad' : 'neutral';
       }
-      var trustDelta = verdict === 'good' ? 7 : verdict === 'bad' ? -7 : 1;
-      var faithDelta = verdict === 'good' ? 4 : verdict === 'bad' ? -4 : 0;
+      var theoMul = SC.research && SC.research.has(state, 'theology')
+        ? 1.5 : 1;
+      var trustDelta = Math.round((verdict === 'good' ? 7
+        : verdict === 'bad' ? -7 : 1) * (verdict === 'bad' ? 1 : theoMul));
+      var faithDelta = Math.round((verdict === 'good' ? 4
+        : verdict === 'bad' ? -4 : 0) * (verdict === 'bad' ? 1 : theoMul));
       p.trust = clamp(p.trust + trustDelta, 0, 100);
       state.king.faith = clamp(state.king.faith + faithDelta, 0, 100);
       var metricName = { food: 'food in store', wood: 'wood in store',
@@ -3063,7 +3496,8 @@ SC.SPRITES = {
         happiness: 'village happiness', unrest: 'unrest',
         safety: 'village safety', pop: 'population',
         relations: 'relations with the neighbours',
-        iron: 'iron in store', gold: 'gold in store' }[j.metric];
+        iron: 'iron in store', gold: 'gold in store',
+        research: 'knowledge gained' }[j.metric];
       log(state, verdict === 'good'
         ? '✨ Your counsel bore fruit: ' + metricName + ' went ' +
           j.baseline + ' → ' + now + ' since “' + j.label + '” ' +
@@ -3100,6 +3534,7 @@ SC.SPRITES = {
       p.kneelT -= dt;
       if (p.kneelT <= 0) {
         p.phase = 'open';
+        if (SC.sound) SC.sound.play('prayer');
         maybeAutoAnswer(state);
       }
       return;
@@ -3208,6 +3643,7 @@ SC.SPRITES = {
                data: data || {} };
     state.events.active.push(ev);
     state.events.lastKind = kind;
+    if (SC.sound) SC.sound.play('event');
     return ev;
   }
   function endActive(state, ev, msg) {
@@ -3245,9 +3681,13 @@ SC.SPRITES = {
   function infect(state, p, quiet) {
     if (p.sick || p.isKing) return false;
     var resist = SC.people.traitMod(p, 'resist', 1);
-    if (!quiet && !state.rng.chance(clamp(0.85 * resist, 0.15, 1))) return false;
+    // Stage 6 herbalism: harder to catch, quicker to shake off.
+    var herb = SC.research && SC.research.has(state, 'herbalism');
+    if (!quiet && !state.rng.chance(clamp(0.85 * resist *
+        (herb ? 0.55 : 1), 0.08, 1))) return false;
     p.sick = true;
-    p.sickT = CFG.DAY_SECONDS * state.rng.range(1.2, 2.4) * resist;
+    p.sickT = CFG.DAY_SECONDS * state.rng.range(1.2, 2.4) * resist *
+      (herb ? 0.55 : 1);
     p.task = null; p.carry = null; p.job = 'Sick';
     p.idleReason = 'sick in bed';
     return true;
@@ -3688,7 +4128,9 @@ SC.SPRITES = {
           ev.data.spreadT = CFG.DAY_SECONDS * 0.55;
           var sickCount = state.peasants.filter(function (p) { return p.sick; }).length;
           var spreadChance = (ev.data.quarantine ? 0.10 : 0.34) *
-                             Math.min(1, sickCount / 2);
+                             Math.min(1, sickCount / 2) *
+                             (SC.research &&
+                              SC.research.has(state, 'herbalism') ? 0.5 : 1);
           if (sickCount > 0 && state.rng.chance(spreadChance)) {
             var healthy = state.peasants.filter(function (p) { return !p.sick; });
             if (healthy.length) {
@@ -3835,13 +4277,19 @@ SC.SPRITES = {
   function strengthOf(state, idx) {
     var stock = stockOf(state, idx);
     var ironBonus = 1 + Math.min(0.45, (stock.iron || 0) / 160);
+    // Stage 6 research: forged spears + fortified towers.
+    var ironwork = SC.research && SC.research.has(state, 'ironworking', idx)
+      ? 1.35 : 1;
+    var towerEach = SC.research && SC.research.has(state, 'fortification', idx)
+      ? 3.6 : 2.3;
     var towers = countBuildings(state, idx, 'watchtower');
     var adults = idx === 0
       ? state.peasants.filter(function (p) {
           return !SC.people || SC.people.isAdult(p);
         }).length
       : popOf(state, idx) * 0.8;
-    return +(militiaOf(state, idx) * 1.7 * ironBonus + towers * 2.3 +
+    return +(militiaOf(state, idx) * 1.7 * ironBonus * ironwork +
+             towers * towerEach +
              adults * 0.34).toFixed(1);
   }
   function distance(state, a, b) {
@@ -3893,7 +4341,9 @@ SC.SPRITES = {
     var def = CFG.BUILDINGS[type];
     var r = rival(state, idx);
     var b = { id: state.nextId++, type: type, name: def.name, x: x, y: y,
-              w: def.w, h: def.h, done: true, hp: 100, burningUntil: 0,
+              w: def.w, h: def.h, done: true,
+              hp: (SC.research && SC.research.has(state, 'masonry', idx)) ? 130 : 100,
+              burningUntil: 0,
               progress: def.buildSeconds, buildSeconds: def.buildSeconds,
               housing: def.housing, builderId: null, owner: idx,
               color: r.color };
@@ -4085,15 +4535,25 @@ SC.SPRITES = {
     if (d.pendingPrayers.some(function (q) {
           return q.kind === kind && q.context.rival === context.rival;
         })) return;
-    d.pendingPrayers.push({ kind: kind, context: context, crisis: !!crisis });
+    var entry = { kind: kind, context: context, crisis: !!crisis };
+    if (crisis) {
+      // Crises jump ahead of ordinary queued moments (Stage 6 fix:
+      // a war prayer could starve behind first-contact/trade offers).
+      var at = 0;
+      while (at < d.pendingPrayers.length && d.pendingPrayers[at].crisis) at++;
+      d.pendingPrayers.splice(at, 0, entry);
+    } else d.pendingPrayers.push(entry);
   }
   function tickPrayerQueue(state) {
     var d = state.diplomacy;
     if (!d.pendingPrayers.length || !state.prayer ||
         state.prayer.phase !== 'none' || !state.prayer.foundingDone) return;
-    var q = d.pendingPrayers[0];
+    var qi = 0;
+    for (var i = 0; i < d.pendingPrayers.length; i++)
+      if (d.pendingPrayers[i].crisis) { qi = i; break; }
+    var q = d.pendingPrayers[qi];
     if (SC.prayer.requestPrayer(state, q.kind, q.crisis, q.context))
-      d.pendingPrayers.shift();
+      d.pendingPrayers.splice(qi, 1);
   }
 
   // ---------- parties: caravans, raids, armies ----------
@@ -4223,6 +4683,7 @@ SC.SPRITES = {
 
   // ---------- battle ----------
   function startBattle(state, party) {
+    if (SC.sound) SC.sound.play('battle');
     party.phase = 'battling';
     party.battleT = 0; party.rounds = 0;
     var ironBonus = 1 + Math.min(0.45, (stockOf(state, party.from).iron || 0) / 160);
@@ -4344,6 +4805,13 @@ SC.SPRITES = {
         (attackerWon ? -10 : 8), -25, 25);
       if (!attackerWon) state.village.loyaltyMod += 4;
     }
+    if (state.stats && party.kind === 'war') {
+      if ((party.from === 0 && attackerWon) ||
+          (party.to === 0 && !attackerWon))
+        state.stats.warsWon = (state.stats.warsWon || 0) + 1;
+      else if (party.from === 0 || party.to === 0)
+        state.stats.warsLost = (state.stats.warsLost || 0) + 1;
+    }
     var war = party.warKey ? d.wars[party.warKey] : null;
     if (war) {
       war.exhaustion += attackerWon ? 26 : 18;
@@ -4453,13 +4921,15 @@ SC.SPRITES = {
     var getRes = deficitRes(state, b, giveRes);
     if (getRes === giveRes) getRes = giveRes === 'food' ? 'wood' : 'food';
     var giveAmt = Math.max(8, Math.min(46,
-      Math.floor((stockOf(state, a)[giveRes] || 0) * 0.28)));
+      Math.floor((stockOf(state, a)[giveRes] || 0) * 0.22)));
     var value = { food: 1, wood: 1.15, stone: 1.5, iron: 2.6, gold: 4 };
     var rate = value[giveRes] / value[getRes];
     var greedy = hasTraits(traitsOf(state, a), 'greedy') ? 1.28
                : hasTraits(traitsOf(state, a), 'generous') ? 0.82 : 1;
     if (allied(state, a, b)) greedy *= 0.92; // alliance trade bonus
-    var getAmt = Math.max(5, Math.round(giveAmt * rate * greedy));
+    var roads = SC.research && SC.research.has(state, 'trade_roads', a)
+      ? 1.2 : 1; // Stage 6: paved roads, fuller carts
+    var getAmt = Math.max(5, Math.round(giveAmt * rate * greedy * roads));
     return { giveRes: giveRes, giveAmt: giveAmt, getRes: getRes, getAmt: getAmt };
   }
   function doTrade(state, a, b, terms) {
@@ -4610,6 +5080,8 @@ SC.SPRITES = {
     if (!atWar(state, a, b)) return false;
     delete d.wars[warKey(a, b)];
     d.counts.peaces++;
+    if (state.stats && (a === 0 || b === 0))
+      state.stats.peaces = (state.stats.peaces || 0) + 1;
     addRel(state, a, b, 26);
     dlog(state, '🕊️ PEACE between ' + villageName(state, a) + ' and ' +
       villageName(state, b) + '.', a, b);
@@ -4829,9 +5301,11 @@ SC.SPRITES = {
     var pick = cands[0];
     if (pick.score < 0.42) return null;
     var target = pick.target;
+    // Stage 6 balance: longer pair cooldowns (was trade 2.4d) —
+    // harness saw 33 trades/25d and runaway hoarding.
     pairCool(state, actor, target,
-      pick.action === 'trade' ? 2.4 : pick.action === 'gift' ? 2.2
-      : pick.action === 'alliance' ? 2.5 : 3.1);
+      pick.action === 'trade' ? 4.4 : pick.action === 'gift' ? 3.4
+      : pick.action === 'alliance' ? 3.2 : 3.8);
     switch (pick.action) {
       case 'trade':
         if (target === 0) offerTrade(state, actor);
@@ -4874,7 +5348,10 @@ SC.SPRITES = {
              : hasTraits(t, 'lazy') ? 0.78
              : hasTraits(t, 'cruel') ? 1.07 : 1;
     var seasonMul = state.eventMods ? state.eventMods.yieldMul : 1;
-    var foodProd = (farms * 20 + workers * 2.8) * pace * seasonMul *
+    if (SC.research) SC.research.tickRival(state, r, dtDays);
+    var cropMul = SC.research && SC.research.has(state, 'crop_rotation', r.index)
+      ? 1.35 : 1;
+    var foodProd = (farms * 20 + workers * 2.8) * pace * seasonMul * cropMul *
       (hasTraits(t, 'kind') || hasTraits(t, 'generous') ? 1.08 : 1);
     var eat = r.pop * CFG.EAT_PER_PERSON_DAY *
       (state.eventMods ? state.eventMods.foodUseMul : 1);
@@ -4959,7 +5436,12 @@ SC.SPRITES = {
         type = 'house';
       else if (farms < 4) type = 'farm';
       if (type) {
-        var cost = CFG.BUILDINGS[type].cost;
+        var baseCost = CFG.BUILDINGS[type].cost, cost = {};
+        var costMul = SC.research && SC.research.has(state, 'masonry', r.index)
+          ? 0.8 : 1;
+        Object.keys(baseCost).forEach(function (k) {
+          cost[k] = Math.max(1, Math.round(baseCost[k] * costMul));
+        });
         var afford = Object.keys(cost).every(function (k) {
           return r.stock[k] >= cost[k];
         });
@@ -5503,6 +5985,8 @@ SC.SPRITES = {
           relation: Math.round(rel(state, 0, r.index)),
           relationState: relationState(state, 0, r.index),
           lastAction: r.lastAction,
+          research: r.research ? { known: r.research.known.slice(),
+            current: r.research.current } : { known: [], current: null },
           direction: directionHint(state, r.index),
           distance: Math.round(distance(state, 0, r.index))
         };
@@ -5611,7 +6095,9 @@ SC.SPRITES = {
     var def = CFG.BUILDINGS[type];
     var b = {
       id: state.nextId++, type: type, name: def.name, x: x, y: y,
-      w: def.w, h: def.h, done: !!done, hp: 100, burningUntil: 0,
+      w: def.w, h: def.h, done: !!done,
+      hp: (SC.research && SC.research.has(state, 'masonry')) ? 130 : 100,
+      burningUntil: 0,
       progress: done ? def.buildSeconds : 0,
       buildSeconds: def.buildSeconds, housing: def.housing, builderId: null
     };
@@ -5646,6 +6132,8 @@ SC.SPRITES = {
       wear: new Float32Array(map.w * map.h),
       blocked: null, nextId: 1,
       stats: { gathered: { food: 0, wood: 0, stone: 0, iron: 0, gold: 0 }, built: 0, trips: 0,
+               counselFollowed: 0, counselPartly: 0, counselIgnored: 0,
+               counselSilence: 0, warsWon: 0, warsLost: 0, peaces: 0,
                decrees: 0, restDecrees: 0, rests: 0, births: 0, deaths: 0,
                left: 0, complaints: 0, refusals: 0, rebellions: 0,
                events: 0, joined: 0, trades: 0, gifts: 0, alliances: 0,
@@ -5693,6 +6181,7 @@ SC.SPRITES = {
     if (SC.prayer) SC.prayer.initState(state);
     if (SC.events) SC.events.initState(state);
     if (SC.rivals) SC.rivals.initState(state); // Stage 5 neighbours
+    if (SC.research) { SC.research.initState(state); SC.research.initRivals(state); }
     log(state, 'You watch. You do not command — but when he prays at ' +
       'your shrine, you may answer… or stay silent.', 'god');
     if (SC.ai && SC.ai.updateFog) SC.ai.updateFog(state, true);
@@ -5844,6 +6333,8 @@ SC.SPRITES = {
       if (state.eventMods) pace *= state.eventMods.paceMul; // winter cold
     }
     var speed = p.speed * pace * (hungry ? 0.6 : 1);
+    if (!p.isKing && p.task && p.task.type === 'scout' && SC.research &&
+        SC.research.has(state, 'cartography')) speed *= 1.25;
     var target = p.path[p.pathI];
     var cx = (target.x + 0.5) * CFG.TILE, cy = (target.y + 0.5) * CFG.TILE;
     var dx = cx - p.x, dy = cy - p.y, dist = Math.hypot(dx, dy);
@@ -5889,14 +6380,17 @@ SC.SPRITES = {
         }
       });
     }
+    var carto = SC.research && SC.research.has(state, 'cartography') ? 2 : 0;
+    var fort = SC.research && SC.research.has(state, 'fortification') ? 3 : 0;
     state.buildings.forEach(function (b) {
       reveal(b.x + Math.floor(b.w / 2), b.y + Math.floor(b.h / 2),
-             b.type === 'townhall' ? 8
-             : b.type === 'watchtower' && b.done ? 11 : CFG.SIGHT_BUILDING);
+             b.type === 'townhall' ? 8 + carto
+             : b.type === 'watchtower' && b.done ? 11 + fort + carto
+             : CFG.SIGHT_BUILDING + carto);
     });
     state.peasants.concat([state.king]).forEach(function (p) {
       var t = tileOf(p);
-      reveal(t.x, t.y, p.isKing ? CFG.SIGHT_KING : CFG.SIGHT_PEASANT);
+      reveal(t.x, t.y, (p.isKing ? CFG.SIGHT_KING : CFG.SIGHT_PEASANT) + carto);
     });
   }
 
@@ -5971,6 +6465,14 @@ SC.SPRITES = {
     }
     return best;
   }
+  function effectiveCost(state, type) {
+    var cost = CFG.BUILDINGS[type].cost, out = {};
+    var mul = SC.research && SC.research.has(state, 'masonry') ? 0.8 : 1;
+    Object.keys(cost).forEach(function (k) {
+      out[k] = Math.max(1, Math.round(cost[k] * mul));
+    });
+    return out;
+  }
   function canAfford(state, cost) {
     return Object.keys(cost).every(function (k) { return state.stock[k] >= cost[k]; });
   }
@@ -5984,10 +6486,11 @@ SC.SPRITES = {
     var site = findSite(state, type);
     if (!site) return false;
     var def = CFG.BUILDINGS[type];
-    payCost(state, def.cost);
+    var cost = effectiveCost(state, type);
+    payCost(state, cost);
     var b = SC.economy.addBuilding(state, type, site.x, site.y, false);
     log(state, 'The village begins building a ' + def.name.toLowerCase() +
-      ' (' + costText(def.cost) + '). ' + reason, 'build');
+      ' (' + costText(cost) + '). ' + reason, 'build');
     var nearest = null, nd = 1e9;
     state.peasants.forEach(function (p) {
       if (p.carry || (SC.people && !SC.people.ableToWork(p))) return;
@@ -6014,7 +6517,7 @@ SC.SPRITES = {
     var cap = SC.king.caps(state)[buildType];
     var have = state.buildings.filter(function (b) { return b.type === buildType; }).length;
     if (have >= cap) return;
-    if (!canAfford(state, CFG.BUILDINGS[buildType].cost)) return; // gather first
+    if (!canAfford(state, effectiveCost(state, buildType))) return; // gather first
     startConstruction(state, buildType, 'By decree of ' + state.king.name + '.');
   }
 
@@ -6134,6 +6637,27 @@ SC.SPRITES = {
         if (walkable(state, gx, gy)) setPath(state, p, findPath(state, t.x, t.y, gx, gy));
       }
       return;
+    }
+    // 0b) Stage 6 research decree: one scholar studies at the town
+    // hall (theology: at the shrine). Only when food is not critical,
+    // so study never starves the village.
+    if (state.king.decree && state.king.decree.id === 'research' &&
+        SC.research && state.stock.food > 35) {
+      var rs = SC.research.ensure(state);
+      var scholars = state.peasants.filter(function (q) {
+        return q !== p && q.task && q.task.type === 'study';
+      }).length;
+      if (rs.current && scholars < 1) {
+        var studyB = (SC.research.has(state, 'theology')
+          ? buildingByType(state, 'shrine') : null) || townHall(state);
+        rs.scholarId = p.id;
+        p.job = 'Scholar';
+        p.task = { type: 'study', phase: 'go',
+                   label: 'Studying ' + SC.research.TECHS[rs.current].name };
+        if (setPath(state, p, findPathToBuilding(state, t.x, t.y, studyB)))
+          return;
+        p.task = null; rs.scholarId = null;
+      }
     }
     // 1) Construction needs a builder (one per site, able adults only).
     state.buildings.forEach(function (b) {
@@ -6319,6 +6843,12 @@ SC.SPRITES = {
             : task.res === 'stone' ? 'Mining stone'
             : task.res === 'iron' ? '⛏️ Mining iron'
             : task.res === 'gold' ? '🪙 Mining gold' : 'Gathering food';
+        } else if (task.type === 'study') {
+          task.phase = 'work';
+          var cur = SC.research && SC.research.researchOf(state, 0).current;
+          task.label = cur ? 'Studying ' + SC.research.TECHS[cur].name
+                           : 'Studying';
+          p.workT = 6;
         } else if (task.type === 'build') {
           task.phase = 'work'; task.label = 'Building the ' +
             (buildingOf(state, task.buildingId) || {}).name;
@@ -6361,10 +6891,21 @@ SC.SPRITES = {
         }
         return;
       }
+      if (task.type === 'study') {
+        // Stay at the books while the decree stands; research.tick
+        // does the counting. Re-decide when it changes/completes.
+        if (!state.king.decree || state.king.decree.id !== 'research' ||
+            !(SC.research && SC.research.researchOf(state, 0).current)) {
+          p.task = null; p.waitT = 0.2;
+        }
+        return;
+      }
       p.workT -= dt;
       if (p.workT > 0) return;
       if (task.type === 'farm') {
         var yieldMul = state.eventMods ? state.eventMods.yieldMul : 1;
+        if (SC.research && SC.research.has(state, 'crop_rotation'))
+          yieldMul *= 1.35;
         p.carry = { res: 'food',
                     amt: Math.max(2, Math.round(CFG.CARRY.farmFood * yieldMul)) };
         haulHome(state, p);
@@ -6409,7 +6950,8 @@ SC.SPRITES = {
   function arriveShrine(state, k) {
     k.shrineVisits++;
     k.lastShrineVisitAt = state.time;
-    k.faith = Math.min(100, k.faith + 1.6);
+    k.faith = Math.min(100, k.faith + (SC.research &&
+      SC.research.has(state, 'theology') ? 3.0 : 1.6));
     k.actionPhase = 'wait'; k.waitT = SC.king.has(k, 'pious') ? 6 : 4;
     k.job = 'Praying at the shrine';
     if (k.shrineVisits === 1 || state.time - k.lastShrineLogAt > 40) {
@@ -6520,6 +7062,7 @@ SC.SPRITES = {
     if (SC.people) SC.people.tick(state, dt);
     if (SC.prayer) SC.prayer.tick(state, dt);
     SC.king.tickFaith(state, dt);
+    if (SC.research) SC.research.tick(state, dt);
     if (SC.rivals) SC.rivals.tick(state, dt);
     state.plannerT -= dt;
     if (state.plannerT <= 0) { state.plannerT = CFG.PLANNER.tickSeconds; planner(state); }
@@ -6542,7 +7085,456 @@ SC.SPRITES = {
   SC.ai = {
     tick: tick, fastForward: fastForward, updateFog: updateFog,
     findPath: findPath, planner: planner, decide: decide, tileOf: tileOf,
-    kingGoToBuilding: kingGoTo
+    kingGoToBuilding: kingGoTo, effectiveCost: effectiveCost
+  };
+})();
+
+
+/* ===== src/save.js ===== */
+/* SHRINE & CROWN — save.js  (Stage 6: saving & loading)
+   Full-state serialization with a versioned schema. Everything in the
+   sim state is plain data with id-based links (family, builders,
+   homes), so a deep clone with typed arrays base64-packed round-trips
+   the whole world: map + resource amounts, fog, buildings, people,
+   king, stock, rivals, relations, wars/parties, events, prayer
+   history + pending judgements, chronicle, log, research, RNG state,
+   sim time/season and camera.
+   Mid-prayer saves restore the open prayer card EXACTLY (the card is
+   plain data); the sim stays paused until Cat answers.
+   Storage: localStorage autosave + 3 manual slots when it persists,
+   plus export/import .json as the guaranteed path (some Android file
+   viewers do not persist localStorage). Failures never crash: every
+   storage call returns {ok, error} and the UI shows a status line.
+   Pure logic + optional localStorage: loads in browser and Node. */
+(function () {
+  'use strict';
+  var root = (typeof window !== 'undefined' ? window : globalThis);
+  var SC = root.SC = root.SC || {};
+
+  var SAVE_VERSION = 1;
+  var PREFIX = 'shrine-and-crown:';
+  var KEYS = { autosave: PREFIX + 'autosave', settings: PREFIX + 'settings',
+               slot: function (n) { return PREFIX + 'slot' + n; } };
+
+  // ---------- base64 for typed arrays ----------
+  var B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  function bytesToB64(bytes) {
+    var out = '';
+    for (var i = 0; i < bytes.length; i += 3) {
+      var a = bytes[i], b = i + 1 < bytes.length ? bytes[i + 1] : 0;
+      var c = i + 2 < bytes.length ? bytes[i + 2] : 0;
+      out += B64[a >> 2] + B64[((a & 3) << 4) | (b >> 4)] +
+        (i + 1 < bytes.length ? B64[((b & 15) << 2) | (c >> 6)] : '=') +
+        (i + 2 < bytes.length ? B64[c & 63] : '=');
+    }
+    return out;
+  }
+  function b64ToBytes(str) {
+    var rev = {};
+    for (var i = 0; i < B64.length; i++) rev[B64[i]] = i;
+    var clean = String(str).replace(/[^A-Za-z0-9+/=]/g, '');
+    var bytes = [];
+    for (var j = 0; j < clean.length; j += 4) {
+      var a = rev[clean[j]], b = rev[clean[j + 1]];
+      var c = clean[j + 2] === '=' ? 0 : rev[clean[j + 2]];
+      var d = clean[j + 3] === '=' ? 0 : rev[clean[j + 3]];
+      bytes.push((a << 2) | (b >> 4));
+      if (clean[j + 2] !== '=') bytes.push(((b & 15) << 4) | (c >> 2));
+      if (clean[j + 3] !== '=') bytes.push(((c & 3) << 6) | d);
+    }
+    return new Uint8Array(bytes);
+  }
+  function encodeTyped(arr) {
+    if (arr instanceof Uint8Array)
+      return { __ta: 'u8', b64: bytesToB64(arr) };
+    if (arr instanceof Float32Array)
+      return { __ta: 'f32',
+               b64: bytesToB64(new Uint8Array(arr.buffer, arr.byteOffset,
+                                              arr.byteLength)) };
+    if (arr instanceof Int32Array)
+      return { __ta: 'i32',
+               b64: bytesToB64(new Uint8Array(arr.buffer, arr.byteOffset,
+                                              arr.byteLength)) };
+    return null;
+  }
+  function decodeTyped(obj) {
+    var bytes = b64ToBytes(obj.b64 || '');
+    if (obj.__ta === 'u8') return bytes;
+    var buf = new ArrayBuffer(bytes.length);
+    new Uint8Array(buf).set(bytes);
+    if (obj.__ta === 'f32') return new Float32Array(buf);
+    if (obj.__ta === 'f32q') {
+      var out = new Float32Array(bytes.length);
+      var scale = obj.scale || 1;
+      for (var i = 0; i < bytes.length; i++) out[i] = bytes[i] / scale;
+      return out;
+    }
+    if (obj.__ta === 'i32') return new Int32Array(buf);
+    return bytes;
+  }
+
+  // Deep-clone plain data; functions/undefined are dropped, typed
+  // arrays packed. Throws on a true cycle (there should be none).
+  function cloneData(value, seen) {
+    if (value === null || value === undefined) return value;
+    var t = typeof value;
+    if (t === 'number' || t === 'string' || t === 'boolean') return value;
+    if (t === 'function') return undefined;
+    var enc = encodeTyped(value);
+    if (enc) return enc;
+    seen = seen || [];
+    if (seen.indexOf(value) >= 0) throw new Error('circular state');
+    seen.push(value);
+    var out, i;
+    if (Array.isArray(value)) {
+      out = [];
+      for (i = 0; i < value.length; i++) out.push(cloneData(value[i], seen));
+    } else {
+      out = {};
+      Object.keys(value).forEach(function (k) {
+        var v = cloneData(value[k], seen);
+        if (v !== undefined) out[k] = v;
+      });
+    }
+    seen.pop();
+    return out;
+  }
+  function reviveData(value) {
+    if (value === null || typeof value !== 'object') return value;
+    if (value.__ta) return decodeTyped(value);
+    if (Array.isArray(value)) return value.map(reviveData);
+    var out = {};
+    Object.keys(value).forEach(function (k) { out[k] = reviveData(value[k]); });
+    return out;
+  }
+
+  function summaryOf(state, savedAt) {
+    return {
+      seed: state.seed, day: state.day,
+      king: state.king ? state.king.name : '?',
+      pop: SC.economy ? SC.economy.population(state)
+                      : (state.peasants ? state.peasants.length + 1 : 0),
+      savedAt: savedAt || null
+    };
+  }
+
+  // Serialize the whole world. opts: {camera:{x,y,zoom}, savedAt}
+  function serialize(state, opts) {
+    opts = opts || {};
+    var savedAt = opts.savedAt || new Date().toISOString();
+    // Clone everything except derived/transient fields.
+    var raw = {};
+    Object.keys(state).forEach(function (k) {
+      if (k === 'rng' || k === 'blocked' || k === 'visible' ||
+          k === '_fastForward') return;
+      raw[k] = state[k];
+    });
+    var data = cloneData(raw);
+    // Quantize two big float grids to bytes (node amounts are whole
+    // units; wear is 0..1) — saves ~65 KB per save.
+    if (data.map && state.map.nodeAmt) {
+      var na = new Uint8Array(state.map.nodeAmt.length);
+      for (var i = 0; i < na.length; i++)
+        na[i] = Math.max(0, Math.min(255, Math.round(state.map.nodeAmt[i])));
+      data.map.nodeAmt = { __ta: 'f32q', scale: 1, b64: bytesToB64(na) };
+    }
+    if (state.wear) {
+      var wr = new Uint8Array(state.wear.length);
+      for (var j = 0; j < wr.length; j++)
+        wr[j] = Math.max(0, Math.min(255, Math.round(state.wear[j] * 255)));
+      data.wear = { __ta: 'f32q', scale: 255, b64: bytesToB64(wr) };
+    }
+    if (data.prayer) delete data.prayer.autoPray; // function hook
+    if (data.log && data.log.length > 160)
+      data.log = data.log.slice(-160);
+    return {
+      saveVersion: SAVE_VERSION,
+      gameVersion: SC.VERSION,
+      savedAt: savedAt,
+      seed: state.seed,
+      day: state.day,
+      summary: summaryOf(state, savedAt),
+      rngState: state.rng && state.rng.getState ? state.rng.getState() : null,
+      camera: opts.camera ? { x: opts.camera.x, y: opts.camera.y,
+                              zoom: opts.camera.zoom } : null,
+      state: data
+    };
+  }
+  function serializeToString(state, opts) {
+    return JSON.stringify(serialize(state, opts));
+  }
+
+  function validate(obj) {
+    if (!obj || typeof obj !== 'object')
+      return 'That file is not a Shrine & Crown save.';
+    if (obj.saveVersion === undefined)
+      return 'That file is not a Shrine & Crown save (no save version).';
+    if (obj.saveVersion !== SAVE_VERSION)
+      return 'Save version ' + obj.saveVersion + ' is not supported by ' +
+        'this version of the game (expects ' + SAVE_VERSION + ').';
+    var s = obj.state;
+    if (!s || typeof s !== 'object' || !s.map || !s.king ||
+        !Array.isArray(s.peasants) || !Array.isArray(s.buildings) ||
+        !s.stock || typeof s.time !== 'number')
+      return 'That save is damaged — core world data is missing.';
+    if (!s.map.terrain || !s.map.node || !s.map.nodeAmt)
+      return 'That save is damaged — the map is missing.';
+    return null;
+  }
+
+  // Rebuild a live state from a parsed save object.
+  // Returns {state, camera, summary} or throws Error(friendly message).
+  function deserialize(obj) {
+    var err = validate(obj);
+    if (err) throw new Error(err);
+    var state = reviveData(obj.state);
+    // RNG: same stream position as the save moment.
+    state.rng = SC.rng.make('game:' + state.seed);
+    if (obj.rngState !== null && obj.rngState !== undefined &&
+        state.rng.setState) state.rng.setState(obj.rngState);
+    // Derived grids.
+    var n = state.map.w * state.map.h;
+    state.visible = new Uint8Array(n);
+    if (!state.explored || state.explored.length !== n)
+      state.explored = new Uint8Array(n);
+    if (!state.wear || state.wear.length !== n)
+      state.wear = new Float32Array(n);
+    if (SC.economy) SC.economy.rebuildBlocked(state);
+    // Older/partial saves: fill any missing subsystem state.
+    if (SC.research) { SC.research.ensure(state); }
+    if (!state.prayer && SC.prayer) SC.prayer.initState(state);
+    if (state.prayer && state.prayer.autoPray === undefined)
+      state.prayer.autoPray = null;
+    if (!state.events && SC.events) SC.events.initState(state);
+    if (!state.diplomacy) {
+      state.diplomacy = { relations: [], alliances: [], wars: {},
+        parties: [], log: [], lastAction: '', threatLevel: 0,
+        pendingPrayers: [], pairCooldown: {}, playerDecisionT: 1.6,
+        checkT: 0.5, partySeq: 0,
+        counts: { trades: 0, gifts: 0, alliances: 0, betrayals: 0,
+                  raids: 0, wars: 0, battles: 0, peaces: 0, tributes: 0 } };
+    }
+    if (!state.rivals) state.rivals = [];
+    if (!state.rivalBuildings) state.rivalBuildings = [];
+    if (!state.graves) state.graves = [];
+    if (!state.chronicle) state.chronicle = [];
+    if (!state.discovered) state.discovered = {};
+    state.logDirty = true;
+    state._fastForward = false;
+    if (SC.events && SC.events.refreshMods) SC.events.refreshMods(state);
+    if (SC.ai && SC.ai.updateFog) SC.ai.updateFog(state, true);
+    return { state: state, camera: obj.camera || null,
+             summary: obj.summary || summaryOf(state, obj.savedAt) };
+  }
+  function parseSaveString(text) {
+    var obj;
+    try { obj = JSON.parse(text); }
+    catch (e) {
+      throw new Error('That file could not be read as a save ' +
+        '(it is not valid JSON).');
+    }
+    return deserialize(obj);
+  }
+  function peekSummary(text) {
+    try {
+      var obj = JSON.parse(text);
+      if (validate(obj)) return null;
+      return obj.summary || { seed: obj.seed, day: obj.day,
+                              king: '?', pop: 0, savedAt: obj.savedAt };
+    } catch (e) { return null; }
+  }
+
+  // ---------- storage (localStorage when it works) ----------
+  var memoryStore = {}; // fallback so the panel still functions
+  function storage() {
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) {
+        var probe = PREFIX + 'probe';
+        localStorage.setItem(probe, '1');
+        localStorage.removeItem(probe);
+        return localStorage;
+      }
+    } catch (e) { /* private mode / file:// quirks */ }
+    return null;
+  }
+  function storeSet(key, value) {
+    var ls = storage();
+    if (!ls) {
+      memoryStore[key] = value;
+      return { ok: false, memoryOnly: true,
+               error: 'This viewer does not persist local storage — ' +
+                 'the save is held for this session only. ' +
+                 'Export a .json file to keep it.' };
+    }
+    try { ls.setItem(key, value); return { ok: true }; }
+    catch (e) {
+      memoryStore[key] = value;
+      return { ok: false, memoryOnly: true,
+               error: 'Storage is full or blocked (' +
+                 (e && e.name ? e.name : 'error') +
+                 ') — held for this session only. Export a .json to keep it.' };
+    }
+  }
+  function storeGet(key) {
+    var ls = storage();
+    if (ls) {
+      try {
+        var v = ls.getItem(key);
+        if (v !== null && v !== undefined) return v;
+      } catch (e) { /* fall through */ }
+    }
+    return memoryStore[key] !== undefined ? memoryStore[key] : null;
+  }
+  function storeRemove(key) {
+    delete memoryStore[key];
+    var ls = storage();
+    if (ls) { try { ls.removeItem(key); } catch (e) {} }
+    return { ok: true };
+  }
+  function storageAvailable() { return !!storage(); }
+
+  function saveAutosave(state, camera) {
+    var text = serializeToString(state, { camera: camera });
+    var res = storeSet(KEYS.autosave, text);
+    res.bytes = text.length;
+    res.summary = peekSummary(text);
+    return res;
+  }
+  function loadAutosave() {
+    var text = storeGet(KEYS.autosave);
+    if (!text) return null;
+    return parseSaveString(text);
+  }
+  function autosaveSummary() {
+    var text = storeGet(KEYS.autosave);
+    return text ? peekSummary(text) : null;
+  }
+  function saveSlot(n, state, camera) {
+    var text = serializeToString(state, { camera: camera });
+    var res = storeSet(KEYS.slot(n), text);
+    res.bytes = text.length;
+    res.summary = peekSummary(text);
+    return res;
+  }
+  function loadSlot(n) {
+    var text = storeGet(KEYS.slot(n));
+    if (!text) return null;
+    return parseSaveString(text);
+  }
+  function deleteSlot(n) { return storeRemove(KEYS.slot(n)); }
+  function slotSummary(n) {
+    var text = storeGet(KEYS.slot(n));
+    return text ? peekSummary(text) : null;
+  }
+  function allSlotSummaries() {
+    return [slotSummary(1), slotSummary(2), slotSummary(3)];
+  }
+  function loadSettings() {
+    try {
+      var text = storeGet(KEYS.settings);
+      return text ? JSON.parse(text) : {};
+    } catch (e) { return {}; }
+  }
+  function saveSettings(settings) {
+    return storeSet(KEYS.settings, JSON.stringify(settings || {}));
+  }
+  function exportFilename(state) {
+    return 'shrine-and-crown-seed' + state.seed + '-day' + state.day + '.json';
+  }
+
+  SC.save = {
+    SAVE_VERSION: SAVE_VERSION, KEYS: KEYS,
+    serialize: serialize, serializeToString: serializeToString,
+    deserialize: deserialize, parseSaveString: parseSaveString,
+    validate: validate, peekSummary: peekSummary, summaryOf: summaryOf,
+    saveAutosave: saveAutosave, loadAutosave: loadAutosave,
+    autosaveSummary: autosaveSummary,
+    saveSlot: saveSlot, loadSlot: loadSlot, deleteSlot: deleteSlot,
+    slotSummary: slotSummary, allSlotSummaries: allSlotSummaries,
+    loadSettings: loadSettings, saveSettings: saveSettings,
+    storageAvailable: storageAvailable, exportFilename: exportFilename,
+    _storeSet: storeSet, _storeGet: storeGet, _storeRemove: storeRemove
+  };
+})();
+
+
+/* ===== src/sound.js ===== */
+/* SHRINE & CROWN — sound.js  (Stage 6 polish)
+   Tiny WebAudio synth, zero assets: prayer chime, decree tick, event
+   sting, battle thud, birth/death/research soft tones. OFF by default;
+   the 🔊 toggle (persisted in settings) turns it on, and the
+   AudioContext is only created inside that user gesture, so autoplay
+   policies never produce errors. Pure modules call SC.sound.play(...)
+   guarded — under Node this module is inert. */
+(function () {
+  'use strict';
+  var root = (typeof window !== 'undefined' ? window : globalThis);
+  var SC = root.SC = root.SC || {};
+
+  var enabled = false;
+  var ctx = null;
+  var lastPlay = {};
+
+  function ensureCtx() {
+    if (ctx) {
+      if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
+      return ctx;
+    }
+    var AC = root.AudioContext || root.webkitAudioContext;
+    if (!AC) return null;
+    try { ctx = new AC(); } catch (e) { ctx = null; }
+    return ctx;
+  }
+  function tone(freq, dur, type, gain, when, slideTo) {
+    var ac = ensureCtx();
+    if (!ac) return;
+    var t0 = ac.currentTime + (when || 0);
+    var osc = ac.createOscillator();
+    var g = ac.createGain();
+    osc.type = type || 'sine';
+    osc.frequency.setValueAtTime(freq, t0);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(gain || 0.08, t0 + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(g); g.connect(ac.destination);
+    osc.start(t0); osc.stop(t0 + dur + 0.05);
+  }
+  var SOUNDS = {
+    prayer: function () { tone(880, 0.5, 'sine', 0.07); tone(1318, 0.7, 'sine', 0.05, 0.12); },
+    decree: function () { tone(520, 0.09, 'triangle', 0.035); },
+    event: function () { tone(392, 0.28, 'triangle', 0.07); tone(311, 0.4, 'triangle', 0.07, 0.14); },
+    battle: function () { tone(90, 0.45, 'sine', 0.16, 0, 48); tone(65, 0.5, 'triangle', 0.1, 0.08, 42); },
+    birth: function () { tone(659, 0.3, 'sine', 0.06); tone(988, 0.45, 'sine', 0.05, 0.13); },
+    death: function () { tone(330, 0.7, 'sine', 0.055, 0, 247); },
+    research: function () { tone(784, 0.25, 'triangle', 0.06); tone(1046, 0.4, 'triangle', 0.06, 0.11); }
+  };
+  function play(name) {
+    if (!enabled || !SOUNDS[name]) return false;
+    var now = Date.now();
+    if (lastPlay[name] && now - lastPlay[name] < 350) return false;
+    lastPlay[name] = now;
+    try { SOUNDS[name](); return true; } catch (e) { return false; }
+  }
+  function setEnabled(on, persist) {
+    enabled = !!on;
+    if (enabled) ensureCtx(); // inside the toggle's user gesture
+    if (persist !== false && SC.save) {
+      var s = SC.save.loadSettings();
+      s.sound = enabled;
+      SC.save.saveSettings(s);
+    }
+    return enabled;
+  }
+  function initFromSettings() {
+    var s = SC.save ? SC.save.loadSettings() : {};
+    enabled = !!s.sound;
+    return enabled;
+  }
+  SC.sound = {
+    play: play, setEnabled: setEnabled, initFromSettings: initFromSettings,
+    isEnabled: function () { return enabled; },
+    SOUNDS: Object.keys(SOUNDS)
   };
 })();
 
@@ -6780,7 +7772,7 @@ SC.SPRITES = {
           ctx.lineTo(poleX, poleTop + tilePx * 0.36);
           ctx.closePath(); ctx.fill();
           ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 1; ctx.stroke();
-          if (b.type === 'townhall' && tilePx >= 15) {
+          if (b.type === 'townhall' && tilePx >= 10) { // village names survive zoom-out
             var rv = (state.rivals || [])[b.owner - 1];
             if (rv && rv.discovered) {
               ctx.font = 'bold 12px system-ui, sans-serif';
@@ -6794,6 +7786,15 @@ SC.SPRITES = {
               ctx.fillText(rv.name, bcx + 2, poleTop - 3);
             }
           }
+        }
+        if (!b.owner && b.type === 'townhall' && tilePx < 30) {
+          ctx.font = 'bold 12px system-ui, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+          var tw3 = ctx.measureText('Your village').width;
+          ctx.fillStyle = 'rgba(0,0,0,0.6)';
+          ctx.fillRect(bcx - tw3 / 2 - 5, bbase - tilePx * 2.2 - 16, tw3 + 10, 16);
+          ctx.fillStyle = '#ffd34d';
+          ctx.fillText('Your village', bcx, bbase - tilePx * 2.2);
         }
         if (selected && selected.kind === 'building' && selected.id === b.id) {
           ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 2.5;
@@ -7028,6 +8029,29 @@ SC.SPRITES = {
       });
     });
     $('btn-newworld').addEventListener('click', function () { hooks.newWorld(); });
+    if ($('btn-save')) $('btn-save').addEventListener('click', function () {
+      if (hooks.openSave) hooks.openSave();
+    });
+    if ($('btn-sound')) $('btn-sound').addEventListener('click', function () {
+      if (hooks.toggleSound) hooks.toggleSound();
+    });
+    if ($('btn-follow-king')) $('btn-follow-king').addEventListener('click',
+      function () { if (hooks.followKing) hooks.followKing(); });
+    if ($('btn-village')) $('btn-village').addEventListener('click',
+      function () { if (hooks.jumpVillage) hooks.jumpVillage(); });
+    $('start-card').addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('[data-start]') : null;
+      if (!btn || !hooks.startAction) return;
+      var seedEl = $('start-seed');
+      hooks.startAction(btn.dataset.start, seedEl ? seedEl.value : '');
+    });
+    $('save-card').addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('[data-save]') : null;
+      if (!btn || btn.disabled || !hooks.saveAction) return;
+      var paste = $('import-paste');
+      hooks.saveAction(btn.dataset.save, btn.dataset.slot,
+                       paste ? paste.value : '');
+    });
     // Trait chips: tap to read what the trait does (phone-first).
     $('panel-king').addEventListener('click', function (e) {
       var chip = e.target.closest ? e.target.closest('.trait-chip') : null;
@@ -7173,7 +8197,14 @@ SC.SPRITES = {
       state.chronicle ? state.chronicle.length : 0,
       Math.floor(k.age || 0),
       SC.rivals ? SC.rivals.militiaOf(state, 0) + ',' +
-                  SC.rivals.strengthOf(state, 0) : ''].join('|');
+                  SC.rivals.strengthOf(state, 0) : '',
+      SC.research ? SC.research.snapshotData(state).known.join(',') + ':' +
+        (SC.research.snapshotData(state).current || '-') + ':' +
+        Math.round(SC.research.progressFrac(state, 0) * 20) : '',
+      state.stats ? [state.stats.births, state.stats.deaths,
+        state.stats.trades, state.stats.warsWon, state.stats.warsLost,
+        state.stats.counselFollowed, state.stats.counselIgnored].join(',')
+        : ''].join('|');
     if (kingSig !== lastKingSig) {
       lastKingSig = kingSig;
       var chips = k.traits.map(function (id) {
@@ -7234,6 +8265,7 @@ SC.SPRITES = {
                 ' · ' + esc(r.end) + '</div>';
             }).join('')
           : '') +
+        researchHtml(state) + sagaHtml(state) +
         (SC.rivals ? '<p>⚔️ Militia <b>' + SC.rivals.militiaOf(state, 0) +
           '</b> · village strength <b>' + SC.rivals.strengthOf(state, 0) +
           '</b> · ⛏️ iron ' + Math.floor(state.stock.iron || 0) +
@@ -7305,7 +8337,9 @@ SC.SPRITES = {
                 SC.rivals.strengthOf(state, r.index),
                 Math.round(SC.rivals.relation(state, 0, r.index)),
                 SC.rivals.relationState(state, 0, r.index),
-                r.lastAction, r.ruler.name].join('|');
+                r.lastAction, r.ruler.name,
+                r.research ? r.research.known.join(',') + ':' +
+                  (r.research.current || '-') : ''].join('|');
       }).join(';') + '#' + state.diplomacy.parties.length + '#' +
         Object.keys(state.diplomacy.wars).length + '#' +
         state.diplomacy.log.length;
@@ -7358,7 +8392,16 @@ SC.SPRITES = {
             '<span class="dim">Stores ≈ 🍞' + Math.floor(r.stock.food) +
             ' 🪵' + Math.floor(r.stock.wood) + ' 🪨' + Math.floor(r.stock.stone) +
             ' ⛏️' + Math.floor(r.stock.iron) + ' 🪙' + Math.floor(r.stock.gold) +
-            '</span><br><span class="dim">Last: ' + esc(r.lastAction) +
+            '</span>' +
+            (r.research && (r.research.known.length || r.research.current)
+              ? '<br><span class="dim">📚 Knows: ' +
+                esc(r.research.known.map(function (id) {
+                  return SC.research.TECHS[id].name;
+                }).join(', ') || 'nothing yet') +
+                (r.research.current ? ' · studying ' +
+                  esc(SC.research.TECHS[r.research.current].name) : '') +
+                '</span>' : '') +
+            '<br><span class="dim">Last: ' + esc(r.lastAction) +
             '</span></p></div>';
         });
         var parties = state.diplomacy.parties;
@@ -7558,8 +8601,180 @@ SC.SPRITES = {
     box.classList.remove('hidden');
   }
 
+  function researchHtml(state) {
+    if (!SC.research) return '';
+    var rs = SC.research.researchOf(state, 0);
+    var known = rs.known.map(function (id) {
+      var t = SC.research.TECHS[id];
+      return '<span class="tech-chip">' + t.icon + ' ' + esc(t.name) + '</span>';
+    }).join('');
+    var current = rs.current
+      ? bar('📚 ' + SC.research.TECHS[rs.current].name,
+            SC.research.progressFrac(state, 0) * 100, '#8ad8a8',
+            Math.round(SC.research.progressFrac(state, 0) * 100) + '%') +
+        '<p class="dim" style="margin:1px 0 4px">' +
+        esc(SC.research.TECHS[rs.current].desc) +
+        ' A scholar studies while the research decree stands.</p>'
+      : '<p class="dim">No study under way — the king decrees research ' +
+        'when his traits and the village\u2019s needs call for it. Your ' +
+        'counsel can point him at an art.</p>';
+    return '<p id="research-section" style="margin:8px 0 2px"><b>📚 Research</b> ' +
+      '<span class="dim">(' + rs.known.length + ' of 8 arts known)</span></p>' +
+      (known || '<p class="dim">No arts mastered yet.</p>') + current;
+  }
+  function sagaData(state) {
+    var st = state.stats || {};
+    var explored = 0;
+    for (var i = 0; i < state.explored.length; i++) explored += state.explored[i];
+    return {
+      reigns: state.chronicle ? state.chronicle.length : 1,
+      births: st.births || 0, deaths: st.deaths || 0, left: st.left || 0,
+      joined: st.joined || 0, rebellions: st.rebellions || 0,
+      trades: st.trades || 0, gifts: st.gifts || 0,
+      alliances: st.alliances || 0, betrayals: st.betrayals || 0,
+      raids: st.raids || 0, battles: st.battles || 0,
+      warsWon: st.warsWon || 0, warsLost: st.warsLost || 0,
+      peaces: st.peaces || 0, events: st.events || 0,
+      counselFollowed: st.counselFollowed || 0,
+      counselPartly: st.counselPartly || 0,
+      counselIgnored: st.counselIgnored || 0,
+      counselSilence: st.counselSilence || 0,
+      exploredPct: Math.round(100 * explored / state.explored.length),
+      day: state.day
+    };
+  }
+  function sagaHtml(state) {
+    var g = sagaData(state);
+    return '<p id="saga-section" style="margin:8px 0 2px"><b>📜 The saga so far</b> ' +
+      '<span class="dim">Day ' + g.day + ' · ' + g.exploredPct +
+      '% of the world known</span></p>' +
+      '<div class="saga-grid">' +
+      '<span>👑 Reigns <b>' + g.reigns + '</b></span>' +
+      '<span>✊ Rebellions <b>' + g.rebellions + '</b></span>' +
+      '<span>👶 Births <b>' + g.births + '</b></span>' +
+      '<span>🪦 Deaths <b>' + g.deaths + '</b></span>' +
+      '<span>🧳 Left <b>' + g.left + '</b> · joined <b>' + g.joined + '</b></span>' +
+      '<span>🌦️ Events <b>' + g.events + '</b></span>' +
+      '<span>🐴 Trades <b>' + g.trades + '</b></span>' +
+      '<span>🎁 Gifts <b>' + g.gifts + '</b></span>' +
+      '<span>🤝 Alliances <b>' + g.alliances + '</b></span>' +
+      '<span>🗡️ Betrayals <b>' + g.betrayals + '</b></span>' +
+      '<span>⚔️ Battles <b>' + g.battles + '</b> (raids ' + g.raids + ')</span>' +
+      '<span>🏆 Wars won <b>' + g.warsWon + '</b> · lost <b>' +
+        g.warsLost + '</b> · peaces <b>' + g.peaces + '</b></span>' +
+      '<span>🙏 Counsel followed <b>' + g.counselFollowed + '</b></span>' +
+      '<span>Half <b>' + g.counselPartly + '</b> · ignored <b>' +
+        g.counselIgnored + '</b> · silence <b>' + g.counselSilence +
+        '</b></span></div>';
+  }
+  function fmtDate(iso) {
+    if (!iso) return '';
+    try {
+      var d = new Date(iso);
+      return d.toLocaleDateString() + ' ' +
+        d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } catch (e) { return iso; }
+  }
+  function summaryText(sum) {
+    if (!sum) return 'Empty';
+    return 'Day ' + sum.day + ' · ' + esc(sum.king) + ' · pop ' + sum.pop +
+      ' · seed ' + esc(sum.seed) +
+      (sum.savedAt ? '<br>Saved ' + esc(fmtDate(sum.savedAt)) : '');
+  }
+  function renderStart(info) {
+    var box = $('start-screen');
+    var html = '<div class="start-title">SHRINE &amp; CROWN</div>' +
+      '<div class="start-sub">Stage 6 v1 · v1.0 — the complete game<br>' +
+      'You are the god. You watch — you do not command.</div>' +
+      '<div class="start-loop">👑 A king rules a small village by his ' +
+      'own traits. 🙏 When he prays at your shrine, you may counsel ' +
+      'him — or stay silent. 👥 His people grow, grumble, rebel and ' +
+      'succeed. 🏳️ Three rival villages trade, ally and war beyond ' +
+      'the fog. 📚 He even chooses what to research. Your only power ' +
+      'is counsel, and it shapes who he becomes.</div>';
+    if (info.autosave) {
+      html += '<button class="big-btn" data-start="continue">' +
+        '▶ Continue — Day ' + info.autosave.day + ', ' +
+        esc(info.autosave.king) + ', pop ' + info.autosave.pop +
+        '</button>' +
+        '<p class="dim" style="text-align:center">Autosaved ' +
+        esc(fmtDate(info.autosave.savedAt)) + ' · seed ' +
+        esc(info.autosave.seed) + '</p>';
+    }
+    if (info.current) {
+      html += '<button class="big-btn secondary" data-start="resume">' +
+        '↩ Back to the current world — Day ' + info.current.day + ', ' +
+        esc(info.current.king) + '</button>';
+    }
+    html += '<div class="seed-row">' +
+      '<input id="start-seed" inputmode="numeric" placeholder="Seed (optional)">' +
+      '<button class="big-btn secondary" data-start="new">🌍 New World</button>' +
+      '</div>' +
+      '<p class="dim" style="text-align:center">A new world never ' +
+      'silently wipes the old one — it autosaves over it only once ' +
+      'you start playing it. Export a .json from 💾 Save to keep a ' +
+      'world for certain' +
+      (info.storageOk ? '.' : ' (this viewer may not persist browser ' +
+        'storage between visits).') + '</p>';
+    $('start-card').innerHTML = html;
+    box.classList.remove('hidden');
+  }
+  function hideStart() { $('start-screen').classList.add('hidden'); }
+  function renderSave(info) {
+    var html = '<div class="start-title" style="font-size:22px">💾 Save &amp; Load</div>' +
+      '<div class="start-sub">Autosaves every ~30s, each dawn, and on ' +
+      'leaving. Exported .json files are the guaranteed keepsake.</div>';
+    html += '<div class="slot-card"><div class="slot-head">⏳ Autosave</div>' +
+      '<div class="slot-sum">' + summaryText(info.autosave) + '</div>' +
+      '<div class="slot-btns"><button data-save="load-auto" ' +
+      (info.autosave ? '' : 'disabled') + '>▶ Load autosave</button>' +
+      '<button data-save="save-auto">💾 Save now</button></div></div>';
+    info.slots.forEach(function (sum, i) {
+      var n = i + 1;
+      var confirmSave = info.confirm && info.confirm.action === 'save' &&
+        info.confirm.slot === n;
+      var confirmDel = info.confirm && info.confirm.action === 'delete' &&
+        info.confirm.slot === n;
+      html += '<div class="slot-card"><div class="slot-head">Slot ' + n +
+        '</div><div class="slot-sum">' + summaryText(sum) + '</div>' +
+        '<div class="slot-btns">' +
+        '<button data-save="save" data-slot="' + n + '"' +
+        (confirmSave ? ' class="confirm"' : '') + '>' +
+        (confirmSave ? 'Overwrite?' : '💾 Save') + '</button>' +
+        '<button data-save="load" data-slot="' + n + '"' +
+        (sum ? '' : ' disabled') + '>▶ Load</button>' +
+        '<button data-save="delete" data-slot="' + n + '"' +
+        (sum ? '' : ' disabled') +
+        (confirmDel ? ' class="confirm"' : '') + '>' +
+        (confirmDel ? 'Delete?' : '🗑 Delete') + '</button>' +
+        '</div></div>';
+    });
+    html += '<button class="big-btn secondary" data-save="export">' +
+      '⬇ Export this world (.json)</button>' +
+      '<button class="big-btn secondary" data-save="import-file">' +
+      '⬆ Import a save file…</button>' +
+      '<textarea id="import-paste" placeholder="…or paste save JSON here"></textarea>' +
+      '<button class="big-btn secondary" data-save="import-paste">' +
+      '⬆ Import pasted save</button>' +
+      '<div id="save-status">' + esc(info.status || '') + '</div>' +
+      '<button class="big-btn" data-save="close">✕ Close</button>';
+    $('save-card').innerHTML = html;
+    $('save-panel').classList.remove('hidden');
+  }
+  function hideSave() { $('save-panel').classList.add('hidden'); }
+  function setSoundUI(on) {
+    var b = $('btn-sound');
+    if (b) {
+      b.textContent = on ? '🔊 Sound' : '🔇 Sound';
+      b.classList.toggle('active', !!on);
+    }
+  }
+
   SC.ui = { init: init, update: update, toast: toast, setSpeedUI: setSpeedUI,
-            showOutcome: showOutcome, hideOutcome: hideOutcome };
+            showOutcome: showOutcome, hideOutcome: hideOutcome,
+            renderStart: renderStart, hideStart: hideStart,
+            renderSave: renderSave, hideSave: hideSave,
+            setSoundUI: setSoundUI, sagaData: sagaData };
 })();
 
 
@@ -7623,12 +8838,195 @@ SC.SPRITES = {
     }
     state = SC.economy.createGame(seed);
     if (state.prayer) state.prayer.autoPray = autoPraySetting;
-    selected = null; followId = null;
+    selected = null; followId = null; started = true;
     centreOnVillage();
     SC.ui.toast('👑 ' + state.king.name + ' takes the throne — ' +
       SC.king.traitNames(state.king).join(', ') + '.', 5200);
     SC.ui.update(state, selected, hooks);
   }
+
+  // ---------- Stage 6: save / load / start flow ----------
+  var started = false;        // a world has been chosen/continued
+  var saveStatus = '';
+  var saveConfirm = null;
+  var lastAutosaveAt = 0, lastAutosaveDay = 0;
+  function currentSummary() {
+    return state && started ? SC.save.summaryOf(state) : null;
+  }
+  function autosaveNow(reason) {
+    if (!state || !started || !SC.save) return null;
+    var res = SC.save.saveAutosave(state, cam);
+    lastAutosaveAt = performance.now();
+    lastAutosaveDay = state.day;
+    if (!res.ok && reason === 'manual') saveStatus = res.error;
+    return res;
+  }
+  function applyLoaded(loaded, label) {
+    state = loaded.state;
+    if (state.prayer) state.prayer.autoPray = autoPraySetting;
+    selected = null; followId = null;
+    if (loaded.camera) {
+      cam.x = loaded.camera.x; cam.y = loaded.camera.y;
+      cam.zoom = loaded.camera.zoom || cam.zoom;
+      clampCam();
+    } else centreOnVillage();
+    started = true;
+    lastAutosaveDay = state.day;
+    SC.ui.hideStart(); SC.ui.hideSave();
+    SC.ui.toast('💾 ' + label + ' — Day ' + state.day + ', ' +
+      state.king.name + ', pop ' + SC.economy.population(state) + '.', 5200);
+    SC.ui.update(state, selected, hooks);
+    return snapshot();
+  }
+  function openSavePanel(status) {
+    if (status !== undefined) saveStatus = status;
+    SC.ui.renderSave({
+      slots: SC.save.allSlotSummaries(),
+      autosave: SC.save.autosaveSummary(),
+      status: saveStatus ||
+        (SC.save.storageAvailable()
+          ? 'Browser storage is working. Exported .json files still ' +
+            'make the safest keepsake.'
+          : '⚠️ This viewer does not persist browser storage — ' +
+            'export a .json file to keep this world.'),
+      confirm: saveConfirm,
+      storageOk: SC.save.storageAvailable()
+    });
+  }
+  function openStart(current) {
+    SC.ui.renderStart({
+      autosave: SC.save.autosaveSummary(),
+      current: current ? currentSummary() : null,
+      storageOk: SC.save.storageAvailable()
+    });
+  }
+  function exportSave() {
+    var text = SC.save.serializeToString(state, { camera: cam });
+    var name = SC.save.exportFilename(state);
+    try {
+      var blob = new Blob([text], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click();
+      setTimeout(function () {
+        URL.revokeObjectURL(url); a.remove();
+      }, 400);
+      saveStatus = '⬇ Exported ' + name + ' (' +
+        Math.round(text.length / 1024) + ' KB). Keep that file — ' +
+        'Import loads it back anywhere.';
+    } catch (e) {
+      saveStatus = 'Export was blocked by this viewer. Copy the save ' +
+        'from the paste box instead after tapping Import pasted save ' +
+        'with an empty box.';
+    }
+    openSavePanel();
+  }
+  function importSaveText(text) {
+    if (!text || !String(text).trim()) {
+      saveStatus = 'Paste a save JSON first, or use Import a save file.';
+      openSavePanel(); return null;
+    }
+    try {
+      var loaded = SC.save.parseSaveString(text);
+      return applyLoaded(loaded, 'Imported save loaded');
+    } catch (e) {
+      saveStatus = '⚠️ ' + e.message + ' Your current world is untouched.';
+      openSavePanel();
+      return null;
+    }
+  }
+  function saveAction(action, slot, paste) {
+    slot = slot ? parseInt(slot, 10) : null;
+    if (action === 'close') { saveConfirm = null; SC.ui.hideSave(); return; }
+    if (action === 'save-auto') {
+      var r = autosaveNow('manual');
+      saveStatus = r && r.ok
+        ? '💾 Autosaved — Day ' + state.day + ' (' +
+          Math.round(r.bytes / 1024) + ' KB).'
+        : (r ? r.error : 'Autosave failed.');
+      openSavePanel(); return;
+    }
+    if (action === 'load-auto') {
+      try {
+        var loaded = SC.save.loadAutosave();
+        if (loaded) applyLoaded(loaded, 'Autosave loaded');
+      } catch (e) {
+        saveStatus = '⚠️ ' + e.message; openSavePanel();
+      }
+      return;
+    }
+    if (action === 'save') {
+      var existing = SC.save.slotSummary(slot);
+      if (existing && !(saveConfirm && saveConfirm.action === 'save' &&
+                        saveConfirm.slot === slot)) {
+        saveConfirm = { action: 'save', slot: slot };
+        saveStatus = 'Slot ' + slot + ' already holds Day ' +
+          existing.day + ' (' + existing.king + '). Tap Overwrite? ' +
+          'to replace it.';
+        openSavePanel(); return;
+      }
+      saveConfirm = null;
+      var res = SC.save.saveSlot(slot, state, cam);
+      saveStatus = res.ok
+        ? '💾 Saved to Slot ' + slot + ' — Day ' + state.day + ' (' +
+          Math.round(res.bytes / 1024) + ' KB).'
+        : res.error;
+      openSavePanel(); return;
+    }
+    if (action === 'load') {
+      try {
+        var slotLoaded = SC.save.loadSlot(slot);
+        if (slotLoaded) applyLoaded(slotLoaded, 'Slot ' + slot + ' loaded');
+      } catch (e) {
+        saveStatus = '⚠️ ' + e.message; openSavePanel();
+      }
+      return;
+    }
+    if (action === 'delete') {
+      if (!(saveConfirm && saveConfirm.action === 'delete' &&
+            saveConfirm.slot === slot)) {
+        saveConfirm = { action: 'delete', slot: slot };
+        saveStatus = 'Tap Delete? again to erase Slot ' + slot + '.';
+        openSavePanel(); return;
+      }
+      saveConfirm = null;
+      SC.save.deleteSlot(slot);
+      saveStatus = '🗑 Slot ' + slot + ' deleted.';
+      openSavePanel(); return;
+    }
+    if (action === 'export') { exportSave(); return; }
+    if (action === 'import-file') {
+      var fi = document.getElementById('import-file');
+      if (fi) fi.click();
+      return;
+    }
+    if (action === 'import-paste') { importSaveText(paste); return; }
+  }
+  function startAction(action, seed) {
+    if (action === 'continue') {
+      try {
+        var loaded = SC.save.loadAutosave();
+        if (loaded) { applyLoaded(loaded, 'Continued'); return; }
+      } catch (e) {
+        SC.ui.toast('⚠️ ' + e.message, 6000);
+      }
+      openStart(false); return;
+    }
+    if (action === 'resume') { SC.ui.hideStart(); return; }
+    if (action === 'new') {
+      SC.ui.hideStart();
+      newWorld(seed && String(seed).trim() ? String(seed).trim() : undefined);
+      started = true;
+      lastAutosaveAt = performance.now(); lastAutosaveDay = state.day;
+    }
+  }
+  window.addEventListener('beforeunload', function () {
+    autosaveNow('unload');
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') autosaveNow('hidden');
+  });
 
   var hooks = {
     togglePause: function () {
@@ -7639,7 +9037,28 @@ SC.SPRITES = {
       speed = s; paused = false;
       SC.ui.setSpeedUI(speed, paused);
     },
-    newWorld: function () { newWorld(); },
+    newWorld: function () { openStart(true); },
+    openSave: function () { saveConfirm = null; openSavePanel(''); },
+    saveAction: saveAction,
+    startAction: startAction,
+    toggleSound: function () {
+      var on = SC.sound.setEnabled(!SC.sound.isEnabled());
+      SC.ui.setSoundUI(on);
+      SC.ui.toast(on ? '🔊 Sound on — prayer chime, decree tick, ' +
+        'event sting, battle thud.' : '🔇 Sound off.', 3200);
+      if (on) SC.sound.play('prayer');
+    },
+    followKing: function () {
+      followId = state.king.id;
+      selected = { kind: 'person', id: state.king.id };
+      SC.ui.update(state, selected, hooks);
+      SC.ui.toast('👑 Following ' + state.king.name +
+        ' — drag the map to let go.', 3200);
+    },
+    jumpVillage: function () {
+      followId = null; centreOnVillage();
+      SC.ui.toast('🏠 Your village.', 2200);
+    },
     answerPrayer: function (choice) {
       var outcome = SC.prayer.answer(state, choice);
       if (outcome) SC.ui.showOutcome(outcome);
@@ -7796,9 +9215,13 @@ SC.SPRITES = {
       SC.ui.setSpeedUI(speed, paused || prayerOpen);
       if (prayerOpen) SC.ui.update(state, selected, hooks);
     }
-    if (!paused && !prayerOpen) {
+    if (!paused && !prayerOpen && started) {
       var simDt = dt * speed, steps = Math.max(1, Math.ceil(simDt / 0.05));
       for (var i = 0; i < steps; i++) SC.ai.tick(state, simDt / steps);
+      // Stage 6 autosave: every ~30s and on day rollover.
+      if (state.day !== lastAutosaveDay) autosaveNow('dawn');
+      else if (performance.now() - lastAutosaveAt > 30000)
+        autosaveNow('timer');
     }
     if (followId !== null) {
       var p = state.peasants.concat([state.king])
@@ -7819,9 +9242,36 @@ SC.SPRITES = {
   layout();
   SC.ui.init(hooks);
   SC.ui.setSpeedUI(speed, paused);
+  if (SC.sound) SC.ui.setSoundUI(SC.sound.initFromSettings());
+  var importFile = document.getElementById('import-file');
+  if (importFile) importFile.addEventListener('change', function () {
+    var f = importFile.files && importFile.files[0];
+    importFile.value = '';
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () { importSaveText(String(reader.result)); };
+    reader.onerror = function () {
+      saveStatus = '⚠️ That file could not be read.';
+      openSavePanel();
+    };
+    reader.readAsText(f);
+  });
   var params = new URLSearchParams(window.location.search);
   SC.render.loadSprites(function () {
-    newWorld(params.get('seed') || undefined);
+    var seedParam = params.get('seed');
+    if (seedParam) {
+      // Explicit seed link/test: start that world directly.
+      newWorld(seedParam);
+      started = true;
+      lastAutosaveAt = performance.now();
+      lastAutosaveDay = state.day;
+    } else {
+      // Placeholder world behind the title; sim does not run and
+      // nothing autosaves until Cat chooses Continue or New World.
+      newWorld(undefined);
+      started = false;
+      openStart(false);
+    }
     requestAnimationFrame(frame);
   });
   window.__SC = {
@@ -7899,6 +9349,21 @@ SC.SPRITES = {
       autoPraySetting = v;
       if (state && state.prayer) state.prayer.autoPray = v;
     },
+    // Stage 6 hooks.
+    saveNow: function () { return autosaveNow('manual'); },
+    loadAutosave: function () {
+      var loaded = SC.save.loadAutosave();
+      return loaded ? applyLoaded(loaded, 'Autosave loaded') : null;
+    },
+    exportSaveText: function () {
+      return SC.save.serializeToString(state, { camera: cam });
+    },
+    importSaveText: function (text) { return importSaveText(text); },
+    openSave: function () { hooks.openSave(); },
+    openStart: function () { openStart(true); },
+    startAction: startAction,
+    saveAction: saveAction,
+    get started() { return started; },
     snapshot: snapshot
   };
   function snapshot() {
@@ -7998,6 +9463,12 @@ SC.SPRITES = {
       rivals: SC.rivals ? SC.rivals.snapshotData(state).rivals : [],
       diplomacy: SC.rivals ? SC.rivals.snapshotData(state) : null,
       stats: state.stats, exploredTiles: explored,
+      research: SC.research ? SC.research.snapshotData(state) : null,
+      saga: SC.ui.sagaData ? SC.ui.sagaData(state) : null,
+      save: SC.save ? { autosave: SC.save.autosaveSummary(),
+                        slots: SC.save.allSlotSummaries(),
+                        storageOk: SC.save.storageAvailable() } : null,
+      sound: SC.sound ? SC.sound.isEnabled() : false,
       logTail: state.log.slice(-5).map(function (e) { return e.msg; })
     };
   }

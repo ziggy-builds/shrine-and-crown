@@ -57,12 +57,195 @@
     }
     state = SC.economy.createGame(seed);
     if (state.prayer) state.prayer.autoPray = autoPraySetting;
-    selected = null; followId = null;
+    selected = null; followId = null; started = true;
     centreOnVillage();
     SC.ui.toast('👑 ' + state.king.name + ' takes the throne — ' +
       SC.king.traitNames(state.king).join(', ') + '.', 5200);
     SC.ui.update(state, selected, hooks);
   }
+
+  // ---------- Stage 6: save / load / start flow ----------
+  var started = false;        // a world has been chosen/continued
+  var saveStatus = '';
+  var saveConfirm = null;
+  var lastAutosaveAt = 0, lastAutosaveDay = 0;
+  function currentSummary() {
+    return state && started ? SC.save.summaryOf(state) : null;
+  }
+  function autosaveNow(reason) {
+    if (!state || !started || !SC.save) return null;
+    var res = SC.save.saveAutosave(state, cam);
+    lastAutosaveAt = performance.now();
+    lastAutosaveDay = state.day;
+    if (!res.ok && reason === 'manual') saveStatus = res.error;
+    return res;
+  }
+  function applyLoaded(loaded, label) {
+    state = loaded.state;
+    if (state.prayer) state.prayer.autoPray = autoPraySetting;
+    selected = null; followId = null;
+    if (loaded.camera) {
+      cam.x = loaded.camera.x; cam.y = loaded.camera.y;
+      cam.zoom = loaded.camera.zoom || cam.zoom;
+      clampCam();
+    } else centreOnVillage();
+    started = true;
+    lastAutosaveDay = state.day;
+    SC.ui.hideStart(); SC.ui.hideSave();
+    SC.ui.toast('💾 ' + label + ' — Day ' + state.day + ', ' +
+      state.king.name + ', pop ' + SC.economy.population(state) + '.', 5200);
+    SC.ui.update(state, selected, hooks);
+    return snapshot();
+  }
+  function openSavePanel(status) {
+    if (status !== undefined) saveStatus = status;
+    SC.ui.renderSave({
+      slots: SC.save.allSlotSummaries(),
+      autosave: SC.save.autosaveSummary(),
+      status: saveStatus ||
+        (SC.save.storageAvailable()
+          ? 'Browser storage is working. Exported .json files still ' +
+            'make the safest keepsake.'
+          : '⚠️ This viewer does not persist browser storage — ' +
+            'export a .json file to keep this world.'),
+      confirm: saveConfirm,
+      storageOk: SC.save.storageAvailable()
+    });
+  }
+  function openStart(current) {
+    SC.ui.renderStart({
+      autosave: SC.save.autosaveSummary(),
+      current: current ? currentSummary() : null,
+      storageOk: SC.save.storageAvailable()
+    });
+  }
+  function exportSave() {
+    var text = SC.save.serializeToString(state, { camera: cam });
+    var name = SC.save.exportFilename(state);
+    try {
+      var blob = new Blob([text], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click();
+      setTimeout(function () {
+        URL.revokeObjectURL(url); a.remove();
+      }, 400);
+      saveStatus = '⬇ Exported ' + name + ' (' +
+        Math.round(text.length / 1024) + ' KB). Keep that file — ' +
+        'Import loads it back anywhere.';
+    } catch (e) {
+      saveStatus = 'Export was blocked by this viewer. Copy the save ' +
+        'from the paste box instead after tapping Import pasted save ' +
+        'with an empty box.';
+    }
+    openSavePanel();
+  }
+  function importSaveText(text) {
+    if (!text || !String(text).trim()) {
+      saveStatus = 'Paste a save JSON first, or use Import a save file.';
+      openSavePanel(); return null;
+    }
+    try {
+      var loaded = SC.save.parseSaveString(text);
+      return applyLoaded(loaded, 'Imported save loaded');
+    } catch (e) {
+      saveStatus = '⚠️ ' + e.message + ' Your current world is untouched.';
+      openSavePanel();
+      return null;
+    }
+  }
+  function saveAction(action, slot, paste) {
+    slot = slot ? parseInt(slot, 10) : null;
+    if (action === 'close') { saveConfirm = null; SC.ui.hideSave(); return; }
+    if (action === 'save-auto') {
+      var r = autosaveNow('manual');
+      saveStatus = r && r.ok
+        ? '💾 Autosaved — Day ' + state.day + ' (' +
+          Math.round(r.bytes / 1024) + ' KB).'
+        : (r ? r.error : 'Autosave failed.');
+      openSavePanel(); return;
+    }
+    if (action === 'load-auto') {
+      try {
+        var loaded = SC.save.loadAutosave();
+        if (loaded) applyLoaded(loaded, 'Autosave loaded');
+      } catch (e) {
+        saveStatus = '⚠️ ' + e.message; openSavePanel();
+      }
+      return;
+    }
+    if (action === 'save') {
+      var existing = SC.save.slotSummary(slot);
+      if (existing && !(saveConfirm && saveConfirm.action === 'save' &&
+                        saveConfirm.slot === slot)) {
+        saveConfirm = { action: 'save', slot: slot };
+        saveStatus = 'Slot ' + slot + ' already holds Day ' +
+          existing.day + ' (' + existing.king + '). Tap Overwrite? ' +
+          'to replace it.';
+        openSavePanel(); return;
+      }
+      saveConfirm = null;
+      var res = SC.save.saveSlot(slot, state, cam);
+      saveStatus = res.ok
+        ? '💾 Saved to Slot ' + slot + ' — Day ' + state.day + ' (' +
+          Math.round(res.bytes / 1024) + ' KB).'
+        : res.error;
+      openSavePanel(); return;
+    }
+    if (action === 'load') {
+      try {
+        var slotLoaded = SC.save.loadSlot(slot);
+        if (slotLoaded) applyLoaded(slotLoaded, 'Slot ' + slot + ' loaded');
+      } catch (e) {
+        saveStatus = '⚠️ ' + e.message; openSavePanel();
+      }
+      return;
+    }
+    if (action === 'delete') {
+      if (!(saveConfirm && saveConfirm.action === 'delete' &&
+            saveConfirm.slot === slot)) {
+        saveConfirm = { action: 'delete', slot: slot };
+        saveStatus = 'Tap Delete? again to erase Slot ' + slot + '.';
+        openSavePanel(); return;
+      }
+      saveConfirm = null;
+      SC.save.deleteSlot(slot);
+      saveStatus = '🗑 Slot ' + slot + ' deleted.';
+      openSavePanel(); return;
+    }
+    if (action === 'export') { exportSave(); return; }
+    if (action === 'import-file') {
+      var fi = document.getElementById('import-file');
+      if (fi) fi.click();
+      return;
+    }
+    if (action === 'import-paste') { importSaveText(paste); return; }
+  }
+  function startAction(action, seed) {
+    if (action === 'continue') {
+      try {
+        var loaded = SC.save.loadAutosave();
+        if (loaded) { applyLoaded(loaded, 'Continued'); return; }
+      } catch (e) {
+        SC.ui.toast('⚠️ ' + e.message, 6000);
+      }
+      openStart(false); return;
+    }
+    if (action === 'resume') { SC.ui.hideStart(); return; }
+    if (action === 'new') {
+      SC.ui.hideStart();
+      newWorld(seed && String(seed).trim() ? String(seed).trim() : undefined);
+      started = true;
+      lastAutosaveAt = performance.now(); lastAutosaveDay = state.day;
+    }
+  }
+  window.addEventListener('beforeunload', function () {
+    autosaveNow('unload');
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') autosaveNow('hidden');
+  });
 
   var hooks = {
     togglePause: function () {
@@ -73,7 +256,28 @@
       speed = s; paused = false;
       SC.ui.setSpeedUI(speed, paused);
     },
-    newWorld: function () { newWorld(); },
+    newWorld: function () { openStart(true); },
+    openSave: function () { saveConfirm = null; openSavePanel(''); },
+    saveAction: saveAction,
+    startAction: startAction,
+    toggleSound: function () {
+      var on = SC.sound.setEnabled(!SC.sound.isEnabled());
+      SC.ui.setSoundUI(on);
+      SC.ui.toast(on ? '🔊 Sound on — prayer chime, decree tick, ' +
+        'event sting, battle thud.' : '🔇 Sound off.', 3200);
+      if (on) SC.sound.play('prayer');
+    },
+    followKing: function () {
+      followId = state.king.id;
+      selected = { kind: 'person', id: state.king.id };
+      SC.ui.update(state, selected, hooks);
+      SC.ui.toast('👑 Following ' + state.king.name +
+        ' — drag the map to let go.', 3200);
+    },
+    jumpVillage: function () {
+      followId = null; centreOnVillage();
+      SC.ui.toast('🏠 Your village.', 2200);
+    },
     answerPrayer: function (choice) {
       var outcome = SC.prayer.answer(state, choice);
       if (outcome) SC.ui.showOutcome(outcome);
@@ -230,9 +434,13 @@
       SC.ui.setSpeedUI(speed, paused || prayerOpen);
       if (prayerOpen) SC.ui.update(state, selected, hooks);
     }
-    if (!paused && !prayerOpen) {
+    if (!paused && !prayerOpen && started) {
       var simDt = dt * speed, steps = Math.max(1, Math.ceil(simDt / 0.05));
       for (var i = 0; i < steps; i++) SC.ai.tick(state, simDt / steps);
+      // Stage 6 autosave: every ~30s and on day rollover.
+      if (state.day !== lastAutosaveDay) autosaveNow('dawn');
+      else if (performance.now() - lastAutosaveAt > 30000)
+        autosaveNow('timer');
     }
     if (followId !== null) {
       var p = state.peasants.concat([state.king])
@@ -253,9 +461,36 @@
   layout();
   SC.ui.init(hooks);
   SC.ui.setSpeedUI(speed, paused);
+  if (SC.sound) SC.ui.setSoundUI(SC.sound.initFromSettings());
+  var importFile = document.getElementById('import-file');
+  if (importFile) importFile.addEventListener('change', function () {
+    var f = importFile.files && importFile.files[0];
+    importFile.value = '';
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () { importSaveText(String(reader.result)); };
+    reader.onerror = function () {
+      saveStatus = '⚠️ That file could not be read.';
+      openSavePanel();
+    };
+    reader.readAsText(f);
+  });
   var params = new URLSearchParams(window.location.search);
   SC.render.loadSprites(function () {
-    newWorld(params.get('seed') || undefined);
+    var seedParam = params.get('seed');
+    if (seedParam) {
+      // Explicit seed link/test: start that world directly.
+      newWorld(seedParam);
+      started = true;
+      lastAutosaveAt = performance.now();
+      lastAutosaveDay = state.day;
+    } else {
+      // Placeholder world behind the title; sim does not run and
+      // nothing autosaves until Cat chooses Continue or New World.
+      newWorld(undefined);
+      started = false;
+      openStart(false);
+    }
     requestAnimationFrame(frame);
   });
   window.__SC = {
@@ -333,6 +568,21 @@
       autoPraySetting = v;
       if (state && state.prayer) state.prayer.autoPray = v;
     },
+    // Stage 6 hooks.
+    saveNow: function () { return autosaveNow('manual'); },
+    loadAutosave: function () {
+      var loaded = SC.save.loadAutosave();
+      return loaded ? applyLoaded(loaded, 'Autosave loaded') : null;
+    },
+    exportSaveText: function () {
+      return SC.save.serializeToString(state, { camera: cam });
+    },
+    importSaveText: function (text) { return importSaveText(text); },
+    openSave: function () { hooks.openSave(); },
+    openStart: function () { openStart(true); },
+    startAction: startAction,
+    saveAction: saveAction,
+    get started() { return started; },
     snapshot: snapshot
   };
   function snapshot() {
@@ -432,6 +682,12 @@
       rivals: SC.rivals ? SC.rivals.snapshotData(state).rivals : [],
       diplomacy: SC.rivals ? SC.rivals.snapshotData(state) : null,
       stats: state.stats, exploredTiles: explored,
+      research: SC.research ? SC.research.snapshotData(state) : null,
+      saga: SC.ui.sagaData ? SC.ui.sagaData(state) : null,
+      save: SC.save ? { autosave: SC.save.autosaveSummary(),
+                        slots: SC.save.allSlotSummaries(),
+                        storageOk: SC.save.storageAvailable() } : null,
+      sound: SC.sound ? SC.sound.isEnabled() : false,
       logTail: state.log.slice(-5).map(function (e) { return e.msg; })
     };
   }

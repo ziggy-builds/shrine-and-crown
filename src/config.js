@@ -1,10 +1,10 @@
 /* SHRINE & CROWN — config.js
-   All tuning numbers in one place. Stage 5: rival villages, trade, alliances, war. */
+   All tuning numbers in one place. Stage 6: balancing, saving, research & polish (final). */
 (function () {
   'use strict';
   var SC = (typeof window !== 'undefined' ? window : globalThis).SC =
     (typeof window !== 'undefined' ? window : globalThis).SC || {};
-  SC.VERSION = 'SHRINE & CROWN — Stage 5 v1';
+  SC.VERSION = 'SHRINE & CROWN — Stage 6 v1 · v1.0';
   SC.CFG = {
     MAP_W: 96, MAP_H: 96, TILE: 32,
     DAY_SECONDS: 90,               // one in-game day at 1x
@@ -40,12 +40,14 @@
     // prayers ~0.7 day (crisis can break it); followed counsel holds
     // the decree ~0.6 day and is judged after 1 day; 3 followed
     // counsels of one leaning (12 pts each) reshape the king.
-    PRAYER: { FOUNDING_AT: 14, COOLDOWN_SECONDS: 63,
+    PRAYER: { FOUNDING_AT: 14, COOLDOWN_SECONDS: 90,
               COUNSEL_SECONDS: 55, JUDGE_SECONDS: 90,
               SHAPE_THRESHOLD: 36 },
     // Stage 5 rivals: 3 neighbours, early grace, capped parties/agents.
-    RIVALS: { COUNT: 3, GRACE_DAYS: 4, DECISION_MIN_DAYS: 0.8,
-              DECISION_MAX_DAYS: 1.6, MAX_PARTIES: 10,
+    // Stage 6 balance: decisions 0.8-1.6d -> 1.05-2.0d (33 trades/25d
+    // and stock hoarding measured in the balance harness).
+    RIVALS: { COUNT: 3, GRACE_DAYS: 4, DECISION_MIN_DAYS: 1.05,
+              DECISION_MAX_DAYS: 2.0, MAX_PARTIES: 10,
               AGENTS_PER_VILLAGE: 5, POP_CAP: 34 }
   };
   // Terrain codes

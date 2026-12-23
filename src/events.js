@@ -65,6 +65,7 @@
                data: data || {} };
     state.events.active.push(ev);
     state.events.lastKind = kind;
+    if (SC.sound) SC.sound.play('event');
     return ev;
   }
   function endActive(state, ev, msg) {
@@ -102,9 +103,13 @@
   function infect(state, p, quiet) {
     if (p.sick || p.isKing) return false;
     var resist = SC.people.traitMod(p, 'resist', 1);
-    if (!quiet && !state.rng.chance(clamp(0.85 * resist, 0.15, 1))) return false;
+    // Stage 6 herbalism: harder to catch, quicker to shake off.
+    var herb = SC.research && SC.research.has(state, 'herbalism');
+    if (!quiet && !state.rng.chance(clamp(0.85 * resist *
+        (herb ? 0.55 : 1), 0.08, 1))) return false;
     p.sick = true;
-    p.sickT = CFG.DAY_SECONDS * state.rng.range(1.2, 2.4) * resist;
+    p.sickT = CFG.DAY_SECONDS * state.rng.range(1.2, 2.4) * resist *
+      (herb ? 0.55 : 1);
     p.task = null; p.carry = null; p.job = 'Sick';
     p.idleReason = 'sick in bed';
     return true;
@@ -545,7 +550,9 @@
           ev.data.spreadT = CFG.DAY_SECONDS * 0.55;
           var sickCount = state.peasants.filter(function (p) { return p.sick; }).length;
           var spreadChance = (ev.data.quarantine ? 0.10 : 0.34) *
-                             Math.min(1, sickCount / 2);
+                             Math.min(1, sickCount / 2) *
+                             (SC.research &&
+                              SC.research.has(state, 'herbalism') ? 0.5 : 1);
           if (sickCount > 0 && state.rng.chance(spreadChance)) {
             var healthy = state.peasants.filter(function (p) { return !p.sick; });
             if (healthy.length) {

@@ -230,7 +230,7 @@
           ctx.lineTo(poleX, poleTop + tilePx * 0.36);
           ctx.closePath(); ctx.fill();
           ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 1; ctx.stroke();
-          if (b.type === 'townhall' && tilePx >= 15) {
+          if (b.type === 'townhall' && tilePx >= 10) { // village names survive zoom-out
             var rv = (state.rivals || [])[b.owner - 1];
             if (rv && rv.discovered) {
               ctx.font = 'bold 12px system-ui, sans-serif';
@@ -244,6 +244,15 @@
               ctx.fillText(rv.name, bcx + 2, poleTop - 3);
             }
           }
+        }
+        if (!b.owner && b.type === 'townhall' && tilePx < 30) {
+          ctx.font = 'bold 12px system-ui, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+          var tw3 = ctx.measureText('Your village').width;
+          ctx.fillStyle = 'rgba(0,0,0,0.6)';
+          ctx.fillRect(bcx - tw3 / 2 - 5, bbase - tilePx * 2.2 - 16, tw3 + 10, 16);
+          ctx.fillStyle = '#ffd34d';
+          ctx.fillText('Your village', bcx, bbase - tilePx * 2.2);
         }
         if (selected && selected.kind === 'building' && selected.id === b.id) {
           ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 2.5;

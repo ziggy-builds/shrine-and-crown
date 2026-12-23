@@ -6,8 +6,9 @@ const vm = require('vm');
 const path = require('path');
 
 globalThis.window = undefined;
-for (const m of ['config.js', 'rng.js', 'mapgen.js', 'king.js', 'people.js',
-                 'prayer.js', 'events.js', 'rivals.js', 'economy.js', 'ai.js']) {
+for (const m of ['config.js', 'rng.js', 'mapgen.js', 'king.js', 'research.js',
+                 'people.js', 'prayer.js', 'events.js', 'rivals.js',
+                 'economy.js', 'ai.js', 'save.js', 'sound.js']) {
   vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'src', m), 'utf8'),
                       { filename: m });
 }
@@ -132,9 +133,12 @@ console.log('— diplomacy: trade, alliance, betrayal, tribute —');
     { giveRes: 'food', giveAmt: 40, getRes: 'wood', getAmt: 30 });
   ok(!!party && party.kind === 'caravan', 'trade caravan spawns');
   ok(s.rivals[0].stock.food === 260, 'goods deducted from sender at departure');
-  SC.ai.fastForward(s, 3 * DAY);
+  // Stage 6 balance (trade size/cooldowns) means the receiver may
+  // trade/eat the delivery away by day 3 — check on arrival instead.
+  SC.ai.fastForward(s, 1.2 * DAY);
   ok(s.rivals[1].stock.food > 20, 'receiver got the food (' +
      Math.floor(s.rivals[1].stock.food) + ')');
+  SC.ai.fastForward(s, 1.8 * DAY);
   ok(s.rivals[0].stock.wood > 10, 'sender got payment wood (' +
      Math.floor(s.rivals[0].stock.wood) + ')');
   ok(SC.rivals.relation(s, 1, 2) > relBefore,
@@ -340,7 +344,7 @@ console.log('— long sanity: 3 seeds × 20 days —');
      Array.isArray(snap.wars) && Array.isArray(snap.parties) &&
      Array.isArray(snap.diplomacyLog),
      'snapshot: rivals/relations/wars/parties/diplomacy log');
-  ok(SC.VERSION === 'SHRINE & CROWN — Stage 5 v1', 'version marker Stage 5');
+  ok(SC.VERSION === 'SHRINE & CROWN — Stage 6 v1 · v1.0', 'version marker Stage 6');
 }
 
 console.log('\nStage 5: ' + passed + ' passed, ' + failed + ' failed');

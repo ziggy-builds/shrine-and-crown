@@ -44,6 +44,29 @@
       });
     });
     $('btn-newworld').addEventListener('click', function () { hooks.newWorld(); });
+    if ($('btn-save')) $('btn-save').addEventListener('click', function () {
+      if (hooks.openSave) hooks.openSave();
+    });
+    if ($('btn-sound')) $('btn-sound').addEventListener('click', function () {
+      if (hooks.toggleSound) hooks.toggleSound();
+    });
+    if ($('btn-follow-king')) $('btn-follow-king').addEventListener('click',
+      function () { if (hooks.followKing) hooks.followKing(); });
+    if ($('btn-village')) $('btn-village').addEventListener('click',
+      function () { if (hooks.jumpVillage) hooks.jumpVillage(); });
+    $('start-card').addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('[data-start]') : null;
+      if (!btn || !hooks.startAction) return;
+      var seedEl = $('start-seed');
+      hooks.startAction(btn.dataset.start, seedEl ? seedEl.value : '');
+    });
+    $('save-card').addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('[data-save]') : null;
+      if (!btn || btn.disabled || !hooks.saveAction) return;
+      var paste = $('import-paste');
+      hooks.saveAction(btn.dataset.save, btn.dataset.slot,
+                       paste ? paste.value : '');
+    });
     // Trait chips: tap to read what the trait does (phone-first).
     $('panel-king').addEventListener('click', function (e) {
       var chip = e.target.closest ? e.target.closest('.trait-chip') : null;
@@ -189,7 +212,14 @@
       state.chronicle ? state.chronicle.length : 0,
       Math.floor(k.age || 0),
       SC.rivals ? SC.rivals.militiaOf(state, 0) + ',' +
-                  SC.rivals.strengthOf(state, 0) : ''].join('|');
+                  SC.rivals.strengthOf(state, 0) : '',
+      SC.research ? SC.research.snapshotData(state).known.join(',') + ':' +
+        (SC.research.snapshotData(state).current || '-') + ':' +
+        Math.round(SC.research.progressFrac(state, 0) * 20) : '',
+      state.stats ? [state.stats.births, state.stats.deaths,
+        state.stats.trades, state.stats.warsWon, state.stats.warsLost,
+        state.stats.counselFollowed, state.stats.counselIgnored].join(',')
+        : ''].join('|');
     if (kingSig !== lastKingSig) {
       lastKingSig = kingSig;
       var chips = k.traits.map(function (id) {
@@ -250,6 +280,7 @@
                 ' · ' + esc(r.end) + '</div>';
             }).join('')
           : '') +
+        researchHtml(state) + sagaHtml(state) +
         (SC.rivals ? '<p>⚔️ Militia <b>' + SC.rivals.militiaOf(state, 0) +
           '</b> · village strength <b>' + SC.rivals.strengthOf(state, 0) +
           '</b> · ⛏️ iron ' + Math.floor(state.stock.iron || 0) +
@@ -321,7 +352,9 @@
                 SC.rivals.strengthOf(state, r.index),
                 Math.round(SC.rivals.relation(state, 0, r.index)),
                 SC.rivals.relationState(state, 0, r.index),
-                r.lastAction, r.ruler.name].join('|');
+                r.lastAction, r.ruler.name,
+                r.research ? r.research.known.join(',') + ':' +
+                  (r.research.current || '-') : ''].join('|');
       }).join(';') + '#' + state.diplomacy.parties.length + '#' +
         Object.keys(state.diplomacy.wars).length + '#' +
         state.diplomacy.log.length;
@@ -374,7 +407,16 @@
             '<span class="dim">Stores ≈ 🍞' + Math.floor(r.stock.food) +
             ' 🪵' + Math.floor(r.stock.wood) + ' 🪨' + Math.floor(r.stock.stone) +
             ' ⛏️' + Math.floor(r.stock.iron) + ' 🪙' + Math.floor(r.stock.gold) +
-            '</span><br><span class="dim">Last: ' + esc(r.lastAction) +
+            '</span>' +
+            (r.research && (r.research.known.length || r.research.current)
+              ? '<br><span class="dim">📚 Knows: ' +
+                esc(r.research.known.map(function (id) {
+                  return SC.research.TECHS[id].name;
+                }).join(', ') || 'nothing yet') +
+                (r.research.current ? ' · studying ' +
+                  esc(SC.research.TECHS[r.research.current].name) : '') +
+                '</span>' : '') +
+            '<br><span class="dim">Last: ' + esc(r.lastAction) +
             '</span></p></div>';
         });
         var parties = state.diplomacy.parties;
@@ -574,6 +616,178 @@
     box.classList.remove('hidden');
   }
 
+  function researchHtml(state) {
+    if (!SC.research) return '';
+    var rs = SC.research.researchOf(state, 0);
+    var known = rs.known.map(function (id) {
+      var t = SC.research.TECHS[id];
+      return '<span class="tech-chip">' + t.icon + ' ' + esc(t.name) + '</span>';
+    }).join('');
+    var current = rs.current
+      ? bar('📚 ' + SC.research.TECHS[rs.current].name,
+            SC.research.progressFrac(state, 0) * 100, '#8ad8a8',
+            Math.round(SC.research.progressFrac(state, 0) * 100) + '%') +
+        '<p class="dim" style="margin:1px 0 4px">' +
+        esc(SC.research.TECHS[rs.current].desc) +
+        ' A scholar studies while the research decree stands.</p>'
+      : '<p class="dim">No study under way — the king decrees research ' +
+        'when his traits and the village\u2019s needs call for it. Your ' +
+        'counsel can point him at an art.</p>';
+    return '<p id="research-section" style="margin:8px 0 2px"><b>📚 Research</b> ' +
+      '<span class="dim">(' + rs.known.length + ' of 8 arts known)</span></p>' +
+      (known || '<p class="dim">No arts mastered yet.</p>') + current;
+  }
+  function sagaData(state) {
+    var st = state.stats || {};
+    var explored = 0;
+    for (var i = 0; i < state.explored.length; i++) explored += state.explored[i];
+    return {
+      reigns: state.chronicle ? state.chronicle.length : 1,
+      births: st.births || 0, deaths: st.deaths || 0, left: st.left || 0,
+      joined: st.joined || 0, rebellions: st.rebellions || 0,
+      trades: st.trades || 0, gifts: st.gifts || 0,
+      alliances: st.alliances || 0, betrayals: st.betrayals || 0,
+      raids: st.raids || 0, battles: st.battles || 0,
+      warsWon: st.warsWon || 0, warsLost: st.warsLost || 0,
+      peaces: st.peaces || 0, events: st.events || 0,
+      counselFollowed: st.counselFollowed || 0,
+      counselPartly: st.counselPartly || 0,
+      counselIgnored: st.counselIgnored || 0,
+      counselSilence: st.counselSilence || 0,
+      exploredPct: Math.round(100 * explored / state.explored.length),
+      day: state.day
+    };
+  }
+  function sagaHtml(state) {
+    var g = sagaData(state);
+    return '<p id="saga-section" style="margin:8px 0 2px"><b>📜 The saga so far</b> ' +
+      '<span class="dim">Day ' + g.day + ' · ' + g.exploredPct +
+      '% of the world known</span></p>' +
+      '<div class="saga-grid">' +
+      '<span>👑 Reigns <b>' + g.reigns + '</b></span>' +
+      '<span>✊ Rebellions <b>' + g.rebellions + '</b></span>' +
+      '<span>👶 Births <b>' + g.births + '</b></span>' +
+      '<span>🪦 Deaths <b>' + g.deaths + '</b></span>' +
+      '<span>🧳 Left <b>' + g.left + '</b> · joined <b>' + g.joined + '</b></span>' +
+      '<span>🌦️ Events <b>' + g.events + '</b></span>' +
+      '<span>🐴 Trades <b>' + g.trades + '</b></span>' +
+      '<span>🎁 Gifts <b>' + g.gifts + '</b></span>' +
+      '<span>🤝 Alliances <b>' + g.alliances + '</b></span>' +
+      '<span>🗡️ Betrayals <b>' + g.betrayals + '</b></span>' +
+      '<span>⚔️ Battles <b>' + g.battles + '</b> (raids ' + g.raids + ')</span>' +
+      '<span>🏆 Wars won <b>' + g.warsWon + '</b> · lost <b>' +
+        g.warsLost + '</b> · peaces <b>' + g.peaces + '</b></span>' +
+      '<span>🙏 Counsel followed <b>' + g.counselFollowed + '</b></span>' +
+      '<span>Half <b>' + g.counselPartly + '</b> · ignored <b>' +
+        g.counselIgnored + '</b> · silence <b>' + g.counselSilence +
+        '</b></span></div>';
+  }
+  function fmtDate(iso) {
+    if (!iso) return '';
+    try {
+      var d = new Date(iso);
+      return d.toLocaleDateString() + ' ' +
+        d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } catch (e) { return iso; }
+  }
+  function summaryText(sum) {
+    if (!sum) return 'Empty';
+    return 'Day ' + sum.day + ' · ' + esc(sum.king) + ' · pop ' + sum.pop +
+      ' · seed ' + esc(sum.seed) +
+      (sum.savedAt ? '<br>Saved ' + esc(fmtDate(sum.savedAt)) : '');
+  }
+  function renderStart(info) {
+    var box = $('start-screen');
+    var html = '<div class="start-title">SHRINE &amp; CROWN</div>' +
+      '<div class="start-sub">Stage 6 v1 · v1.0 — the complete game<br>' +
+      'You are the god. You watch — you do not command.</div>' +
+      '<div class="start-loop">👑 A king rules a small village by his ' +
+      'own traits. 🙏 When he prays at your shrine, you may counsel ' +
+      'him — or stay silent. 👥 His people grow, grumble, rebel and ' +
+      'succeed. 🏳️ Three rival villages trade, ally and war beyond ' +
+      'the fog. 📚 He even chooses what to research. Your only power ' +
+      'is counsel, and it shapes who he becomes.</div>';
+    if (info.autosave) {
+      html += '<button class="big-btn" data-start="continue">' +
+        '▶ Continue — Day ' + info.autosave.day + ', ' +
+        esc(info.autosave.king) + ', pop ' + info.autosave.pop +
+        '</button>' +
+        '<p class="dim" style="text-align:center">Autosaved ' +
+        esc(fmtDate(info.autosave.savedAt)) + ' · seed ' +
+        esc(info.autosave.seed) + '</p>';
+    }
+    if (info.current) {
+      html += '<button class="big-btn secondary" data-start="resume">' +
+        '↩ Back to the current world — Day ' + info.current.day + ', ' +
+        esc(info.current.king) + '</button>';
+    }
+    html += '<div class="seed-row">' +
+      '<input id="start-seed" inputmode="numeric" placeholder="Seed (optional)">' +
+      '<button class="big-btn secondary" data-start="new">🌍 New World</button>' +
+      '</div>' +
+      '<p class="dim" style="text-align:center">A new world never ' +
+      'silently wipes the old one — it autosaves over it only once ' +
+      'you start playing it. Export a .json from 💾 Save to keep a ' +
+      'world for certain' +
+      (info.storageOk ? '.' : ' (this viewer may not persist browser ' +
+        'storage between visits).') + '</p>';
+    $('start-card').innerHTML = html;
+    box.classList.remove('hidden');
+  }
+  function hideStart() { $('start-screen').classList.add('hidden'); }
+  function renderSave(info) {
+    var html = '<div class="start-title" style="font-size:22px">💾 Save &amp; Load</div>' +
+      '<div class="start-sub">Autosaves every ~30s, each dawn, and on ' +
+      'leaving. Exported .json files are the guaranteed keepsake.</div>';
+    html += '<div class="slot-card"><div class="slot-head">⏳ Autosave</div>' +
+      '<div class="slot-sum">' + summaryText(info.autosave) + '</div>' +
+      '<div class="slot-btns"><button data-save="load-auto" ' +
+      (info.autosave ? '' : 'disabled') + '>▶ Load autosave</button>' +
+      '<button data-save="save-auto">💾 Save now</button></div></div>';
+    info.slots.forEach(function (sum, i) {
+      var n = i + 1;
+      var confirmSave = info.confirm && info.confirm.action === 'save' &&
+        info.confirm.slot === n;
+      var confirmDel = info.confirm && info.confirm.action === 'delete' &&
+        info.confirm.slot === n;
+      html += '<div class="slot-card"><div class="slot-head">Slot ' + n +
+        '</div><div class="slot-sum">' + summaryText(sum) + '</div>' +
+        '<div class="slot-btns">' +
+        '<button data-save="save" data-slot="' + n + '"' +
+        (confirmSave ? ' class="confirm"' : '') + '>' +
+        (confirmSave ? 'Overwrite?' : '💾 Save') + '</button>' +
+        '<button data-save="load" data-slot="' + n + '"' +
+        (sum ? '' : ' disabled') + '>▶ Load</button>' +
+        '<button data-save="delete" data-slot="' + n + '"' +
+        (sum ? '' : ' disabled') +
+        (confirmDel ? ' class="confirm"' : '') + '>' +
+        (confirmDel ? 'Delete?' : '🗑 Delete') + '</button>' +
+        '</div></div>';
+    });
+    html += '<button class="big-btn secondary" data-save="export">' +
+      '⬇ Export this world (.json)</button>' +
+      '<button class="big-btn secondary" data-save="import-file">' +
+      '⬆ Import a save file…</button>' +
+      '<textarea id="import-paste" placeholder="…or paste save JSON here"></textarea>' +
+      '<button class="big-btn secondary" data-save="import-paste">' +
+      '⬆ Import pasted save</button>' +
+      '<div id="save-status">' + esc(info.status || '') + '</div>' +
+      '<button class="big-btn" data-save="close">✕ Close</button>';
+    $('save-card').innerHTML = html;
+    $('save-panel').classList.remove('hidden');
+  }
+  function hideSave() { $('save-panel').classList.add('hidden'); }
+  function setSoundUI(on) {
+    var b = $('btn-sound');
+    if (b) {
+      b.textContent = on ? '🔊 Sound' : '🔇 Sound';
+      b.classList.toggle('active', !!on);
+    }
+  }
+
   SC.ui = { init: init, update: update, toast: toast, setSpeedUI: setSpeedUI,
-            showOutcome: showOutcome, hideOutcome: hideOutcome };
+            showOutcome: showOutcome, hideOutcome: hideOutcome,
+            renderStart: renderStart, hideStart: hideStart,
+            renderSave: renderSave, hideSave: hideSave,
+            setSoundUI: setSoundUI, sagaData: sagaData };
 })();

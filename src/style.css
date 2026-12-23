@@ -91,7 +91,7 @@ button { font-family: inherit; cursor: pointer; }
   #sheet-body { height: 256px; }
   #selection { bottom: 24px; }
   #minimap { width: 128px; height: 128px; }
-  #controls { top: 182px; }
+  #controls { top: 198px; }
   #title { font-size: 20px; }
 }
 
@@ -208,4 +208,73 @@ button { font-family: inherit; cursor: pointer; }
 @media (max-width: 520px) {
   .tab { font-size: 12.5px; }
   .rival-head { font-size: 14px; }
+}
+
+/* Stage 6: start screen, save panel, extra controls, saga/research */
+.ctl { height: 40px; }
+#controls { top: 142px; }
+#start-screen, #save-panel { position: absolute; left: 0; right: 0; top: 0;
+  bottom: 0; background: rgba(5,8,18,0.72); z-index: 50; display: flex;
+  align-items: center; justify-content: center; padding: 12px; }
+#start-card, #save-card { width: 100%; max-width: 520px; max-height: 100%;
+  overflow-y: auto; -webkit-overflow-scrolling: touch;
+  background: linear-gradient(180deg, rgba(38,28,12,0.98), rgba(24,18,10,0.98));
+  border: 2px solid #ffd34d; border-radius: 18px; padding: 18px 16px 14px;
+  box-shadow: 0 0 42px rgba(255,211,77,0.30); }
+.start-title { text-align: center; font-size: 27px; font-weight: 900;
+  letter-spacing: 0.05em; color: #ffd34d; margin: 2px 0 0; }
+.start-sub { text-align: center; color: #ffe9a8; font-size: 14.5px;
+  margin: 4px 0 10px; line-height: 1.45; }
+.start-loop { font-size: 14px; line-height: 1.55; color: #f3ead8;
+  background: rgba(255,255,255,0.06); border-radius: 10px;
+  padding: 10px 12px; margin: 10px 0; }
+.big-btn { display: block; width: 100%; min-height: 54px; margin: 0 0 9px;
+  padding: 11px 12px; border-radius: 12px; font-size: 16px; font-weight: 800;
+  color: #241a08; background: #ffd34d; border: 1px solid #ffe9a8; }
+.big-btn.secondary { color: #ffe9a8; background: rgba(255,211,77,0.12);
+  border-color: rgba(255,211,77,0.55); }
+.big-btn.danger { color: #ffd9d2; background: rgba(160,40,30,0.35);
+  border-color: rgba(255,120,100,0.6); }
+.big-btn:disabled { opacity: 0.45; }
+.seed-row { display: flex; gap: 8px; margin: 0 0 9px; }
+.seed-row input { flex: 1; min-width: 0; min-height: 50px; border-radius: 12px;
+  border: 1px solid rgba(255,211,77,0.5); background: rgba(0,0,0,0.35);
+  color: #fff; font-size: 16px; padding: 0 12px; }
+.seed-row .big-btn { width: auto; flex: none; margin: 0; }
+.slot-card { border: 1px solid rgba(255,255,255,0.16); border-radius: 12px;
+  padding: 10px; margin: 0 0 9px; background: rgba(255,255,255,0.045); }
+.slot-head { font-size: 15.5px; font-weight: 800; color: #ffe9a8; }
+.slot-sum { font-size: 13px; color: #cbbfa5; margin: 3px 0 8px; line-height: 1.45; }
+.slot-btns { display: flex; gap: 7px; }
+.slot-btns button { flex: 1; min-height: 48px; border-radius: 10px;
+  font-size: 14.5px; font-weight: 800; color: #ffe9a8;
+  background: rgba(255,211,77,0.13); border: 1px solid rgba(255,211,77,0.5); }
+.slot-btns button:disabled { opacity: 0.4; }
+.slot-btns button.confirm { background: #8a2d1d; color: #fff;
+  border-color: #ff9a7a; }
+#save-status { font-size: 13.5px; line-height: 1.5; color: #a8d8ff;
+  background: rgba(80,140,220,0.12); border-radius: 10px;
+  padding: 9px 11px; margin: 10px 0; }
+#import-paste { width: 100%; min-height: 64px; border-radius: 10px;
+  border: 1px solid rgba(255,211,77,0.45); background: rgba(0,0,0,0.35);
+  color: #fff; font-size: 12px; padding: 8px; margin: 0 0 9px; }
+.saga-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px;
+  font-size: 13px; margin: 4px 0 8px; }
+.saga-grid b { color: #ffd34d; }
+.tech-chip { display: inline-block; padding: 3px 9px; margin: 0 4px 5px 0;
+  border-radius: 999px; font-size: 12.5px; font-weight: 700;
+  color: #d8f3c8; background: rgba(110,200,90,0.16);
+  border: 1px solid rgba(140,230,110,0.5); }
+@media (max-width: 520px) {
+  .start-title { font-size: 23px; }
+  #controls { top: 138px; }
+  .ctl { min-width: 44px; height: 38px; font-size: 14px; }
+  .ctl.wide { font-size: 12.5px; padding: 0 6px; }
+}
+
+@media (max-width: 520px) {
+  #title { font-size: 14.5px; }
+  #version { font-size: 10.5px; }
+  #save-card .big-btn { min-height: 48px; }
+  .slot-btns button { min-height: 44px; }
 }

@@ -6,8 +6,9 @@ const vm = require('vm');
 const path = require('path');
 
 globalThis.window = undefined;
-for (const m of ['config.js', 'rng.js', 'mapgen.js', 'king.js', 'people.js',
-                 'prayer.js', 'events.js', 'rivals.js', 'economy.js', 'ai.js']) {
+for (const m of ['config.js', 'rng.js', 'mapgen.js', 'king.js', 'research.js',
+                 'people.js', 'prayer.js', 'events.js', 'rivals.js',
+                 'economy.js', 'ai.js', 'save.js', 'sound.js']) {
   vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'src', m), 'utf8'),
                       { filename: m });
 }
@@ -18,10 +19,21 @@ function ok(cond, label, extra) {
   if (cond) { passed++; console.log('  ok  ' + label); }
   else { failed++; console.log('FAIL  ' + label + (extra ? ' — ' + extra : '')); }
 }
+// Stage 6: diplomacy prayers now reliably reach the king (queue fix),
+// so 'first option' is no longer a neutral god — use sensible counsel.
+function sensibleGod(pr) {
+  const pref = ['mercy', 'defence', 'wealth', 'growth', 'devotion',
+                'exploration', 'war'];
+  for (const lean of pref) {
+    const o = pr.options.filter(x => x.leaning === lean)[0];
+    if (o) return o.index;
+  }
+  return 0;
+}
 function sim(traits, seed, days, auto) {
   const s = SC.economy.createGame(seed || '777');
   if (traits) SC.king.applyTraits(s, traits);
-  s.prayer.autoPray = auto === undefined ? 'first' : auto;
+  s.prayer.autoPray = auto === undefined ? sensibleGod : auto;
   const curve = [];
   for (let d = 0; d < days; d++) {
     SC.ai.fastForward(s, CFG.DAY_SECONDS);
@@ -40,7 +52,7 @@ function summary(s) {
 }
 
 console.log('— version + people model —');
-ok(SC.VERSION.includes('Stage 5'), 'version marker is Stage 5', SC.VERSION);
+ok(SC.VERSION.includes('Stage 6'), 'version marker is Stage 6', SC.VERSION);
 {
   const s = SC.economy.createGame('777');
   ok(s.peasants.length === 5 && SC.economy.population(s) === 6,
@@ -60,7 +72,7 @@ ok(SC.VERSION.includes('Stage 5'), 'version marker is Stage 5', SC.VERSION);
 
 console.log('— growth under a decent king (12 days) —');
 {
-  const { s, curve } = sim(['kind', 'generous', 'pious'], '777', 12, 'first');
+  const { s, curve } = sim(['kind', 'generous', 'pious'], '777', 12, sensibleGod);
   console.log('  pop curve: ' + curve.join(' → '));
   console.log('  ' + summary(s));
   ok(SC.economy.population(s) >= 8, 'population grows above 6', summary(s)); // Stage 5: militia/trade draw hands
@@ -271,7 +283,7 @@ function freshState() {
 console.log('— long sanity: 3 seeds × 15 days, autoPray —');
 for (const seed of ['11', '222', '3333']) {
   const t0 = Date.now();
-  const { s, curve } = sim(null, seed, 15, 'first');
+  const { s, curve } = sim(null, seed, 15, sensibleGod);
   const ms = Date.now() - t0;
   let nan = false;
   (function walk(v) {

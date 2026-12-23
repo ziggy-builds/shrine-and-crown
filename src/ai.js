@@ -100,6 +100,8 @@
       if (state.eventMods) pace *= state.eventMods.paceMul; // winter cold
     }
     var speed = p.speed * pace * (hungry ? 0.6 : 1);
+    if (!p.isKing && p.task && p.task.type === 'scout' && SC.research &&
+        SC.research.has(state, 'cartography')) speed *= 1.25;
     var target = p.path[p.pathI];
     var cx = (target.x + 0.5) * CFG.TILE, cy = (target.y + 0.5) * CFG.TILE;
     var dx = cx - p.x, dy = cy - p.y, dist = Math.hypot(dx, dy);
@@ -145,14 +147,17 @@
         }
       });
     }
+    var carto = SC.research && SC.research.has(state, 'cartography') ? 2 : 0;
+    var fort = SC.research && SC.research.has(state, 'fortification') ? 3 : 0;
     state.buildings.forEach(function (b) {
       reveal(b.x + Math.floor(b.w / 2), b.y + Math.floor(b.h / 2),
-             b.type === 'townhall' ? 8
-             : b.type === 'watchtower' && b.done ? 11 : CFG.SIGHT_BUILDING);
+             b.type === 'townhall' ? 8 + carto
+             : b.type === 'watchtower' && b.done ? 11 + fort + carto
+             : CFG.SIGHT_BUILDING + carto);
     });
     state.peasants.concat([state.king]).forEach(function (p) {
       var t = tileOf(p);
-      reveal(t.x, t.y, p.isKing ? CFG.SIGHT_KING : CFG.SIGHT_PEASANT);
+      reveal(t.x, t.y, (p.isKing ? CFG.SIGHT_KING : CFG.SIGHT_PEASANT) + carto);
     });
   }
 
@@ -227,6 +232,14 @@
     }
     return best;
   }
+  function effectiveCost(state, type) {
+    var cost = CFG.BUILDINGS[type].cost, out = {};
+    var mul = SC.research && SC.research.has(state, 'masonry') ? 0.8 : 1;
+    Object.keys(cost).forEach(function (k) {
+      out[k] = Math.max(1, Math.round(cost[k] * mul));
+    });
+    return out;
+  }
   function canAfford(state, cost) {
     return Object.keys(cost).every(function (k) { return state.stock[k] >= cost[k]; });
   }
@@ -240,10 +253,11 @@
     var site = findSite(state, type);
     if (!site) return false;
     var def = CFG.BUILDINGS[type];
-    payCost(state, def.cost);
+    var cost = effectiveCost(state, type);
+    payCost(state, cost);
     var b = SC.economy.addBuilding(state, type, site.x, site.y, false);
     log(state, 'The village begins building a ' + def.name.toLowerCase() +
-      ' (' + costText(def.cost) + '). ' + reason, 'build');
+      ' (' + costText(cost) + '). ' + reason, 'build');
     var nearest = null, nd = 1e9;
     state.peasants.forEach(function (p) {
       if (p.carry || (SC.people && !SC.people.ableToWork(p))) return;
@@ -270,7 +284,7 @@
     var cap = SC.king.caps(state)[buildType];
     var have = state.buildings.filter(function (b) { return b.type === buildType; }).length;
     if (have >= cap) return;
-    if (!canAfford(state, CFG.BUILDINGS[buildType].cost)) return; // gather first
+    if (!canAfford(state, effectiveCost(state, buildType))) return; // gather first
     startConstruction(state, buildType, 'By decree of ' + state.king.name + '.');
   }
 
@@ -390,6 +404,27 @@
         if (walkable(state, gx, gy)) setPath(state, p, findPath(state, t.x, t.y, gx, gy));
       }
       return;
+    }
+    // 0b) Stage 6 research decree: one scholar studies at the town
+    // hall (theology: at the shrine). Only when food is not critical,
+    // so study never starves the village.
+    if (state.king.decree && state.king.decree.id === 'research' &&
+        SC.research && state.stock.food > 35) {
+      var rs = SC.research.ensure(state);
+      var scholars = state.peasants.filter(function (q) {
+        return q !== p && q.task && q.task.type === 'study';
+      }).length;
+      if (rs.current && scholars < 1) {
+        var studyB = (SC.research.has(state, 'theology')
+          ? buildingByType(state, 'shrine') : null) || townHall(state);
+        rs.scholarId = p.id;
+        p.job = 'Scholar';
+        p.task = { type: 'study', phase: 'go',
+                   label: 'Studying ' + SC.research.TECHS[rs.current].name };
+        if (setPath(state, p, findPathToBuilding(state, t.x, t.y, studyB)))
+          return;
+        p.task = null; rs.scholarId = null;
+      }
     }
     // 1) Construction needs a builder (one per site, able adults only).
     state.buildings.forEach(function (b) {
@@ -575,6 +610,12 @@
             : task.res === 'stone' ? 'Mining stone'
             : task.res === 'iron' ? '⛏️ Mining iron'
             : task.res === 'gold' ? '🪙 Mining gold' : 'Gathering food';
+        } else if (task.type === 'study') {
+          task.phase = 'work';
+          var cur = SC.research && SC.research.researchOf(state, 0).current;
+          task.label = cur ? 'Studying ' + SC.research.TECHS[cur].name
+                           : 'Studying';
+          p.workT = 6;
         } else if (task.type === 'build') {
           task.phase = 'work'; task.label = 'Building the ' +
             (buildingOf(state, task.buildingId) || {}).name;
@@ -617,10 +658,21 @@
         }
         return;
       }
+      if (task.type === 'study') {
+        // Stay at the books while the decree stands; research.tick
+        // does the counting. Re-decide when it changes/completes.
+        if (!state.king.decree || state.king.decree.id !== 'research' ||
+            !(SC.research && SC.research.researchOf(state, 0).current)) {
+          p.task = null; p.waitT = 0.2;
+        }
+        return;
+      }
       p.workT -= dt;
       if (p.workT > 0) return;
       if (task.type === 'farm') {
         var yieldMul = state.eventMods ? state.eventMods.yieldMul : 1;
+        if (SC.research && SC.research.has(state, 'crop_rotation'))
+          yieldMul *= 1.35;
         p.carry = { res: 'food',
                     amt: Math.max(2, Math.round(CFG.CARRY.farmFood * yieldMul)) };
         haulHome(state, p);
@@ -665,7 +717,8 @@
   function arriveShrine(state, k) {
     k.shrineVisits++;
     k.lastShrineVisitAt = state.time;
-    k.faith = Math.min(100, k.faith + 1.6);
+    k.faith = Math.min(100, k.faith + (SC.research &&
+      SC.research.has(state, 'theology') ? 3.0 : 1.6));
     k.actionPhase = 'wait'; k.waitT = SC.king.has(k, 'pious') ? 6 : 4;
     k.job = 'Praying at the shrine';
     if (k.shrineVisits === 1 || state.time - k.lastShrineLogAt > 40) {
@@ -776,6 +829,7 @@
     if (SC.people) SC.people.tick(state, dt);
     if (SC.prayer) SC.prayer.tick(state, dt);
     SC.king.tickFaith(state, dt);
+    if (SC.research) SC.research.tick(state, dt);
     if (SC.rivals) SC.rivals.tick(state, dt);
     state.plannerT -= dt;
     if (state.plannerT <= 0) { state.plannerT = CFG.PLANNER.tickSeconds; planner(state); }
@@ -798,6 +852,6 @@
   SC.ai = {
     tick: tick, fastForward: fastForward, updateFog: updateFog,
     findPath: findPath, planner: planner, decide: decide, tileOf: tileOf,
-    kingGoToBuilding: kingGoTo
+    kingGoToBuilding: kingGoTo, effectiveCost: effectiveCost
   };
 })();

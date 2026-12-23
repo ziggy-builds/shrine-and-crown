@@ -30,6 +30,10 @@
       int: function (lo, hi) { return lo + Math.floor(next() * (hi - lo + 1)); },
       chance: function (p) { return next() < p; },
       pick: function (arr) { return arr[Math.floor(next() * arr.length)]; },
+      // Stage 6: expose/restore the internal state for save/load so a
+      // loaded world continues the exact same random stream.
+      getState: function () { return a >>> 0; },
+      setState: function (v) { a = (v >>> 0) | 0; if (!a) a = 1; },
       shuffle: function (arr) {
         for (var i = arr.length - 1; i > 0; i--) {
           var j = Math.floor(next() * (i + 1)), t = arr[i]; arr[i] = arr[j]; arr[j] = t;

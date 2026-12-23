@@ -50,12 +50,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const t3 = await evl('window.__SC.state.time');
   check('4x speed advances time fast', t3 - t2 > 3, '+' + (t3 - t2).toFixed(1) + 's in 1.5s real');
   const seedBefore = await evl('window.__SC.state.seed');
+  // Stage 6: New opens the start screen (never silently wipes).
   await evl(`document.getElementById('btn-newworld').click()`);
+  await sleep(400);
+  check('start screen opens from New',
+    await evl(`!document.getElementById('start-screen').classList.contains('hidden')`));
+  await evl(`document.querySelector('[data-start="new"]').click()`);
   await sleep(600);
   const seedAfter = await evl('window.__SC.state.seed');
   check('New World reseeds', seedAfter !== seedBefore, seedBefore + ' -> ' + seedAfter);
   check('new world village intact',
     await evl('window.__SC.snapshot().buildings.length') >= 5);
+  await evl(`document.getElementById('btn-pause').click()`); // freeze king for tap
   // tap the king himself via real input events (project world -> screen)
   const kp = JSON.parse(await evl(`JSON.stringify((() => {
     const st = window.__SC.state, cam = window.__SC.cam;
@@ -148,8 +154,82 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('forceWar declares war',
     await evl(`window.__SC.forceWar(2, 0)`) === true &&
     await evl(`window.__SC.snapshot().diplomacy.wars.length`) >= 1);
-  check('version marker Stage 5',
-    await evl(`document.getElementById('version').textContent`) === 'Stage 5 v1');
+  // Stage 6: research/saga snapshot, save panel via real taps.
+  check('snapshot exposes research/saga/save',
+    await evl(`window.__SC.snapshot().research !== null &&
+               window.__SC.snapshot().saga !== null &&
+               window.__SC.snapshot().save !== null`));
+  await evl(`window.__SC.fastForward(180)`);
+  const dayBeforeSave = await evl(`window.__SC.state.day`);
+  const seedBeforeSave = await evl(`window.__SC.state.seed`);
+  await evl(`document.getElementById('btn-save').click()`);
+  await sleep(400);
+  check('save panel opens with 3 slots',
+    await evl(`!document.getElementById('save-panel').classList.contains('hidden') &&
+               document.querySelectorAll('.slot-card').length === 4`));
+  await evl(`document.querySelector('[data-save="save"][data-slot="1"]').click()`);
+  await sleep(400);
+  check('slot 1 saved via UI',
+    await evl(`window.__SC.snapshot().save.slots[0] !== null &&
+               window.__SC.snapshot().save.slots[0].day === ${dayBeforeSave}`),
+    await evl(`document.getElementById('save-status').textContent`));
+  await evl(`document.querySelector('[data-save="close"]').click()`);
+  await evl(`window.__SC.fastForward(270)`);
+  const dayAfterFF = await evl(`window.__SC.state.day`);
+  await evl(`document.getElementById('btn-save').click()`);
+  await sleep(300);
+  await evl(`document.querySelector('[data-save="load"][data-slot="1"]').click()`);
+  await sleep(500);
+  check('slot 1 load restores day',
+    await evl(`window.__SC.state.day`) === dayBeforeSave &&
+    dayAfterFF > dayBeforeSave,
+    dayBeforeSave + ' -> FF ' + dayAfterFF + ' -> load ' +
+      await evl(`window.__SC.state.day`));
+  // Export/import hooks + corrupt paste via UI.
+  check('export text parses as save',
+    await evl(`JSON.parse(window.__SC.exportSaveText()).saveVersion`) === 1);
+  await evl(`document.getElementById('btn-save').click()`);
+  await sleep(300);
+  await evl(`document.getElementById('import-paste').value = '{broken'`);
+  await evl(`document.querySelector('[data-save="import-paste"]').click()`);
+  await sleep(300);
+  check('corrupt import rejected with friendly status',
+    /not valid JSON/.test(await evl(
+      `document.getElementById('save-status').textContent`)),
+    await evl(`document.getElementById('save-status').textContent`));
+  await evl(`document.querySelector('[data-save="close"]').click()`);
+  // Sound + camera QoL buttons.
+  await evl(`document.getElementById('btn-sound').click()`);
+  await sleep(300);
+  check('sound toggle turns on',
+    await evl(`window.__SC.snapshot().sound`) === true,
+    await evl(`document.getElementById('btn-sound').textContent + '|' +
+      window.__SC.snapshot().sound`));
+  await evl(`document.getElementById('btn-sound').click()`);
+  await evl(`document.getElementById('btn-follow-king').click()`);
+  await sleep(300);
+  check('follow king selects king',
+    /King/.test(await evl(`document.getElementById('sel-title').textContent`)));
+  await evl(`document.getElementById('btn-village').click()`);
+  await sleep(200);
+  // Autosave + reload + Continue.
+  await evl(`window.__SC.saveNow()`);
+  const autoDay = await evl(`window.__SC.state.day`);
+  await send('Page.navigate', { url: 'file://' + path.join(ROOT, 'index.html') });
+  await sleep(2500);
+  check('continue screen after reload',
+    await evl(`!document.getElementById('start-screen').classList.contains('hidden') &&
+               !!document.querySelector('[data-start="continue"]')`),
+    await evl(`document.getElementById('start-card').textContent.slice(0, 120)`));
+  await evl(`document.querySelector('[data-start="continue"]').click()`);
+  await sleep(600);
+  check('continue restores autosaved world',
+    await evl(`window.__SC.state.seed`) === seedBeforeSave &&
+    await evl(`window.__SC.state.day`) === autoDay,
+    seedBeforeSave + ' day ' + autoDay + ' -> ' +
+      await evl(`window.__SC.state.seed + ' day ' + window.__SC.state.day`));
+  check('version marker Stage 6',
+    await evl(`document.getElementById('version').textContent`) === 'Stage 6 v1 · v1.0');
   check('no page exceptions', errors.length === 0, errors.join('; ') || 'none');
   console.log(`RESULT: ${pass} passed, ${fail} failed`);
   ws.close(); chrome.kill();

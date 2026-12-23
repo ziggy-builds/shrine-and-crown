@@ -562,6 +562,7 @@
     a.birthCooldownUntil = cool; b.birthCooldownUntil = cool;
     state.peasants.push(child);
     state.stats.births++;
+    if (SC.sound) SC.sound.play('birth');
     state.village.morale = clamp(state.village.morale + 3, -25, 25);
     log(state, '👶 A child is born to ' + a.name + ' and ' + b.name +
       ' — welcome, little ' + name + '. Population ' +
@@ -599,6 +600,7 @@
   // ---------- death ----------
   function killPerson(state, p, cause) {
     state.stats.deaths++;
+    if (SC.sound) SC.sound.play('death');
     state.graves.push({ x: p.x, y: p.y, name: p.name, day: state.day });
     if (state.graves.length > 40) state.graves.shift();
     var partner = personById(state, p.partnerId);
@@ -624,7 +626,8 @@
     if (p.age > 72) perDay += (p.age - 72) * 0.05;
     if (p.health < 22) perDay += (22 - p.health) * 0.02;
     if (p.hunger > 88) perDay += 0.10;
-    if (p.sick && p.health < 38) perDay += 0.05;
+    if (p.sick && p.health < 38) perDay += (SC.research &&
+      SC.research.has(state, 'herbalism')) ? 0.018 : 0.05;
     perDay *= traitMod(p, 'resist', 1);
     if (perDay > 0 && state.rng.chance(perDay * dt / CFG.DAY_SECONDS)) {
       var cause = p.hunger > 88 ? 'starvation'

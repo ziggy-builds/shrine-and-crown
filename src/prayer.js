@@ -92,8 +92,10 @@
   }
 
   function periodicInterval(state) {
-    var days = has(state, 'pious') ? 1.35
-             : state.king.faith >= 65 ? 1.8 : 2.6;
+    // Stage 6 balance: was 1.35/1.8/2.6 days; harness measured
+    // 1.35 prayers/day overall — counsel should feel meaningful.
+    var days = has(state, 'pious') ? 2.2
+             : state.king.faith >= 65 ? 2.7 : 3.7;
     return CFG.DAY_SECONDS * days * state.rng.range(0.9, 1.15);
   }
 
@@ -324,6 +326,19 @@
       label: 'Send scouts into the dark — know your world before it knows you.' });
     list.push({ leaning: 'devotion', decree: 'shrine', metric: 'faith',
       label: 'Kneel longer. Let them see their king pray, and believe.' });
+    // Stage 6: counsel can point his research. The suggested tech is
+    // the one his traits/needs already favour (or the one you nudged).
+    if (SC.research && SC.research.available(state, 0).length) {
+      var rs = SC.research.researchOf(state, 0);
+      var techId = rs.current || rs.nudge || SC.research.chooseTech(state, 0);
+      if (techId) list.push({
+        leaning: techId === 'theology' ? 'devotion' : 'growth',
+        decree: 'research', metric: 'research', effect: 'research:' + techId,
+        label: 'Learn, and the village learns with you — study ' +
+          SC.research.TECHS[techId].icon + ' ' +
+          SC.research.TECHS[techId].name + ' (' +
+          SC.research.TECHS[techId].desc + ')' });
+    }
     return list;
   }
   // How relevant each leaning is to each situation.
@@ -349,6 +364,9 @@
       if (t.leaning === 'devotion') t.score += 0.8; // the god's own path
       if (t.decree === 'build_farm' && f.farms === 0) t.score += 1.5;
       if (t.decree === 'build_house' && f.housing - f.pop <= 2) t.score += 1.5;
+      if (t.decree === 'research' &&
+          (kind === 'periodic' || kind === 'idle_drift' ||
+           kind === 'stores_full' || kind === 'founding')) t.score += 1.1;
       return t;
     }).sort(function (a, b) { return b.score - a.score; });
     var picked = [], usedLeaning = {};
@@ -425,7 +443,7 @@
     var p = state.prayer;
     if (p.phase !== 'none' || !p.foundingDone) return false;
     var since = state.time - p.lastResolvedAt;
-    if (crisis ? since < 35 : since < CFG.PRAYER.COOLDOWN_SECONDS) return false;
+    if (crisis ? since < 55 : since < CFG.PRAYER.COOLDOWN_SECONDS) return false;
     if (!SITUATIONS[kind]) kind = 'periodic';
     return startPrayer(state, kind, context);
   }
@@ -447,7 +465,8 @@
     if (p.phase !== 'going') return;
     p.phase = 'kneeling'; p.kneelT = 1.4;
     k.shrineVisits++; k.lastShrineVisitAt = state.time;
-    k.faith = clamp(k.faith + 1.6, 0, 100);
+    k.faith = clamp(k.faith + (SC.research &&
+      SC.research.has(state, 'theology') ? 3.0 : 1.6), 0, 100);
     k.action = 'shrine'; k.actionPhase = 'wait'; k.waitT = 999;
     k.job = 'Praying at the shrine'; k.moving = false; k.path = null;
     p.current = buildPrayer(state, p.pendingKind || 'periodic',
@@ -473,6 +492,10 @@
       return 'food_low';
     }
     if (!cooled) return null;
+    // Queued diplomacy moments get the next prayer slot; ordinary
+    // triggers must not keep resetting the cooldown ahead of them.
+    if (state.diplomacy && state.diplomacy.pendingPrayers &&
+        state.diplomacy.pendingPrayers.length) return null;
     if (state.discovered.iron && !p.seen.iron) { p.seen.iron = true; return 'discovery_iron'; }
     if (state.discovered.gold && !p.seen.gold) { p.seen.gold = true; return 'discovery_gold'; }
     if (f.farms > p.seen.farm) {
@@ -546,6 +569,10 @@
     var f = facts(state);
     if (metric === 'relations' && context && context.rival && SC.rivals)
       return Math.round(SC.rivals.relation(state, 0, context.rival));
+    if (metric === 'research' && SC.research) {
+      var rs2 = SC.research.researchOf(state, 0);
+      return +(rs2.known.length + SC.research.progressFrac(state, 0)).toFixed(3);
+    }
     return { food: f.food, wood: f.wood, stone: f.stone,
              iron: f.iron, gold: f.gold, relations: 0,
              housing: f.housing - f.pop, buildings: f.buildings,
@@ -577,7 +604,9 @@
         celebrateSeconds: full ? 22 : 10 });
     applyBoost(state, option.boost, duration, full ? 1 : 0.5);
     if (option.leaning === 'devotion') {
-      state.king.faith = clamp(state.king.faith + (full ? 6 : 3), 0, 100);
+      var faithGain = (full ? 6 : 3) * (SC.research &&
+        SC.research.has(state, 'theology') ? 1.6 : 1);
+      state.king.faith = clamp(state.king.faith + faithGain, 0, 100);
       state.king.waitT = full ? 8 : 4;
     }
     return duration;
@@ -653,6 +682,8 @@
             '(Faith ' + faithDelta + ')') +
             (silentDiplo ? ' ' + silentDiplo : ''),
         decree: k.decree ? k.decree.id : null };
+      if (state.stats) state.stats.counselSilence =
+        (state.stats.counselSilence || 0) + 1;
       log(state, '🤫 You stay silent. ' + outcome.text, 'god');
       p.history.push({ day: state.day, kind: prayer.kind, title: prayer.title,
                        advice: 'Stayed silent', leaning: null, result: 'silent' });
@@ -661,6 +692,11 @@
         : prayer.options.filter(function (o) { return o.leaning === choice; })[0] ||
           prayer.options[0];
       var roll = compliance(state, option);
+      if (state.stats) {
+        var statKey = roll.outcome === 'follow' ? 'counselFollowed'
+          : roll.outcome === 'partly' ? 'counselPartly' : 'counselIgnored';
+        state.stats[statKey] = (state.stats[statKey] || 0) + 1;
+      }
       var why = roll.factors.length ? roll.factors.join('; ') : 'the moment moved him';
       if (roll.outcome === 'ignore') {
         SC.king.issueDecree(state); // his own brain decides instead
@@ -677,7 +713,14 @@
       } else {
         var duration = forceDecree(state, option, roll.outcome);
         var effectMsg = '';
-        if (option.effect && option.effect.indexOf('diplo:') === 0 &&
+        if (option.effect && option.effect.indexOf('research:') === 0 &&
+            SC.research) {
+          var techId2 = option.effect.slice('research:'.length);
+          SC.research.nudge(state, techId2);
+          SC.research.start(state, 0, techId2);
+          effectMsg = 'A scholar is set to study ' +
+            SC.research.TECHS[techId2].name + '.';
+        } else if (option.effect && option.effect.indexOf('diplo:') === 0 &&
             SC.rivals && SC.rivals.applyCounselEffect)
           effectMsg = SC.rivals.applyCounselEffect(state, option,
                         roll.outcome, prayer.context);
@@ -724,7 +767,8 @@
     food: [6, -18], wood: [10, -25], stone: [8, -20], housing: [1, -1],
     buildings: [1, -1], explored: [60, 5], rests: [2, 0], faith: [2, -4],
     happiness: [3, -8], safety: [4, -10], pop: [1, -1],
-    relations: [6, -16], iron: [4, -4], gold: [4, -6]
+    relations: [6, -16], iron: [4, -4], gold: [4, -6],
+    research: [0.25, -0.1]
   };
   // Metrics where DOWN is good: [goodDrop, badRise].
   var JUDGE_INVERSE = { unrest: [-8, 12] };
@@ -745,8 +789,12 @@
         var th = JUDGE[j.metric] || [1, -1];
         verdict = gain >= th[0] ? 'good' : gain <= th[1] ? 'bad' : 'neutral';
       }
-      var trustDelta = verdict === 'good' ? 7 : verdict === 'bad' ? -7 : 1;
-      var faithDelta = verdict === 'good' ? 4 : verdict === 'bad' ? -4 : 0;
+      var theoMul = SC.research && SC.research.has(state, 'theology')
+        ? 1.5 : 1;
+      var trustDelta = Math.round((verdict === 'good' ? 7
+        : verdict === 'bad' ? -7 : 1) * (verdict === 'bad' ? 1 : theoMul));
+      var faithDelta = Math.round((verdict === 'good' ? 4
+        : verdict === 'bad' ? -4 : 0) * (verdict === 'bad' ? 1 : theoMul));
       p.trust = clamp(p.trust + trustDelta, 0, 100);
       state.king.faith = clamp(state.king.faith + faithDelta, 0, 100);
       var metricName = { food: 'food in store', wood: 'wood in store',
@@ -756,7 +804,8 @@
         happiness: 'village happiness', unrest: 'unrest',
         safety: 'village safety', pop: 'population',
         relations: 'relations with the neighbours',
-        iron: 'iron in store', gold: 'gold in store' }[j.metric];
+        iron: 'iron in store', gold: 'gold in store',
+        research: 'knowledge gained' }[j.metric];
       log(state, verdict === 'good'
         ? '✨ Your counsel bore fruit: ' + metricName + ' went ' +
           j.baseline + ' → ' + now + ' since “' + j.label + '” ' +
@@ -793,6 +842,7 @@
       p.kneelT -= dt;
       if (p.kneelT <= 0) {
         p.phase = 'open';
+        if (SC.sound) SC.sound.play('prayer');
         maybeAutoAnswer(state);
       }
       return;

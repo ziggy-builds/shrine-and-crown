@@ -27,7 +27,7 @@
     pious:      { name: 'Pious', icon: '🙏', epithet: 'the Pious',
       desc: 'Visits your shrine often and trusts in you. Faith runs high.',
       goals: { grow: -4, defend: 0, content: 10 }, faith: 34,
-      mods: { idleScout: 0.9, shrine: 0.50, decree: { shrine: 3.4, rest: 1.3, fortify: 0.7 },
+      mods: { idleScout: 0.9, shrine: 0.50, decree: { shrine: 3.4, rest: 1.3, fortify: 0.7, research: 1.5 },
               stock: { food: 1.08 } } },
     stubborn:   { name: 'Stubborn', icon: '🪨', epithet: 'the Unyielding',
       desc: 'Decides slowly and sticks to a decree long after needs change.',
@@ -38,7 +38,7 @@
       goals: { grow: 14, defend: 6, content: -16 }, faith: -6,
       mods: { idleScout: 0.85, decision: 0.9, pace: 1.05,
               stock: { food: 1.30, wood: 1.70, stone: 2.10 },
-              decree: { stockpile_stone: 2.0, stockpile_wood: 1.8, mine_gold: 2.3, mine_iron: 1.4,
+              decree: { stockpile_stone: 2.0, stockpile_wood: 1.8, mine_gold: 2.3, mine_iron: 1.4, research: 1.25,
                         stockpile_food: 1.5, rest: 0.22, shrine: 0.5,
                         build_house: 0.7 } } },
     kind:       { name: 'Kind', icon: '💛', epithet: 'the Kind',
@@ -54,7 +54,7 @@
       mods: { idleScout: 1.6, decision: 0.85, pace: 1.08, scout: [12, 32],
               stock: { wood: 1.35, stone: 1.9, food: 1.05 },
               caps: { watchtower: 1 },
-              decree: { fortify: 2.8, scout: 1.8, stockpile_stone: 1.9, raise_militia: 2.7, mine_iron: 2.1,
+              decree: { fortify: 2.8, scout: 1.8, stockpile_stone: 1.9, raise_militia: 2.7, mine_iron: 2.1, research: 1.15,
                         rest: 0.45, shrine: 0.6 } } },
     cautious:   { name: 'Cautious', icon: '🛡️', epithet: 'the Careful',
       desc: 'Big food buffer before building; scouts stay close to home.',
@@ -77,7 +77,7 @@
       mods: { idleScout: 1.9, decision: 0.75, pace: 1.06, scout: [17, 44],
               stock: { wood: 1.45, stone: 1.3, food: 1.05 },
               caps: { farm: 1, house: 2, watchtower: 1 },
-              decree: { build_house: 2.4, build_farm: 1.7, scout: 1.9, mine_gold: 1.6, raise_militia: 1.45,
+              decree: { build_house: 2.4, build_farm: 1.7, scout: 1.9, mine_gold: 1.6, raise_militia: 1.45, research: 1.5,
                         fortify: 1.5, rest: 0.55 } } },
     lazy:       { name: 'Lazy', icon: '😴', epithet: 'the Idle',
       desc: 'Long naps between rare decrees. The village drifts; rest is policy.',
@@ -85,7 +85,7 @@
       mods: { idleScout: 0.55, decision: 2.7, pace: 0.88, restBreak: 0.35, shrine: 0.05,
               scout: [8, 20],
               stock: { food: 0.85, wood: 0.72, stone: 0.7 },
-              decree: { rest: 2.6, build_house: 0.45, build_farm: 0.6, raise_militia: 0.3, mine_iron: 0.5, mine_gold: 0.5,
+              decree: { rest: 2.6, build_house: 0.45, build_farm: 0.6, raise_militia: 0.3, mine_iron: 0.5, mine_gold: 0.5, research: 0.35,
                         fortify: 0.3, scout: 0.5, stockpile_stone: 0.55 } } },
     industrious:{ name: 'Industrious', icon: '🔨', epithet: 'the Tireless',
       desc: 'Constant decrees, constant building, brisk pace. Idle hands offend him.',
@@ -93,7 +93,7 @@
       mods: { idleScout: 1.25, decision: 0.45, pace: 1.12,
               stock: { wood: 1.35, stone: 1.4, food: 1.1 },
               caps: { farm: 1, house: 1 },
-              decree: { build_house: 1.9, build_farm: 1.8, fortify: 1.4, mine_iron: 1.7, mine_gold: 1.5,
+              decree: { build_house: 1.9, build_farm: 1.8, fortify: 1.4, mine_iron: 1.7, mine_gold: 1.5, research: 1.7,
                         stockpile_wood: 1.5, stockpile_stone: 1.4,
                         rest: 0.4 } } },
     generous:   { name: 'Generous', icon: '🎁', epithet: 'the Generous',
@@ -152,7 +152,8 @@
     mine_gold:       { label: 'Mine gold', icon: '🪙', goal: 'grow', res: 'gold' },
     raise_militia:   { label: 'Raise the militia', icon: '⚔️', goal: 'defend' },
     rest:            { label: 'Rest & celebrate', icon: '🎉', goal: 'content' },
-    shrine:          { label: 'Pray at the shrine', icon: '🙏', goal: 'content' }
+    shrine:          { label: 'Pray at the shrine', icon: '🙏', goal: 'content' },
+    research:        { label: 'Research & study', icon: '📚', goal: 'grow' }
   };
 
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
@@ -371,9 +372,11 @@
   // 18 needs deeper stores than a village of 6.
   function stockTarget(state, res) {
     var pop = SC.economy.population(state);
-    var scale = res === 'food' ? clamp(pop / 7, 1, 2.4)
+    // Stage 6 balance: gentler scaling (was food pop/7 cap 2.4,
+    // wood/stone pop/9 cap 2.1) — harness showed runaway hoarding.
+    var scale = res === 'food' ? clamp(pop / 8, 1, 2.0)
               : res === 'iron' || res === 'gold' ? clamp(pop / 10, 1, 2)
-              : clamp(pop / 9, 1, 2.1);
+              : clamp(pop / 11, 1, 1.7);
     return Math.round(state.king.mods.stockTargets[res] * scale);
   }
   function stockFrac(state, res) {
@@ -466,6 +469,17 @@
       : 0.10 + threat * 1.6 + Math.max(0, militiaWanted - militia) * 0.18;
     if (state.day < 6 && threat < 0.25) need.raise_militia *= 0.3;
     need.shrine = 0.30 + (k.faith < 35 ? 0.25 : 0);
+    // Stage 6 research: steady background ambition, never above a
+    // crisis. A half-finished study pulls him back to finish it.
+    need.research = 0;
+    if (SC.research && SC.research.available(state, 0).length) {
+      need.research = state.day < 2 ? 0.16 : state.day < 5 ? 0.38 : 0.62;
+      var rsNow = SC.research.researchOf(state, 0);
+      if (rsNow.current && rsNow.progress > 0) need.research += 0.44;
+      if (rsNow.nudge) need.research += 0.30;
+      if (s.food < 45 || unrest > 55) need.research *= 0.25;
+      if (underConstruction) need.research *= 0.7;
+    }
     if (underConstruction) { // one site at a time; gather meanwhile
       need.build_farm *= 0.15; need.build_house *= 0.15; need.fortify *= 0.3;
     }
@@ -479,8 +493,10 @@
       var score = (0.12 + need[id]) * goalFactor * traitW;
       // Don't repeat the same decree forever — unless stubborn.
       if (k.decree && k.decree.id === id)
-        score *= has(k, 'stubborn') ? 0.92 : 0.52;
-      else if (!has(k, 'stubborn') && k.decreeHistory.indexOf(id) >= 0)
+        score *= id === 'research' ? 0.95 // study is a long project
+               : has(k, 'stubborn') ? 0.92 : 0.52;
+      else if (id !== 'research' && !has(k, 'stubborn') &&
+               k.decreeHistory.indexOf(id) >= 0)
         score *= 0.62; // variety: he ruled on that recently
       score *= rng.range(0.86, 1.16);
       if (!best || score > best.score)
@@ -535,7 +551,15 @@
         ' — wealth buys friends and buys off enemies',
       raise_militia: 'neighbours watch this village, and spears must answer spears',
       rest: 'the people have earned a breath',
-      shrine: 'he seeks your counsel in silence'
+      shrine: 'he seeks your counsel in silence',
+      research: (function () {
+        var rs = SC.research ? SC.research.researchOf(state, 0) : null;
+        var id = rs && (rs.current || rs.nudge);
+        return id && SC.research.TECHS[id]
+          ? 'the village must learn ' + SC.research.TECHS[id].name +
+            ' — ' + SC.research.TECHS[id].desc.toLowerCase()
+          : 'knowledge is a wall no raider can climb';
+      })()
     }[choice.id];
     var driver = drivingTrait(k, choice.id);
     return needWhy + (driver ? ' — ' + TRAIT_WHY[driver] + '.' : '.');
@@ -574,6 +598,9 @@
     k.decreeHistory.push(choice.id);
     if (k.decreeHistory.length > 3) k.decreeHistory.shift();
     if (choice.id === 'shrine' && !opts.counsel) k.pendingShrine = true;
+    if (choice.id === 'research' && SC.research)
+      SC.research.start(state, 0);
+    if (!repeat && SC.sound) SC.sound.play('decree');
     if (!repeat || has(k, 'stubborn')) {
       SC.economy.log(state, '👑 ' + k.name + ' decrees: ' + choice.label +
         ' — ' + choice.why, 'decree');

@@ -44,7 +44,9 @@
     var def = CFG.BUILDINGS[type];
     var b = {
       id: state.nextId++, type: type, name: def.name, x: x, y: y,
-      w: def.w, h: def.h, done: !!done, hp: 100, burningUntil: 0,
+      w: def.w, h: def.h, done: !!done,
+      hp: (SC.research && SC.research.has(state, 'masonry')) ? 130 : 100,
+      burningUntil: 0,
       progress: done ? def.buildSeconds : 0,
       buildSeconds: def.buildSeconds, housing: def.housing, builderId: null
     };
@@ -79,6 +81,8 @@
       wear: new Float32Array(map.w * map.h),
       blocked: null, nextId: 1,
       stats: { gathered: { food: 0, wood: 0, stone: 0, iron: 0, gold: 0 }, built: 0, trips: 0,
+               counselFollowed: 0, counselPartly: 0, counselIgnored: 0,
+               counselSilence: 0, warsWon: 0, warsLost: 0, peaces: 0,
                decrees: 0, restDecrees: 0, rests: 0, births: 0, deaths: 0,
                left: 0, complaints: 0, refusals: 0, rebellions: 0,
                events: 0, joined: 0, trades: 0, gifts: 0, alliances: 0,
@@ -126,6 +130,7 @@
     if (SC.prayer) SC.prayer.initState(state);
     if (SC.events) SC.events.initState(state);
     if (SC.rivals) SC.rivals.initState(state); // Stage 5 neighbours
+    if (SC.research) { SC.research.initState(state); SC.research.initRivals(state); }
     log(state, 'You watch. You do not command — but when he prays at ' +
       'your shrine, you may answer… or stay silent.', 'god');
     if (SC.ai && SC.ai.updateFog) SC.ai.updateFog(state, true);
