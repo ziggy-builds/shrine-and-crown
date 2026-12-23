@@ -78,6 +78,39 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     fk.name + ' [' + fk.traits.join(',') + '] faith ' + fk.faith);
   check('snapshot king has goals/decree fields',
     fk.goals && fk.goals.defend > fk.goals.content, JSON.stringify(fk.goals));
+  // Stage 3: force prayer, card opens, time freezes, tap advice, resumes.
+  await evl(`document.querySelector('[data-speed="1"]').click()`);
+  await evl(`window.__SC.forcePrayer('periodic')`);
+  let phase = '';
+  for (let i = 0; i < 40; i++) {
+    phase = await evl(`window.__SC.state.prayer.phase`);
+    if (phase === 'open') break;
+    await sleep(300);
+  }
+  check('prayer card opens in the UI', phase === 'open' &&
+    await evl(`!document.getElementById('prayer').classList.contains('hidden')`),
+    'phase ' + phase);
+  check('advice buttons + silence rendered',
+    await evl(`document.querySelectorAll('.advice-btn').length`) >= 4);
+  const pt1 = await evl('window.__SC.state.time');
+  await sleep(1100);
+  const pt2 = await evl('window.__SC.state.time');
+  check('sim paused while prayer card open', Math.abs(pt2 - pt1) < 0.01,
+    pt1.toFixed(2) + ' -> ' + pt2.toFixed(2));
+  await evl(`document.querySelector('.advice-btn').click()`);
+  await sleep(500);
+  check('tapping advice shows outcome + records history',
+    await evl(`!document.getElementById('prayer-outcome').classList.contains('hidden')`) &&
+    await evl(`window.__SC.snapshot().prayer.historyLength`) >= 1,
+    await evl(`document.getElementById('outcome-title').textContent`));
+  const pt3 = await evl('window.__SC.state.time');
+  await sleep(1100);
+  const pt4 = await evl('window.__SC.state.time');
+  check('sim resumes after answering', pt4 - pt3 > 0.5,
+    '+' + (pt4 - pt3).toFixed(2) + 's');
+  check('snapshot exposes prayer/trust/axes',
+    await evl(`window.__SC.snapshot().prayer.trust`) !== undefined &&
+    await evl(`window.__SC.snapshot().king.axes.mercy`) !== undefined);
   check('no page exceptions', errors.length === 0, errors.join('; ') || 'none');
   console.log(`RESULT: ${pass} passed, ${fail} failed`);
   ws.close(); chrome.kill();

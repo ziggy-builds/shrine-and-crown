@@ -8,7 +8,7 @@ const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..');
 globalThis.window = undefined;
-for (const mod of ['config.js', 'rng.js', 'mapgen.js', 'king.js', 'economy.js', 'ai.js']) {
+for (const mod of ['config.js', 'rng.js', 'mapgen.js', 'king.js', 'prayer.js', 'economy.js', 'ai.js']) {
   vm.runInThisContext(fs.readFileSync(path.join(ROOT, 'src', mod), 'utf8'),
                       { filename: mod });
 }
@@ -163,7 +163,7 @@ for (const seed of ['11', '222', '3333', '44444', '555555']) {
         s.king.traits.every(t =>
           s.log[0].msg.includes(SC.king.TRAITS[t].name.toLowerCase())),
         s.log[0].msg);
-  check('version marker is Stage 2', SC.VERSION === 'SHRINE & CROWN — Stage 2 v1',
+  check('version marker is Stage 3', SC.VERSION === 'SHRINE & CROWN — Stage 3 v1',
         SC.VERSION);
 }
 

@@ -1,0 +1,666 @@
+/* SHRINE & CROWN — prayer.js  (Stage 3: Shrine prayers & divine influence)
+   The king walks to the shrine and prays — at his founding, in trouble,
+   at great moments, and when his faith moves him. The god (Cat) answers
+   with 3-4 pieces of advice or silence. The king may follow, partly
+   follow, or ignore, based on faith, trust in past counsel, and how the
+   advice sits with his traits. Followed counsel is judged after a day,
+   and sustained counsel slowly reshapes who he is.
+   Pure logic: browser + Node (no DOM). The card UI lives in ui.js;
+   sim-pausing while the card is open lives in main.js / ai.js. */
+(function () {
+  'use strict';
+  var root = (typeof window !== 'undefined' ? window : globalThis);
+  var SC = root.SC = root.SC || {};
+  var CFG = SC.CFG;
+
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function log(state, msg, kind) { SC.economy.log(state, msg, kind || 'god'); }
+  function has(state, id) { return SC.king.has(state.king, id); }
+
+  // ---------- counsel leanings ----------
+  // Every advice option leans one way; leanings map to disposition axes
+  // (how your counsel is shaping him) and trait affinities (alignment).
+  var LEANINGS = {
+    growth:      { label: 'Growth',      icon: '🌾', axis: 'growth' },
+    defence:     { label: 'Defence',     icon: '🛡️', axis: 'war' },
+    mercy:       { label: 'Mercy',       icon: '💛', axis: 'mercy' },
+    war:         { label: 'War',         icon: '⚔️', axis: 'war' },
+    devotion:    { label: 'Devotion',    icon: '🙏', axis: 'devotion' },
+    wealth:      { label: 'Wealth',      icon: '🪙', axis: 'wealth' },
+    exploration: { label: 'Exploration', icon: '🧭', axis: 'growth' }
+  };
+  var AXES = ['mercy', 'war', 'devotion', 'wealth', 'growth'];
+  var AXIS_LABEL = { mercy: '💛 Mercy', war: '⚔️ War', devotion: '🙏 Devotion',
+                     wealth: '🪙 Wealth', growth: '🌾 Growth' };
+  // How each trait feels about each leaning: +2 loves it, -2 hates it.
+  var AFFINITY = {
+    pious:       { devotion: 3, mercy: 1, war: -1, wealth: -1 },
+    stubborn:    { devotion: -1, growth: -1, exploration: -1 },
+    greedy:      { wealth: 2, growth: 1, mercy: -1, devotion: -1 },
+    kind:        { mercy: 2, growth: 1, war: -2, wealth: -1 },
+    warlike:     { war: 2, defence: 1, exploration: 1, mercy: -1 },
+    cautious:    { defence: 2, mercy: 1, exploration: -2, war: -1 },
+    paranoid:    { defence: 2, war: 1, exploration: 1, mercy: -1 },
+    ambitious:   { growth: 2, exploration: 2, wealth: 1, mercy: -1 },
+    lazy:        { mercy: 1, growth: -2, war: -1, devotion: -1, exploration: -1 },
+    industrious: { growth: 2, wealth: 1, mercy: -1 },
+    generous:    { mercy: 2, devotion: 1, wealth: -2, war: -1 },
+    cruel:       { war: 2, wealth: 1, mercy: -2, devotion: -1 }
+  };
+  function alignment(state, leaning) {
+    var sum = 0;
+    state.king.traits.forEach(function (id) {
+      sum += (AFFINITY[id] || {})[leaning] || 0;
+    });
+    return clamp(sum, -4, 4);
+  }
+
+  // ---------- state ----------
+  function initState(state) {
+    state.prayer = {
+      phase: 'none',            // none | going | kneeling | open
+      current: null,            // the prayer being asked (situation+options)
+      pendingKind: null,        // situation kind while he walks
+      kneelT: 0,
+      trust: 50,                // trust in your counsel, 0-100
+      axes: { mercy: 0, war: 0, devotion: 0, wealth: 0, growth: 0 },
+      history: [],              // counsel history entries
+      judgements: [],           // followed counsel awaiting judgement
+      prayers: 0, resolved: 0,
+      foundingDone: false,
+      lastResolvedAt: -999, lastCrisisAt: -999, lastKindAt: {},
+      nextPeriodicAt: 99999,    // set after the founding prayer
+      checkT: 0, boost: null,   // temporary stockpile-target boost
+      autoPray: null,           // test hook: 'first'|'silent'|index|fn
+      lastOutcome: null,
+      seen: { farm: 0, watchtower: 0, iron: false, gold: false,
+              housingMilestone: false },
+      lastBuildingDoneAt: 0, builtSeen: 0
+    };
+    return state.prayer;
+  }
+  // forceKing (test hook / future succession): counsel record resets,
+  // but the prayer schedule and founding moment are left alone.
+  function reset(state) {
+    if (!state.prayer) return initState(state);
+    var p = state.prayer;
+    p.phase = 'none'; p.current = null; p.pendingKind = null;
+    p.trust = 50;
+    p.axes = { mercy: 0, war: 0, devotion: 0, wealth: 0, growth: 0 };
+    p.history = []; p.judgements = []; p.boost = null; p.lastOutcome = null;
+    return p;
+  }
+
+  function periodicInterval(state) {
+    var days = has(state, 'pious') ? 1.05
+             : state.king.faith >= 65 ? 1.45 : 2.1;
+    return CFG.DAY_SECONDS * days * state.rng.range(0.9, 1.15);
+  }
+
+  // ---------- facts & prayer text ----------
+  function facts(state) {
+    var s = state.stock;
+    var explored = 0;
+    for (var i = 0; i < state.explored.length; i++) explored += state.explored[i];
+    return {
+      food: Math.floor(s.food), wood: Math.floor(s.wood),
+      stone: Math.floor(s.stone),
+      pop: SC.economy.population(state),
+      housing: SC.economy.housingCap(state),
+      farms: state.buildings.filter(function (b) { return b.type === 'farm' && b.done; }).length,
+      towers: state.buildings.filter(function (b) { return b.type === 'watchtower' && b.done; }).length,
+      buildings: state.buildings.filter(function (b) { return b.done; }).length,
+      explored: explored,
+      exploredPct: Math.round(100 * explored / state.explored.length),
+      mood: state.king.mood,
+      rests: state.stats.rests,
+      shrineVisits: state.king.shrineVisits,
+      faith: Math.round(state.king.faith)
+    };
+  }
+  // His voice: the trait that colours how he speaks to his god.
+  var VOICE = [
+    ['pious', 'O voice above, I kneel as your servant. '],
+    ['cruel', 'God. I do not beg — but I will hear you. '],
+    ['greedy', 'Great one, hear me — and let us speak of stores and wealth. '],
+    ['paranoid', 'You see what I cannot. Something moves beyond the fog, I swear it. '],
+    ['kind', 'Gentle god, my people look to me, and I look to you. '],
+    ['lazy', 'Ah… god. Forgive the yawn. Ruling is tiring work. '],
+    ['warlike', 'God of battles, lend me your sight. '],
+    ['ambitious', 'Watch me, god — this village will be a town, then a city. '],
+    ['cautious', 'I come carefully, as I do all things. '],
+    ['stubborn', 'I have my own mind, god — but I am listening. '],
+    ['generous', 'Blessed one, what we have, we share. Guide my giving. '],
+    ['industrious', 'No time to waste, god — tell me where to put our hands. ']
+  ];
+  function voiceOpener(state) {
+    for (var i = 0; i < VOICE.length; i++)
+      if (has(state, VOICE[i][0])) return VOICE[i][1];
+    return 'God, I come to your shrine. ';
+  }
+  var SITUATIONS = {
+    founding: { title: 'The founding prayer', body: function (f) {
+      return 'Five souls follow me, and the stores hold ' + f.food +
+        ' food, ' + f.wood + ' wood and ' + f.stone + ' stone. ' +
+        'How shall I begin my reign — feed them, house them, wall them, ' +
+        'or send them into the wilds?'; } },
+    food_low: { title: 'Hungry stores', body: function (f) {
+      return 'The stores hold only ' + f.food + ' food for ' + f.pop +
+        ' mouths. Hunger is coming if I choose wrong. What do I do?'; } },
+    housing_full: { title: 'No room under any roof', body: function (f) {
+      return f.pop + ' people and room for only ' + f.housing +
+        '. Families cannot grow in the cold. What would you have me build?'; } },
+    mood: { title: 'A troubled king', body: function (f) {
+      return 'I am ' + f.mood.toLowerCase() + ', and it shows. We hold ' +
+        f.food + ' food, ' + f.wood + ' wood, ' + f.stone + ' stone, ' +
+        'and ' + f.exploredPct + '% of the world is known to us. ' +
+        'Tell me where my rule is going wrong.'; } },
+    stores_full: { title: 'Full stores, idle hands', body: function (f) {
+      return 'The stores overflow — ' + f.food + ' food, ' + f.wood +
+        ' wood, ' + f.stone + ' stone — and still my people gather. ' +
+        'What is all this plenty for?'; } },
+    idle_drift: { title: 'A village drifting', body: function (f) {
+      return 'Nothing rises, nothing changes. ' + f.buildings +
+        ' buildings stand, the stores hold ' + f.food + ' food, and my ' +
+        'people drift. Give my reign a direction.'; } },
+    milestone_farm: { title: 'The first harvest', body: function (f) {
+      return 'Our first farm stands! ' + f.farms + ' farm(s) now feed us, ' +
+        'with ' + f.food + ' food in store. What should grow next?'; } },
+    milestone_tower: { title: 'The watchtower stands', body: function (f) {
+      return 'The watchtower is raised — ' + f.towers + ' now watch the ' +
+        'wilds, and ' + f.exploredPct + '% of the world is known. ' +
+        'What do we do with safer borders?'; } },
+    milestone_housing: { title: 'A growing village', body: function (f) {
+      return 'Room for ' + f.housing + ' people now, and only ' + f.pop +
+        ' of us. Roofs wait for families not yet born. What next?'; } },
+    discovery_iron: { title: 'Iron in the wilds', body: function (f) {
+      return 'My scouts found iron ore out in the dark of the map. We ' +
+        'cannot mine it yet, but knowing it is there changes things. ' +
+        'How should that shape my rule?'; } },
+    discovery_gold: { title: 'Gold in the rock', body: function (f) {
+      return 'Gold, god — gold glinting in a rock face, found by my ' +
+        'scouts. We cannot dig it yet. Tell me: is this a blessing, ' +
+        'or a temptation?'; } },
+    periodic: { title: 'Seeking guidance', body: function (f) {
+      return 'I come for counsel. We are ' + f.pop + ' people with room ' +
+        'for ' + f.housing + '; stores hold ' + f.food + ' food, ' +
+        f.wood + ' wood, ' + f.stone + ' stone; ' + f.exploredPct +
+        '% of the world is known. What matters most now?'; } }
+  };
+
+  // ---------- advice options ----------
+  // Each template: leaning, the decree it forces, counsel line (second
+  // person), the metric it will be judged by, optional stockpile boost.
+  function templates(state, f, kind) {
+    var cap = SC.king.caps(state);
+    var count = function (t) {
+      return state.buildings.filter(function (b) { return b.type === t; }).length;
+    };
+    var list = [];
+    if (count('farm') < cap.farm) list.push({
+      leaning: 'growth', decree: 'build_farm', metric: 'buildings',
+      label: 'Feed your people first — decree a farm on the fertile land.' });
+    if (count('house') < cap.house) list.push({
+      leaning: 'growth', decree: 'build_house', metric: 'housing',
+      label: 'Raise another house — roofs today, families tomorrow.' });
+    if (count('watchtower') < cap.watchtower) list.push({
+      leaning: 'war', decree: 'fortify', metric: 'buildings',
+      label: 'Strength before comfort — raise a watchtower and dare the fog.' });
+    list.push({ leaning: 'defence', decree: 'stockpile_stone', metric: 'stone',
+      boost: { res: 'stone', amt: 35 },
+      label: 'Prepare quietly — stockpile stone against hard times.' });
+    list.push({ leaning: 'wealth', decree: 'stockpile_wood', metric: 'wood',
+      boost: { res: 'wood', amt: 45 },
+      label: 'Fill the stores — timber is wealth waiting to be spent.' });
+    list.push({ leaning: 'mercy', decree: 'stockpile_food', metric: 'food',
+      label: 'No one hungers under your rule — fill the food stores (' +
+        f.food + ' now).' });
+    if (f.food > 35 && kind !== 'food_low') list.push({ leaning: 'mercy', decree: 'rest',
+      metric: 'rests',
+      label: 'Let them rest and celebrate — a rested people love their king.' });
+    list.push({ leaning: 'exploration', decree: 'scout', metric: 'explored',
+      label: 'Send scouts into the dark — know your world before it knows you.' });
+    list.push({ leaning: 'devotion', decree: 'shrine', metric: 'faith',
+      label: 'Kneel longer. Let them see their king pray, and believe.' });
+    return list;
+  }
+  // How relevant each leaning is to each situation.
+  var RELEVANCE = {
+    founding:        { growth: 3, mercy: 2, exploration: 2, defence: 1, devotion: 1 },
+    food_low:       { mercy: 4, growth: 3, wealth: 1, devotion: 1 },
+    housing_full:    { growth: 4, mercy: 2, wealth: 1 },
+    mood:            { mercy: 2, devotion: 2, defence: 2, growth: 1 },
+    stores_full:     { growth: 3, war: 2, exploration: 2, mercy: 2, wealth: -2 },
+    idle_drift:      { growth: 3, exploration: 3, war: 2, devotion: 1 },
+    milestone_farm:  { growth: 3, mercy: 2, exploration: 2, wealth: 1 },
+    milestone_tower: { war: 3, exploration: 3, growth: 2, defence: 2 },
+    milestone_housing:{ growth: 3, mercy: 2, exploration: 2 },
+    discovery_iron:  { war: 3, defence: 3, exploration: 2, wealth: 2 },
+    discovery_gold:  { wealth: 3, devotion: 2, mercy: 2, war: 1 },
+    periodic:        { growth: 2, mercy: 2, exploration: 2, defence: 1, devotion: 1, wealth: 1, war: 1 }
+  };
+  function buildOptions(state, kind, f) {
+    var rel = RELEVANCE[kind] || RELEVANCE.periodic;
+    var cands = templates(state, f, kind).map(function (t) {
+      t.align = alignment(state, t.leaning);
+      t.score = (rel[t.leaning] || 0) + state.rng.range(0, 0.9);
+      if (t.leaning === 'devotion') t.score += 0.8; // the god's own path
+      if (t.decree === 'build_farm' && f.farms === 0) t.score += 1.5;
+      if (t.decree === 'build_house' && f.housing - f.pop <= 2) t.score += 1.5;
+      return t;
+    }).sort(function (a, b) { return b.score - a.score; });
+    var picked = [], usedLeaning = {};
+    cands.forEach(function (t) {
+      if (picked.length >= 4 || usedLeaning[t.leaning]) return;
+      picked.push(t); usedLeaning[t.leaning] = 1;
+    });
+    // At least sometimes, counsel that cuts against his nature — so
+    // ignoring you is a real, meaningful choice.
+    if (!picked.some(function (t) { return t.align <= -1; })) {
+      var conflict = cands.filter(function (t) {
+        return t.align <= -1 && !usedLeaning[t.leaning];
+      })[0];
+      if (conflict) { picked[picked.length - 1] = conflict; }
+    }
+    state.rng.shuffle(picked);
+    return picked.map(function (t, i) {
+      return { index: i, leaning: t.leaning,
+               leaningLabel: LEANINGS[t.leaning].label,
+               icon: LEANINGS[t.leaning].icon,
+               decree: t.decree, label: t.label, metric: t.metric,
+               boost: t.boost || null, align: t.align };
+    });
+  }
+
+  function buildPrayer(state, kind) {
+    var f = facts(state);
+    var sit = SITUATIONS[kind] || SITUATIONS.periodic;
+    return {
+      id: state.prayer.prayers + 1, kind: kind, title: sit.title,
+      day: state.day, facts: f,
+      text: voiceOpener(state) + sit.body(f),
+      options: buildOptions(state, kind, f)
+    };
+  }
+
+  // ---------- triggers ----------
+  function startPrayer(state, kind) {
+    var p = state.prayer;
+    if (p.phase !== 'none') return false;
+    p.phase = 'going'; p.pendingKind = kind; p.current = null;
+    p.prayers++; p.lastKindAt[kind] = state.time;
+    if (kind === 'founding') p.foundingDone = true;
+    var k = state.king;
+    k.pendingShrine = false;
+    log(state, '👑 ' + k.name + ' goes to your shrine to pray…', 'god');
+    // Walk him there (ai.js owns movement; it calls arrive() for us,
+    // or we notice adjacency in tick()).
+    var shrine = state.buildings.filter(function (b) { return b.type === 'shrine'; })[0];
+    if (shrine && SC.ai && SC.ai.kingGoToBuilding) {
+      SC.ai.kingGoToBuilding(state, k, shrine);
+      k.action = 'prayer'; k.actionPhase = 'go'; k.job = 'Going to pray';
+    }
+    return true;
+  }
+  function forcePrayer(state, kind) {
+    if (!state.prayer) initState(state);
+    if (kind && !SITUATIONS[kind]) kind = 'periodic';
+    return startPrayer(state, kind || 'periodic');
+  }
+  function kingAtShrine(state) {
+    var shrine = state.buildings.filter(function (b) { return b.type === 'shrine'; })[0];
+    if (!shrine) return true;
+    var tx = Math.floor(state.king.x / CFG.TILE);
+    var ty = Math.floor(state.king.y / CFG.TILE);
+    return tx >= shrine.x - 1 && tx <= shrine.x + shrine.w &&
+           ty >= shrine.y - 1 && ty <= shrine.y + shrine.h;
+  }
+  function arrive(state) {
+    var p = state.prayer, k = state.king;
+    if (p.phase !== 'going') return;
+    p.phase = 'kneeling'; p.kneelT = 1.4;
+    k.shrineVisits++; k.lastShrineVisitAt = state.time;
+    k.faith = clamp(k.faith + 1.6, 0, 100);
+    k.action = 'shrine'; k.actionPhase = 'wait'; k.waitT = 999;
+    k.job = 'Praying at the shrine'; k.moving = false; k.path = null;
+    p.current = buildPrayer(state, p.pendingKind || 'periodic');
+    p.pendingKind = null;
+    log(state, '🙏 ' + k.name + ' kneels at your shrine: “' +
+      p.current.title + '.” He awaits your counsel.', 'god');
+  }
+
+  function detectTrigger(state) {
+    var p = state.prayer, f = facts(state);
+    var sinceResolved = state.time - p.lastResolvedAt;
+    var cooled = sinceResolved >= CFG.PRAYER.COOLDOWN_SECONDS;
+    // Founding prayer: early on day 1, so the god meets the system fast.
+    if (!p.foundingDone && state.time >= CFG.PRAYER.FOUNDING_AT) {
+      p.foundingDone = true;
+      return 'founding';
+    }
+    if (!p.foundingDone) return null;
+    // Crisis breaks the cooldown (once per in-game day at most).
+    if (f.food < 28 && state.time - p.lastCrisisAt > CFG.DAY_SECONDS) {
+      p.lastCrisisAt = state.time;
+      return 'food_low';
+    }
+    if (!cooled) return null;
+    if (state.discovered.iron && !p.seen.iron) { p.seen.iron = true; return 'discovery_iron'; }
+    if (state.discovered.gold && !p.seen.gold) { p.seen.gold = true; return 'discovery_gold'; }
+    if (f.farms > p.seen.farm) {
+      var firstFarm = p.seen.farm === 0; p.seen.farm = f.farms;
+      if (firstFarm) return 'milestone_farm';
+    }
+    if (f.towers > p.seen.watchtower) {
+      var firstTower = p.seen.watchtower === 0; p.seen.watchtower = f.towers;
+      if (firstTower) return 'milestone_tower';
+    }
+    if (!p.seen.housingMilestone && f.housing >= 20) {
+      p.seen.housingMilestone = true; return 'milestone_housing';
+    }
+    // Problem prayers repeat at most every ~1.5 days per kind, so a
+    // lingering worry does not become a prayer every cooldown.
+    var repeatOk = function (kind) {
+      return state.time - (p.lastKindAt[kind] || -999) >
+        CFG.DAY_SECONDS * 1.5;
+    };
+    if (f.food < 50 && repeatOk('food_low')) return 'food_low';
+    if (f.housing <= f.pop && repeatOk('housing_full')) return 'housing_full';
+    var targets = state.king.mods.stockTargets;
+    var noConstruction = !state.buildings.some(function (b) { return !b.done; });
+    if (noConstruction && f.food >= targets.food * 0.98 &&
+        f.wood >= targets.wood * 0.98 && f.stone >= targets.stone * 0.98 &&
+        repeatOk('stores_full'))
+      return 'stores_full';
+    if ((state.king.mood === 'Worried' || state.king.mood === 'Furious') &&
+        state.day >= 2 && repeatOk('mood'))
+      return 'mood';
+    if (state.day >= 3 && noConstruction &&
+        state.time - p.lastBuildingDoneAt > CFG.DAY_SECONDS * 1.6 &&
+        f.food > 70 && repeatOk('idle_drift'))
+      return 'idle_drift';
+    if (state.time >= p.nextPeriodicAt) return 'periodic';
+    return null;
+  }
+
+  // ---------- compliance ----------
+  // Transparent score: base + faith + trust + trait alignment, with
+  // pious/stubborn adjustments and a little randomness.
+  function compliance(state, option, rng) {
+    var p = state.prayer, k = state.king;
+    var factors = [];
+    var score = 58;
+    var faithPart = (k.faith - 50) * 0.55;
+    var trustPart = (p.trust - 50) * 0.45;
+    var alignPart = option.align * 9;
+    score += faithPart + trustPart + alignPart;
+    if (has(state, 'pious')) { score += 8; factors.push('his piety inclines him to listen'); }
+    if (has(state, 'stubborn')) { score -= 14; factors.push('his stubborn streak resists'); }
+    if (has(state, 'lazy') && option.decree !== 'rest' && option.decree !== 'shrine') {
+      score -= 6; factors.push('it sounds like work, and he is lazy');
+    }
+    if (option.align >= 2) factors.push('your counsel suits his nature');
+    else if (option.align <= -2) factors.push('your counsel cuts against his nature');
+    if (k.faith >= 65) factors.push('his faith in you is strong (' + Math.round(k.faith) + ')');
+    else if (k.faith <= 30) factors.push('his faith in you is weak (' + Math.round(k.faith) + ')');
+    if (p.trust >= 65) factors.push('your past counsel has earned his trust (' + Math.round(p.trust) + ')');
+    else if (p.trust <= 35) factors.push('your past counsel has cost you his trust (' + Math.round(p.trust) + ')');
+    score += (rng || state.rng).range(-12, 12);
+    var outcome = score >= 62 ? 'follow' : score >= 42 ? 'partly' : 'ignore';
+    return { score: Math.round(score), outcome: outcome, factors: factors };
+  }
+
+  // ---------- applying counsel ----------
+  function metricValue(state, metric) {
+    var f = facts(state);
+    return { food: f.food, wood: f.wood, stone: f.stone,
+             housing: f.housing - f.pop, buildings: f.buildings,
+             explored: f.explored, rests: f.rests, faith: f.faith }[metric];
+  }
+  function applyBoost(state, boost, seconds, scale) {
+    clearBoost(state);
+    if (!boost) return;
+    var amt = Math.round(boost.amt * scale);
+    state.king.mods.stockTargets[boost.res] += amt;
+    state.prayer.boost = { res: boost.res, amt: amt,
+                           until: state.time + seconds };
+  }
+  function clearBoost(state) {
+    var b = state.prayer && state.prayer.boost;
+    if (!b) return;
+    state.king.mods.stockTargets[b.res] -= b.amt;
+    state.prayer.boost = null;
+  }
+  function forceDecree(state, option, outcome) {
+    var full = outcome === 'follow';
+    var duration = CFG.PRAYER.COUNSEL_SECONDS * (full ? 1 : 0.45);
+    var why = full ? 'by your divine counsel, gladly obeyed'
+                   : 'by your divine counsel, half-heartedly';
+    SC.king.issueDecree(state, option.decree,
+      { duration: duration, why: why, counsel: true,
+        celebrateSeconds: full ? 22 : 10 });
+    applyBoost(state, option.boost, duration, full ? 1 : 0.5);
+    if (option.leaning === 'devotion') {
+      state.king.faith = clamp(state.king.faith + (full ? 6 : 3), 0, 100);
+      state.king.waitT = full ? 8 : 4;
+    }
+    return duration;
+  }
+
+  // Shaping: sustained followed counsel crosses thresholds and changes
+  // who he is. Slow by design (3 followed counsels of one leaning).
+  var TRANSFORM = {
+    mercy:    { gain: 'kind',      remove: 'cruel',
+                text: 'Your counsel has softened {name} — he is Kind now.' },
+    war:      { gain: 'warlike',   remove: null,
+                text: 'Your counsel has hardened {name} — he is Warlike now.' },
+    devotion: { gain: 'pious',     remove: null,
+                text: 'Your counsel has kindled {name} — he is Pious now.' },
+    wealth:   { gain: 'greedy',    remove: 'generous',
+                text: 'Your counsel has gilded {name} — he is Greedy now.' },
+    growth:   { gain: 'ambitious', remove: 'cautious',
+                text: 'Your counsel has fired {name} — he is Ambitious now.' }
+  };
+  function applyShaping(state, option, outcome) {
+    var p = state.prayer;
+    var axis = LEANINGS[option.leaning].axis;
+    p.axes[axis] += outcome === 'follow' ? 12 : 6;
+    // Opposite counsel erodes the opposite pull.
+    if (axis === 'mercy') p.axes.war = Math.max(0, p.axes.war - 6);
+    if (axis === 'war') p.axes.mercy = Math.max(0, p.axes.mercy - 6);
+    if (axis === 'wealth') p.axes.mercy = Math.max(0, p.axes.mercy - 4);
+    if (p.axes[axis] < CFG.PRAYER.SHAPE_THRESHOLD) return null;
+    var t = TRANSFORM[axis];
+    var k = state.king;
+    if (has(state, t.gain) && !(t.remove && has(state, t.remove))) {
+      p.axes[axis] = CFG.PRAYER.SHAPE_THRESHOLD - 12; // already so; keep simmering
+      return null;
+    }
+    var traits = k.traits.filter(function (id) {
+      return id !== t.remove && id !== t.gain;
+    });
+    traits.unshift(t.gain); // dominant: epithet follows
+    if (traits.length > 6) traits = traits.slice(0, 6);
+    p.boost = null; // mods are recomputed below; boost does not carry
+    SC.king.setTraits(state, traits);
+    if (axis === 'devotion') {
+      k.faithBaseline = clamp(k.faithBaseline + 8, 0, 100);
+      k.faith = clamp(k.faith + 8, 0, 100);
+    }
+    p.axes[axis] = 12; // the change is made; further counsel deepens it
+    var msg = t.text.replace('{name}', k.name);
+    log(state, '✨ ' + msg, 'god');
+    return msg;
+  }
+
+  function answer(state, choice) {
+    var p = state.prayer, k = state.king;
+    if (!p || p.phase !== 'open' || !p.current) return null;
+    var prayer = p.current;
+    var outcome;
+    if (choice === 'silent' || choice === null || choice === undefined) {
+      var faithDelta = has(state, 'pious') ? -3
+                     : has(state, 'stubborn') ? 1 : -1;
+      k.faith = clamp(k.faith + faithDelta, 0, 100);
+      SC.king.issueDecree(state); // he decides alone
+      outcome = { result: 'silent', prayerKind: prayer.kind,
+        title: 'Silence from above',
+        text: has(state, 'pious')
+          ? k.name + ' waits… and hears nothing. He bows his head, ' +
+            'unheard, and rules as he sees fit. (Faith ' + faithDelta + ')'
+          : has(state, 'stubborn')
+          ? k.name + ' shrugs at the silence — he preferred his own ' +
+            'counsel anyway. (Faith +' + faithDelta + ')'
+          : k.name + ' hears only wind. He rises and decides alone. ' +
+            '(Faith ' + faithDelta + ')',
+        decree: k.decree ? k.decree.id : null };
+      log(state, '🤫 You stay silent. ' + outcome.text, 'god');
+      p.history.push({ day: state.day, kind: prayer.kind, title: prayer.title,
+                       advice: 'Stayed silent', leaning: null, result: 'silent' });
+    } else {
+      var option = typeof choice === 'number' ? prayer.options[choice]
+        : prayer.options.filter(function (o) { return o.leaning === choice; })[0] ||
+          prayer.options[0];
+      var roll = compliance(state, option);
+      var why = roll.factors.length ? roll.factors.join('; ') : 'the moment moved him';
+      if (roll.outcome === 'ignore') {
+        SC.king.issueDecree(state); // his own brain decides instead
+        outcome = { result: 'ignore', prayerKind: prayer.kind,
+          title: 'He bows — and disobeys',
+          text: k.name + ' hears your counsel (“' + option.label + '”) ' +
+            'but will not follow it: ' + why + '. Instead he decrees: ' +
+            k.decree.label + '.',
+          decree: k.decree.id, score: roll.score };
+        log(state, '👑 ' + outcome.text, 'god');
+      } else {
+        var duration = forceDecree(state, option, roll.outcome);
+        var transformMsg = applyShaping(state, option, roll.outcome);
+        outcome = { result: roll.outcome, prayerKind: prayer.kind,
+          title: roll.outcome === 'follow' ? 'He obeys gladly'
+                                           : 'He follows, half-heartedly',
+          text: (roll.outcome === 'follow'
+            ? k.name + ' obeys gladly — ' + why + '. '
+            : k.name + ' bows, but only half his heart is in it: ' + why +
+              '. The decree will be brief. ') +
+            'Decree: ' + SC.king.DECREES[option.decree].label + '.' +
+            (transformMsg ? ' ✨ ' + transformMsg : ''),
+          decree: option.decree, score: roll.score, duration: duration,
+          transform: transformMsg };
+        log(state, '🙏 ' + outcome.text.replace(/ ✨ .*$/, ''), 'god');
+        p.judgements.push({
+          dueAt: state.time + CFG.PRAYER.JUDGE_SECONDS,
+          metric: option.metric, baseline: metricValue(state, option.metric),
+          label: option.label, leaning: option.leaning,
+          result: roll.outcome, day: state.day
+        });
+      }
+      p.history.push({ day: state.day, kind: prayer.kind, title: prayer.title,
+                       advice: option.label, leaning: option.leaning,
+                       result: roll.outcome });
+    }
+    if (p.history.length > 30) p.history.splice(0, p.history.length - 30);
+    p.phase = 'none'; p.current = null; p.resolved++;
+    p.lastResolvedAt = state.time;
+    p.nextPeriodicAt = state.time + periodicInterval(state);
+    p.lastOutcome = outcome;
+    if (k.actionPhase === 'wait' && k.waitT > 30) k.waitT = 2.5;
+    return outcome;
+  }
+
+  // ---------- judging past counsel ----------
+  var JUDGE = { // [goodGain, badLoss] per metric, over ~1 in-game day
+    food: [6, -18], wood: [10, -25], stone: [8, -20], housing: [1, -1],
+    buildings: [1, -1], explored: [60, 5], rests: [2, 0], faith: [2, -4]
+  };
+  function processJudgements(state, force) {
+    var p = state.prayer;
+    if (!p) return;
+    for (var i = p.judgements.length - 1; i >= 0; i--) {
+      var j = p.judgements[i];
+      if (!force && state.time < j.dueAt) continue;
+      p.judgements.splice(i, 1);
+      var now = metricValue(state, j.metric);
+      var gain = now - j.baseline;
+      var th = JUDGE[j.metric] || [1, -1];
+      var verdict = gain >= th[0] ? 'good' : gain <= th[1] ? 'bad' : 'neutral';
+      var trustDelta = verdict === 'good' ? 7 : verdict === 'bad' ? -7 : 1;
+      var faithDelta = verdict === 'good' ? 4 : verdict === 'bad' ? -4 : 0;
+      p.trust = clamp(p.trust + trustDelta, 0, 100);
+      state.king.faith = clamp(state.king.faith + faithDelta, 0, 100);
+      var metricName = { food: 'food in store', wood: 'wood in store',
+        stone: 'stone in store', housing: 'spare housing',
+        buildings: 'finished buildings', explored: 'known tiles',
+        rests: 'rest breaks taken', faith: 'his faith' }[j.metric];
+      log(state, verdict === 'good'
+        ? '✨ Your counsel bore fruit: ' + metricName + ' went ' +
+          j.baseline + ' → ' + now + ' since “' + j.label + '” ' +
+          state.king.firstName + ' trusts your voice more. (Trust +' +
+          trustDelta + ', now ' + Math.round(p.trust) + ')'
+        : verdict === 'bad'
+        ? '🌧️ Your counsel soured: ' + metricName + ' went ' + j.baseline +
+          ' → ' + now + ' since “' + j.label + '” ' +
+          state.king.firstName + ' trusts your voice less. (Trust ' +
+          trustDelta + ', now ' + Math.round(p.trust) + ')'
+        : 'Your counsel held steady: ' + metricName + ' ' + j.baseline +
+          ' → ' + now + '. (Trust +' + trustDelta + ')', 'god');
+      j.verdict = verdict; j.now = now; j.gain = gain;
+      p.lastJudgement = j;
+    }
+  }
+
+  // ---------- tick (called from ai.tick) ----------
+  function tick(state, dt) {
+    var p = state.prayer;
+    if (!p) return;
+    processJudgements(state, false);
+    if (p.boost && state.time >= p.boost.until) clearBoost(state);
+    // Track building completions for idle-drift / milestones.
+    if (state.stats.built > p.builtSeen) {
+      p.builtSeen = state.stats.built;
+      p.lastBuildingDoneAt = state.time;
+    }
+    if (p.phase === 'going') {
+      if (kingAtShrine(state) && !state.king.moving) arrive(state);
+      return;
+    }
+    if (p.phase === 'kneeling') {
+      p.kneelT -= dt;
+      if (p.kneelT <= 0) {
+        p.phase = 'open';
+        maybeAutoAnswer(state);
+      }
+      return;
+    }
+    if (p.phase === 'open') { maybeAutoAnswer(state); return; }
+    p.checkT -= dt;
+    if (p.checkT <= 0) {
+      p.checkT = 1;
+      var kind = detectTrigger(state);
+      if (kind) startPrayer(state, kind);
+    }
+  }
+  // Headless safety: auto-answer mode (tests) or fast-forward resolves
+  // prayers instead of deadlocking on a card nobody can tap. In normal
+  // play neither is set and the card waits for Cat, sim paused.
+  function maybeAutoAnswer(state) {
+    var p = state.prayer;
+    if (p.phase !== 'open') return;
+    if (p.autoPray !== null && p.autoPray !== undefined) {
+      var choice = typeof p.autoPray === 'function'
+        ? p.autoPray(p.current) : p.autoPray;
+      answer(state, choice === 'first' ? 0 : choice);
+    } else if (state._fastForward) {
+      answer(state, 'silent');
+    }
+  }
+
+  SC.prayer = {
+    LEANINGS: LEANINGS, AXES: AXES, AXIS_LABEL: AXIS_LABEL,
+    SITUATIONS: SITUATIONS,
+    initState: initState, reset: reset, tick: tick,
+    forcePrayer: forcePrayer, answer: answer, arrive: arrive,
+    compliance: compliance, alignment: alignment,
+    processJudgements: processJudgements, facts: facts,
+    kingAtShrine: kingAtShrine
+  };
+})();

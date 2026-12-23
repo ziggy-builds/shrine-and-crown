@@ -1,8 +1,8 @@
-/* SHRINE & CROWN — king.js  (Stage 2: King AI and traits)
+/* SHRINE & CROWN — king.js  (Stage 2: King AI and traits; Stage 3 hooks)
    Trait definitions, king generation, goal drives, mood/faith, and the
    weighted-utility decree brain. The king rules; the god only watches.
-   Stage 3 seam: faith + shrine visits are tracked here — prayer/advice
-   will read them. No prayer UI exists yet, by design.
+   Stage 3: prayer.js reads faith/traits and can force decrees here;
+   sustained counsel reshapes traits via setTraits.
    Pure logic: browser + Node (no DOM). Loaded before economy.js so
    createGame can crown a king; decree *execution* (construction, jobs)
    lives in ai.js, which asks this module what the king wants. */
@@ -127,7 +127,7 @@
     return null;
   }
   function validTraitSet(ids) {
-    if (!ids || ids.length < 1 || ids.length > 5) return false;
+    if (!ids || ids.length < 1 || ids.length > 6) return false; // 3-5 born; counsel can add a 6th
     var seen = {};
     for (var i = 0; i < ids.length; i++) {
       if (!TRAITS[ids[i]] || seen[ids[i]]) return false;
@@ -255,6 +255,18 @@
     k.nextDecisionAt = state.time + 0.3; k.lastDecisionAt = -999;
     k.pendingShrine = false; k.lastRestAt = -999; k.decreeHistory = [];
     if (state.stats) { state.stats.decrees = 0; state.stats.restDecrees = 0; }
+    if (SC.prayer && SC.prayer.reset) SC.prayer.reset(state);
+    return true;
+  }
+
+  // Stage 3 shaping: replace the trait set mid-reign (your counsel
+  // changed him). Preserves faith/visits/decree; epithet follows the
+  // first (dominant) trait.
+  function setTraits(state, traitIds) {
+    if (!validTraitSet(traitIds)) return false;
+    var k = state.king, faith = k.faith;
+    deriveKing(k, traitIds);
+    k.faith = clamp(faith, 0, 100);
     return true;
   }
 
@@ -454,30 +466,36 @@
   // Issue the decree: record it, log it with its why, set the next
   // decision time from the king's temperament. Execution is ai.js's job
   // (it reads state.king.decree for job weights / construction).
-  function issueDecree(state) {
+  function issueDecree(state, forcedId, opts) {
     var k = state.king;
-    var choice = chooseDecree(state);
+    opts = opts || {};
+    var choice = forcedId && DECREES[forcedId]
+      ? { id: forcedId, label: DECREES[forcedId].label,
+          icon: DECREES[forcedId].icon, why: opts.why || 'by your divine counsel' }
+      : chooseDecree(state);
     var repeat = k.decree && k.decree.id === choice.id;
     k.decree = { id: choice.id, label: choice.label, icon: choice.icon,
-                 why: choice.why, sinceTime: state.time, sinceDay: state.day };
+                 why: choice.why, sinceTime: state.time, sinceDay: state.day,
+                 counsel: !!opts.counsel,
+                 counselUntil: opts.duration ? state.time + opts.duration : 0 };
     k.decisions++;
     k.decreeCounts[choice.id] = (k.decreeCounts[choice.id] || 0) + 1;
     k.lastDecisionAt = state.time;
     var base = SC.CFG.KING.DECISION_SECONDS;
-    k.nextDecisionAt = state.time +
-      base * k.mods.decision * state.rng.range(0.82, 1.22);
+    k.nextDecisionAt = state.time + (opts.duration ||
+      base * k.mods.decision * state.rng.range(0.82, 1.22));
     if (state.stats) {
       state.stats.decrees = (state.stats.decrees || 0) + 1;
       if (choice.id === 'rest')
         state.stats.restDecrees = (state.stats.restDecrees || 0) + 1;
     }
     if (choice.id === 'rest') {
-      state.celebrateUntil = state.time + SC.CFG.KING.REST_SECONDS;
+      state.celebrateUntil = state.time + (opts.celebrateSeconds || SC.CFG.KING.REST_SECONDS);
       k.lastRestAt = state.time;
     }
     k.decreeHistory.push(choice.id);
     if (k.decreeHistory.length > 3) k.decreeHistory.shift();
-    if (choice.id === 'shrine') k.pendingShrine = true;
+    if (choice.id === 'shrine' && !opts.counsel) k.pendingShrine = true;
     if (!repeat || has(k, 'stubborn')) {
       SC.economy.log(state, '👑 ' + k.name + ' decrees: ' + choice.label +
         ' — ' + choice.why, 'decree');
@@ -491,6 +509,10 @@
   // eventually notice an empty store — just later than everyone else).
   function tickBrain(state) {
     var k = state.king;
+    // While he goes to pray / kneels / awaits your answer, no new decree.
+    if (state.prayer && state.prayer.phase !== 'none') return false;
+    // Followed counsel holds the decree for its duration.
+    if (k.decree && k.decree.counselUntil > state.time) return false;
     var critical = state.stock.food < 22 ||
       SC.economy.housingCap(state) <= SC.economy.population(state);
     var sinceLast = state.time - k.lastDecisionAt;
@@ -509,7 +531,7 @@
     DECREES: DECREES, generate: generate, applyTraits: applyTraits,
     validTraitSet: validTraitSet, oppositeOf: oppositeOf,
     traitNames: traitNames, has: has, caps: caps,
-    chooseDecree: chooseDecree, issueDecree: issueDecree,
+    chooseDecree: chooseDecree, issueDecree: issueDecree, setTraits: setTraits,
     tickBrain: tickBrain, updateMood: updateMood, tickFaith: tickFaith
   };
 })();

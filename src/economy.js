@@ -109,8 +109,9 @@
     log(state, '👑 ' + king.name + ' takes the throne — ' +
       SC.king.traitNames(king).join(', ') + '. Five peasants, one shrine, ' +
       'and you watching from above.', 'god');
-    log(state, 'You watch. You do not command. His decrees are his own. ' +
-      '(Divine advice arrives in Stage 3.)', 'god');
+    if (SC.prayer) SC.prayer.initState(state);
+    log(state, 'You watch. You do not command — but when he prays at ' +
+      'your shrine, you may answer… or stay silent.', 'god');
     if (SC.ai && SC.ai.updateFog) SC.ai.updateFog(state, true);
     return state;
   }

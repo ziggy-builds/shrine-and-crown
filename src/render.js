@@ -145,6 +145,20 @@
           ctx.fillStyle = '#ffd34d';
           ctx.fillRect(bcx - pw / 2 + 1, bbase + 5, (pw - 2) * frac, 5);
         } else {
+          // Stage 3: the shrine glows while the king prays there.
+          if (b.type === 'shrine' && state.prayer &&
+              state.prayer.phase !== 'none') {
+            var pulse = 0.55 + 0.25 * Math.sin((nowMs || 0) / 280);
+            var grad = ctx.createRadialGradient(bcx, bbase - tilePx * 0.8, 4,
+                                                bcx, bbase - tilePx * 0.8,
+                                                tilePx * 2.1);
+            grad.addColorStop(0, 'rgba(255,220,120,' + pulse.toFixed(2) + ')');
+            grad.addColorStop(1, 'rgba(255,220,120,0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(bcx, bbase - tilePx * 0.8, tilePx * 2.1, 0, Math.PI * 2);
+            ctx.fill();
+          }
           drawSprite(ctx, b.type, bcx, bbase, tilePx);
         }
         if (selected && selected.kind === 'building' && selected.id === b.id) {

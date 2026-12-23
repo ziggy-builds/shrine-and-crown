@@ -1,10 +1,10 @@
 /* SHRINE & CROWN — config.js
-   All tuning numbers in one place. Stage 2: king AI + traits. */
+   All tuning numbers in one place. Stage 3: shrine prayers + divine influence. */
 (function () {
   'use strict';
   var SC = (typeof window !== 'undefined' ? window : globalThis).SC =
     (typeof window !== 'undefined' ? window : globalThis).SC || {};
-  SC.VERSION = 'SHRINE & CROWN — Stage 2 v1';
+  SC.VERSION = 'SHRINE & CROWN — Stage 3 v1';
   SC.CFG = {
     MAP_W: 96, MAP_H: 96, TILE: 32,
     DAY_SECONDS: 90,               // one in-game day at 1x
@@ -31,7 +31,14 @@
     PLANNER: { maxFarms: 2, maxHouses: 5, maxWatchtowers: 1, tickSeconds: 1 },
     // Stage 2 king brain: base seconds between decrees (~6 in-game hours;
     // trait modifiers stretch/shrink this a lot — lazy vs industrious).
-    KING: { DECISION_SECONDS: 22, REST_SECONDS: 16 }
+    KING: { DECISION_SECONDS: 22, REST_SECONDS: 16 },
+    // Stage 3 prayer: founding prayer early day 1; min gap between
+    // prayers ~0.7 day (crisis can break it); followed counsel holds
+    // the decree ~0.6 day and is judged after 1 day; 3 followed
+    // counsels of one leaning (12 pts each) reshape the king.
+    PRAYER: { FOUNDING_AT: 14, COOLDOWN_SECONDS: 63,
+              COUNSEL_SECONDS: 55, JUDGE_SECONDS: 90,
+              SHAPE_THRESHOLD: 36 }
   };
   // Terrain codes
   SC.T = { GRASS: 0, FERTILE: 1, WATER: 2, SAND: 3 };

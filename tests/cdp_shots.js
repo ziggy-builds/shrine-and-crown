@@ -78,6 +78,26 @@ async function main() {
   console.log('version:', await evl('window.__SC && window.__SC.version'));
   console.log('initial:', JSON.stringify(await evl('window.__SC.snapshot()')));
   await shot('phone-start.png', 412, 915, 2);
+  // Stage 3: force a prayer, wait for the card, screenshot it (phone).
+  await evl(`window.__SC.forcePrayer('founding')`);
+  for (let i = 0; i < 40; i++) {
+    if (await evl(`window.__SC.state.prayer.phase`) === 'open') break;
+    await sleep(300);
+  }
+  console.log('prayer phase:', await evl(`window.__SC.state.prayer.phase`),
+    'options:', await evl(
+      `document.querySelectorAll('.advice-btn').length`));
+  await sleep(500);
+  await shot('phone-prayer.png', 412, 915, 2);
+  // Tap the first advice button in the real UI; outcome card appears.
+  await evl(`document.querySelector('.advice-btn').click()`);
+  await sleep(600);
+  console.log('outcome:', await evl(
+    `document.getElementById('outcome-title').textContent`),
+    '| prayer:', JSON.stringify(await evl(
+      `window.__SC.snapshot().prayer.lastOutcome.result`)));
+  await shot('phone-outcome.png', 412, 915, 2);
+  await evl(`window.__SC.autoPray = 'silent'`);
   // Tap a trait chip in the King panel
   console.log('trait chip:', await evl(
     `document.querySelector('.trait-chip').textContent`));
@@ -90,7 +110,24 @@ async function main() {
   console.log('after FF 200s:', JSON.stringify(await evl('window.__SC.fastForward(200)')));
   await sleep(600);
   await shot('phone-day3.png', 412, 915, 2);
+  // King panel with trust + influence + counsel history (scroll sheet).
+  await evl(`document.querySelector('[data-tab="king"]').click()`);
+  await evl(`document.getElementById('sheet-body').scrollTop = 420`);
+  await sleep(400);
+  await shot('phone-king-influence.png', 412, 915, 2);
+  await evl(`document.getElementById('sheet-body').scrollTop = 0`);
   await shot('desktop-day3.png', 1280, 800, 1);
+  // Desktop prayer card.
+  await evl(`window.__SC.autoPray = null; window.__SC.forcePrayer('periodic')`);
+  for (let i = 0; i < 40; i++) {
+    if (await evl(`window.__SC.state.prayer.phase`) === 'open') break;
+    await sleep(300);
+  }
+  await sleep(500);
+  await shot('desktop-prayer.png', 1280, 800, 1);
+  await evl(`document.querySelector('.advice-btn.silent').click()`);
+  await evl(`window.__SC.autoPray = 'silent'`);
+  await sleep(400);
 
   // People + Log panels on phone
   await send('Emulation.setDeviceMetricsOverride',

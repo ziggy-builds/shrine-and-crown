@@ -14,6 +14,7 @@
   var state = null;
   var cam = { x: 0, y: 0, zoom: 1.4 };
   var speed = 1, paused = false;
+  var prayerPausedUI = false, autoPraySetting = null;
   var selected = null, followId = null;
   var keys = {};
 
@@ -55,6 +56,7 @@
       seed = String(Math.floor(Math.random() * 900000) + 100000);
     }
     state = SC.economy.createGame(seed);
+    if (state.prayer) state.prayer.autoPray = autoPraySetting;
     selected = null; followId = null;
     centreOnVillage();
     SC.ui.toast('👑 ' + state.king.name + ' takes the throne — ' +
@@ -72,6 +74,12 @@
       SC.ui.setSpeedUI(speed, paused);
     },
     newWorld: function () { newWorld(); },
+    answerPrayer: function (choice) {
+      var outcome = SC.prayer.answer(state, choice);
+      if (outcome) SC.ui.showOutcome(outcome);
+      SC.ui.update(state, selected, hooks);
+      return outcome;
+    },
     select: function (sel, follow) {
       selected = sel;
       followId = sel && follow && sel.kind === 'person' ? sel.id : null;
@@ -189,7 +197,15 @@
     if (keys['w'] || keys['arrowup']) { cam.y -= pan; followId = null; }
     if (keys['s'] || keys['arrowdown']) { cam.y += pan; followId = null; }
     clampCam();
-    if (!paused) {
+    // Stage 3: while the prayer card is open, time holds its breath;
+    // the prior speed resumes untouched once Cat answers.
+    var prayerOpen = state.prayer && state.prayer.phase === 'open';
+    if (prayerOpen !== prayerPausedUI) {
+      prayerPausedUI = prayerOpen;
+      SC.ui.setSpeedUI(speed, paused || prayerOpen);
+      if (prayerOpen) SC.ui.update(state, selected, hooks);
+    }
+    if (!paused && !prayerOpen) {
       var simDt = dt * speed, steps = Math.max(1, Math.ceil(simDt / 0.05));
       for (var i = 0; i < steps; i++) SC.ai.tick(state, simDt / steps);
     }
@@ -233,6 +249,19 @@
       if (ok) SC.ui.update(state, selected, hooks);
       return ok ? snapshot() : null;
     },
+    // Stage 3 hooks: force a prayer now, auto-answer mode for tests
+    // ('first' | 'silent' | index | fn), answer programmatically.
+    forcePrayer: function (kind) {
+      var ok = SC.prayer.forcePrayer(state, kind);
+      SC.ui.update(state, selected, hooks);
+      return ok;
+    },
+    answerPrayer: function (choice) { return hooks.answerPrayer(choice); },
+    get autoPray() { return autoPraySetting; },
+    set autoPray(v) {
+      autoPraySetting = v;
+      if (state && state.prayer) state.prayer.autoPray = v;
+    },
     snapshot: snapshot
   };
   function snapshot() {
@@ -256,8 +285,27 @@
         decisions: state.king.decisions,
         decreeCounts: state.king.decreeCounts,
         shrineVisits: state.king.shrineVisits,
-        nextDecisionIn: Math.max(0, +(state.king.nextDecisionAt - state.time).toFixed(1))
+        nextDecisionIn: Math.max(0, +(state.king.nextDecisionAt - state.time).toFixed(1)),
+        trust: state.prayer ? Math.round(state.prayer.trust) : null,
+        axes: state.prayer ? state.prayer.axes : null
       },
+      prayer: state.prayer ? {
+        phase: state.prayer.phase,
+        pending: state.prayer.current ? {
+          kind: state.prayer.current.kind, title: state.prayer.current.title,
+          text: state.prayer.current.text,
+          options: state.prayer.current.options.map(function (o) {
+            return { leaning: o.leaning, decree: o.decree, label: o.label,
+                     align: o.align };
+          })
+        } : null,
+        trust: Math.round(state.prayer.trust),
+        axes: state.prayer.axes,
+        prayers: state.prayer.prayers, resolved: state.prayer.resolved,
+        historyLength: state.prayer.history.length,
+        history: state.prayer.history.slice(-5),
+        lastOutcome: state.prayer.lastOutcome
+      } : null,
       peasants: state.peasants.map(function (p) {
         return { name: p.name, job: p.job,
                  task: p.task ? p.task.label : 'Idle: ' + p.idleReason,

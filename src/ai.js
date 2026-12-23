@@ -543,11 +543,22 @@
     if (k.shrineVisits === 1 || state.time - k.lastShrineLogAt > 40) {
       k.lastShrineLogAt = state.time;
       log(state, '🙏 ' + k.name + ' kneels at your shrine in prayer. ' +
-        '(In Stage 3, you will answer.)', 'god');
+        'He asks nothing this time — just kneels a while.', 'god');
     }
   }
   function tickKing(state, dt) {
     var k = state.king, m = state.map;
+    // Stage 3: on his way to pray / kneeling — prayer.js drives this.
+    if (state.prayer && (state.prayer.phase === 'going' ||
+                         state.prayer.phase === 'kneeling' ||
+                         state.prayer.phase === 'open')) {
+      if (k.path && k.pathI < k.path.length) {
+        if (followPath(state, k, dt) && SC.prayer) SC.prayer.arrive(state);
+      } else if (state.prayer.phase === 'going' && SC.prayer) {
+        SC.prayer.arrive(state); // already beside the shrine
+      }
+      return;
+    }
     if (k.path && k.pathI < k.path.length) {
       if (followPath(state, k, dt)) {
         if (k.action === 'shrine') arriveShrine(state, k);
@@ -620,7 +631,15 @@
 
   // ---------- main tick ----------
   function tick(state, dt) {
+    // Stage 3: while the prayer card is open, time holds its breath.
+    // (Auto-answer / fast-forward resolve it inside prayer.tick first,
+    // so headless sims never deadlock on a card nobody can tap.)
+    if (state.prayer && state.prayer.phase === 'open') {
+      SC.prayer.tick(state, dt);
+      if (state.prayer.phase === 'open') return;
+    }
     SC.economy.tickEconomy(state, dt);
+    if (SC.prayer) SC.prayer.tick(state, dt);
     SC.king.tickFaith(state, dt);
     state.plannerT -= dt;
     if (state.plannerT <= 0) { state.plannerT = CFG.PLANNER.tickSeconds; planner(state); }
@@ -631,13 +650,16 @@
   }
   function fastForward(state, seconds) {
     var step = 0.1, n = Math.round(seconds / step);
-    for (var i = 0; i < n; i++) tick(state, step);
+    state._fastForward = true; // prayers auto-resolve as silence (prayer.js)
+    try { for (var i = 0; i < n; i++) tick(state, step); }
+    finally { state._fastForward = false; }
     updateFog(state);
     return state;
   }
 
   SC.ai = {
     tick: tick, fastForward: fastForward, updateFog: updateFog,
-    findPath: findPath, planner: planner, decide: decide, tileOf: tileOf
+    findPath: findPath, planner: planner, decide: decide, tileOf: tileOf,
+    kingGoToBuilding: kingGoTo
   };
 })();

@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>SHRINE &amp; CROWN — Stage 2 v1</title>
+<title>SHRINE &amp; CROWN — Stage 3 v1</title>
 <style>/*__CSS__*/</style>
 </head>
 <body>
 <canvas id="game"></canvas>
 
 <div id="topbar">
-  <div id="title">SHRINE &amp; CROWN <span id="version">Stage 2 v1</span></div>
+  <div id="title">SHRINE &amp; CROWN <span id="version">Stage 3 v1</span></div>
   <div id="resources">
     <span class="res" id="res-food" title="Food">🍞 <b>–</b></span>
     <span class="res" id="res-wood" title="Wood">🪵 <b>–</b></span>
@@ -65,17 +65,31 @@
       what he hoards, how often his people rest, how far his scouts range.
       Tap a trait chip in the King tab to see what it does. The log explains
       <i>why</i> he decreed what he decreed.</p>
-      <p>🙏 A pious king visits your shrine and his <b>faith in you</b> grows.
-      In Stage 3 he will pray there — and you will finally answer.</p>
+      <p>🙏 <b>When the king prays, you may answer.</b> He walks to your
+      shrine at his founding, in trouble, at great moments, and when his
+      faith moves him. Time pauses. Offer one of 3–4 pieces of counsel —
+      or stay silent. He may <b>follow, partly follow, or ignore</b> you,
+      depending on his faith, his traits, and how well your past counsel
+      turned out. Followed counsel is judged after a day, and sustained
+      counsel slowly <b>reshapes who he is</b>.</p>
       <p>Iron and gold exist out in the wilds, but nobody mines them yet.</p>
-      <p class="dim">Stage 2 of 6: king AI &amp; traits.
-      Coming later — shrine prayers &amp; your divine advice (3),
-      happiness &amp; rebellion (4), rival villages (5), saving &amp; polish (6).</p>
+      <p class="dim">Stage 3 of 6: shrine prayers &amp; divine influence.
+      Coming later — happiness &amp; rebellion (4), rival villages (5),
+      saving &amp; polish (6).</p>
     </div>
   </div>
 </div>
 
 <div id="toast" class="hidden"></div>
+
+<div id="prayer" class="hidden" role="dialog" aria-label="The king prays">
+  <div id="prayer-card"></div>
+</div>
+<div id="prayer-outcome" class="hidden">
+  <button id="outcome-close" aria-label="Close">✕</button>
+  <div id="outcome-title">–</div>
+  <div id="outcome-body">–</div>
+</div>
 
 <script>/*__JS__*/</script>
 </body>
