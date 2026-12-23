@@ -3,16 +3,149 @@
    day/night tint, minimap. Browser only. */
 (function () {
   'use strict';
-  var SC = window.SC = window.SC || {};
+  var SC = (typeof window !== 'undefined' ? window : globalThis).SC =
+    (typeof window !== 'undefined' ? window : globalThis).SC || {};
   var CFG = SC.CFG, T = SC.T, N = SC.N;
 
   var images = {};
   var SPRITE_DRAW = {
     // width in tiles (height follows image aspect); anchor = bottom centre
-    townhall: 3.5, house: 2.35, shrine: 2.3, farm: 3.2, watchtower: 1.85,
-    tree: 1.55, pine: 1.3, rock: 1.3, iron: 1.3, gold: 1.3,
-    king: 0.95, peasant1: 0.85, peasant2: 0.85, peasant3: 0.85
+    townhall: 3.6, house: 2.5, house2: 2.5, shrine: 2.45, farm: 3.3,
+    watchtower: 2.0, tree: 1.7, tree2: 1.65, pine: 1.45,
+    rock: 1.35, iron: 1.35, gold: 1.35
   };
+  // v1.1 animated character sheets (KayKit, CC0 — see CREDITS.md).
+  // 8 frames per row; row order fixed by blender/make_characters.py.
+  var SHEETS = {
+    char: { idle: 0, walk: 1, carry: 2, chop: 3, mine: 4, harvest: 5,
+            build: 6, fight: 7, rest: 8, pray: 9 },
+    king: { idle: 0, walk: 1, pray: 2, rest: 3, cheer: 4 },
+    militia: { idle: 0, walk: 1, fight: 2, guard: 3 }
+  };
+  var ANIM_FPS = { idle: 5, walk: 9, carry: 8, chop: 7, mine: 7,
+                   harvest: 6, build: 8, fight: 9, rest: 3, pray: 4,
+                   cheer: 7, guard: 4 };
+  // Tunic palette for our own people (banner colours tint rivals).
+  var TUNICS = ['#c9403d', '#3d6fc9', '#3da35d', '#8a5a2b'];
+
+  // Which animation a person should be playing, from real task state.
+  // Pure (no DOM) so tests can drive it. opts: {party, rivalAgent}.
+  function animFor(p, opts) {
+    opts = opts || {};
+    var party = opts.party;
+    if (party) {
+      if (party.phase === 'battling') return { sheet: 'militia', anim: 'fight' };
+      if (party.kind === 'caravan') return { sheet: 'char', anim: 'carry' };
+      return { sheet: 'militia', anim: 'walk' };
+    }
+    if (p.isKing || p.isRuler) {
+      var praying = (p.action === 'shrine' || p.action === 'prayer') &&
+                    p.actionPhase === 'wait' ||
+                    /Praying/.test(p.job || '');
+      if (praying && !p.moving) return { sheet: 'king', anim: 'pray' };
+      if (p.moving) return { sheet: 'king', anim: 'walk' };
+      if (p.job === 'Napping') return { sheet: 'king', anim: 'rest' };
+      if (p.job === 'Celebrating') return { sheet: 'king', anim: 'cheer' };
+      return { sheet: 'king', anim: 'idle' };
+    }
+    var t = p.task;
+    if (t && t.phase === 'work') {
+      if (t.type === 'gather')
+        return { sheet: 'char', anim: t.res === 'wood' ? 'chop'
+               : t.res === 'food' ? 'harvest' : 'mine' };
+      if (t.type === 'farm') return { sheet: 'char', anim: 'harvest' };
+      if (t.type === 'build') return { sheet: 'char', anim: 'build' };
+      if (t.type === 'guard') return { sheet: 'militia', anim: 'guard' };
+      if (t.type === 'study') return { sheet: 'char', anim: 'pray' };
+    }
+    if (p.militia && (p.job === 'Soldier' || (t && t.type === 'guard')))
+      return { sheet: 'militia', anim: p.moving ? 'walk' : 'guard' };
+    if (t && t.phase === 'haul') return { sheet: 'char', anim: 'carry' };
+    if (p.moving) return { sheet: p.militia ? 'militia' : 'char',
+                           anim: p.carry ? 'carry' : 'walk' };
+    if (p.sick || p.job === 'Resting' || p.job === 'Celebrating' ||
+        (t && (t.type === 'rest' || t.type === 'home' || t.type === 'child')))
+      return { sheet: 'char', anim: 'rest' };
+    if (p.status === 'marching') return { sheet: 'char', anim: 'fight' };
+    return { sheet: p.militia ? 'militia' : 'char', anim: 'idle' };
+  }
+  // Frame index from the animation clock (seconds). Phase offsets stop
+  // a crowd moving in lockstep; pause = clock frozen = frame frozen.
+  function frameIndex(anim, clock, phase) {
+    var fps = ANIM_FPS[anim] || 6;
+    return Math.floor(clock * fps + (phase || 0) * 8) % 8;
+  }
+  function tunicFor(p, opts) {
+    opts = opts || {};
+    if (opts.party) return opts.party.color;
+    if (opts.rivalAgent) return opts.rivalAgent.color;
+    if (p.isKing) return null; // royal purple as rendered
+    if (p.job === 'Newcomer') return '#2b9db3';
+    return TUNICS[Math.abs((p.id || 0) * 7 + 1) % TUNICS.length];
+  }
+
+  // ---- runtime tunic recolour: hue-rotate the rendered hood/tunic ----
+  var tintCache = {};
+  function hexHsv(hex) {
+    var n = parseInt(hex.slice(1), 16);
+    var r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+    var mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, h = 0;
+    if (d) {
+      if (mx === r) h = ((g - b) / d) % 6;
+      else if (mx === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h /= 6; if (h < 0) h += 1;
+    }
+    return { h: h, s: mx ? d / mx : 0, v: mx };
+  }
+  function tintedSheet(name, hex) {
+    var img = images[name];
+    if (!img || !img.naturalWidth || !hex) return img;
+    var key = name + '|' + hex;
+    if (tintCache[key]) return tintCache[key];
+    // Base sheets: char/militia rendered red, king rendered purple.
+    var baseHue = name === 'king' ? 0.75 : 0.0;
+    var target = hexHsv(hex);
+    if (Math.abs(target.h - baseHue) < 0.03 && target.s > 0.3) {
+      tintCache[key] = img; return img;
+    }
+    try {
+      var c = document.createElement('canvas');
+      c.width = img.naturalWidth; c.height = img.naturalHeight;
+      var cx = c.getContext('2d');
+      cx.drawImage(img, 0, 0);
+      var data = cx.getImageData(0, 0, c.width, c.height);
+      var px = data.data;
+      for (var i = 0; i < px.length; i += 4) {
+        if (px[i + 3] < 40) continue;
+        var r = px[i] / 255, g = px[i + 1] / 255, b = px[i + 2] / 255;
+        var mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+        if (!d || mx < 0.12) continue;
+        var sat = d / mx;
+        if (sat < 0.32) continue;
+        var h;
+        if (mx === r) h = ((g - b) / d) % 6;
+        else if (mx === g) h = (b - r) / d + 2;
+        else h = (r - g) / d + 4;
+        h /= 6; if (h < 0) h += 1;
+        var dh = Math.abs(h - baseHue);
+        if (dh > 0.5) dh = 1 - dh;
+        if (dh > 0.055) continue; // not tunic cloth (skin/tools/gold safe)
+        var ns = Math.min(1, sat * (0.35 + target.s));
+        var v = mx, f = target.h * 6, ii = Math.floor(f) % 6,
+            fr = f - Math.floor(f);
+        var pp = v * (1 - ns), qq = v * (1 - ns * fr),
+            tt = v * (1 - ns * (1 - fr)), rgb;
+        if (ii === 0) rgb = [v, tt, pp]; else if (ii === 1) rgb = [qq, v, pp];
+        else if (ii === 2) rgb = [pp, v, tt]; else if (ii === 3) rgb = [pp, qq, v];
+        else if (ii === 4) rgb = [tt, pp, v]; else rgb = [v, pp, qq];
+        px[i] = rgb[0] * 255; px[i + 1] = rgb[1] * 255; px[i + 2] = rgb[2] * 255;
+      }
+      cx.putImageData(data, 0, 0);
+      tintCache[key] = c;
+      return c;
+    } catch (e) { tintCache[key] = img; return img; }
+  }
   function loadSprites(done) {
     var names = Object.keys(SC.SPRITES || {});
     var left = names.length;
@@ -32,9 +165,69 @@
   function drawSprite(ctx, name, cx, baseY, tilePx) {
     var img = images[name];
     if (!img || !img.naturalWidth) return;
-    var w = SPRITE_DRAW[name] * tilePx;
+    var w = (SPRITE_DRAW[name] || 1) * tilePx;
     var h = w * img.naturalHeight / img.naturalWidth;
     ctx.drawImage(img, cx - w / 2, baseY - h, w, h);
+  }
+  function drawPerson(ctx, p, opts, cx, baseY, tilePx, clock, flip) {
+    var a = animFor(p, opts);
+    var img = tintedSheet(a.sheet, tunicFor(p, opts));
+    if (!img || !img.naturalWidth && !img.width) return a;
+    var fw = (img.naturalWidth || img.width) / 8;
+    var rows = Object.keys(SHEETS[a.sheet]).length;
+    var fh = (img.naturalHeight || img.height) / rows;
+    var frame = frameIndex(a.anim, clock, ((p.id || 0) % 13) / 13);
+    var w = tilePx * (p.isKing || p.isRuler ? 1.92 : 1.72);
+    ctx.save();
+    if (flip < 0) { ctx.translate(cx, 0); ctx.scale(-1, 1); ctx.translate(-cx, 0); }
+    ctx.drawImage(img, frame * fw, SHEETS[a.sheet][a.anim] * fh, fw, fh,
+                  cx - w / 2, baseY - w, w, w);
+    ctx.restore();
+    return a;
+  }
+
+  // ---- work particles (pooled, capped, sim-clock driven) ----
+  var particles = [];
+  var PARTICLE_STYLE = {
+    chop: ['#a9743c', '#7c5226', '#c99a5b'],
+    mine: ['#9aa0a8', '#c8ccd2', '#e8a33d'],
+    harvest: ['#e8c33d', '#d9a83d', '#8fce62'],
+    build: ['#c9a86a', '#e8d9a8', '#ffffff'],
+    walk: ['rgba(200,180,140,0.5)'],
+    carry: ['rgba(200,180,140,0.5)'],
+    fight: ['#e8e8f0', '#ffd34d']
+  };
+  function spawnParticles(anim, wx, wy, dt, rateMul) {
+    var style = PARTICLE_STYLE[anim];
+    if (!style || dt <= 0 || particles.length > 220) return;
+    var rate = (anim === 'walk' || anim === 'carry' ? 2.2 : 7) * rateMul;
+    if (Math.random() > rate * dt) return;
+    var n = anim === 'walk' || anim === 'carry' ? 1 : 2;
+    for (var i = 0; i < n; i++) {
+      particles.push({
+        x: wx + (Math.random() - 0.5) * 14, y: wy - Math.random() * 10,
+        vx: (Math.random() - 0.5) * 46, vy: -18 - Math.random() * 38,
+        life: 0, ttl: 0.4 + Math.random() * 0.35,
+        size: 1.6 + Math.random() * 2.2,
+        color: style[(Math.random() * style.length) | 0],
+        dust: anim === 'walk' || anim === 'carry'
+      });
+    }
+  }
+  function stepParticles(ctx, sx, sy, zoom, dt) {
+    for (var i = particles.length - 1; i >= 0; i--) {
+      var q = particles[i];
+      q.life += dt;
+      if (q.life >= q.ttl) { particles.splice(i, 1); continue; }
+      q.x += q.vx * dt; q.y += q.vy * dt;
+      if (!q.dust) q.vy += 190 * dt;
+      var a = 1 - q.life / q.ttl;
+      ctx.globalAlpha = a * 0.9;
+      ctx.fillStyle = q.color;
+      var s = Math.max(1.2, q.size * zoom);
+      ctx.fillRect(sx(q.x) - s / 2, sy(q.y) - s / 2, s, s);
+    }
+    ctx.globalAlpha = 1;
   }
   function shadow(ctx, cx, cy, rx) {
     ctx.fillStyle = 'rgba(20,40,16,0.28)';
@@ -43,7 +236,17 @@
     ctx.fill();
   }
 
+  var animClock = 0, lastSimTime = null, lastNowMs = null;
   function render(ctx, view, state, cam, selected, nowMs) {
+    // Animation clock: follows sim time (pause freezes frames) but is
+    // capped at 1.7x real time so 4x speed doesn't strobe.
+    if (lastSimTime !== null && lastNowMs !== null) {
+      var simDt = Math.max(0, state.time - lastSimTime);
+      var realDt = Math.max(0, Math.min(0.1, (nowMs - lastNowMs) / 1000));
+      var animDt = Math.min(simDt, realDt * 1.7 + 0.001);
+      animClock += animDt;
+    } else animDt = 0;
+    lastSimTime = state.time; lastNowMs = nowMs;
     var m = state.map, TILE = CFG.TILE;
     var zoom = cam.zoom, tilePx = TILE * zoom;
     ctx.fillStyle = '#0d1420';
@@ -64,13 +267,24 @@
       var v = m.variant[i];
       var terr = m.terrain[i];
       if (terr === T.WATER) {
-        ctx.fillStyle = (v % 4 === 0) ? '#3878ba' : '#3472b2';
+        ctx.fillStyle = (v % 4 === 0) ? '#3a7fc0' : '#3472b2';
         ctx.fillRect(px - 0.5, py - 0.5, tilePx + 1, tilePx + 1);
-        if (v % 5 === 0) {
-          ctx.fillStyle = 'rgba(255,255,255,0.35)';
-          var wy = py + tilePx * (0.25 + (v % 40) / 80) + Math.sin(time * 2 + v) * 1.5;
-          ctx.fillRect(px + tilePx * 0.2, wy, tilePx * 0.45, Math.max(1, tilePx * 0.05));
+        // animated shimmer: two drifting sparkle dashes per tile
+        ctx.fillStyle = 'rgba(210,240,255,0.5)';
+        for (var wv = 0; wv < 2; wv++) {
+          var phase = (v * 37 + wv * 53) % 100 / 100;
+          var drift = (time * 0.12 + phase) % 1;
+          var wy2 = py + tilePx * (0.2 + 0.55 * ((v >> (wv * 3)) % 5) / 5);
+          ctx.fillRect(px + tilePx * (0.08 + drift * 0.55), wy2,
+                       tilePx * 0.3, Math.max(1, tilePx * 0.045));
         }
+        // foam edge where water meets land (north/west checks are enough
+        // at this scale and keep the loop cheap)
+        ctx.fillStyle = 'rgba(230,248,255,0.55)';
+        if (ty > 0 && m.terrain[i - m.w] !== T.WATER)
+          ctx.fillRect(px, py, tilePx, Math.max(1.4, tilePx * 0.07));
+        if (tx > 0 && m.terrain[i - 1] !== T.WATER)
+          ctx.fillRect(px, py, Math.max(1.4, tilePx * 0.07), tilePx);
       } else {
         ctx.fillStyle = terr === T.FERTILE ? FERTILE[v % 3]
                       : terr === T.SAND ? SAND[v % 3] : GRASS[v % 5];
@@ -82,28 +296,73 @@
             var gy = py + tilePx * (((v >> (s * 2 + 1)) % 7) / 8 + 0.1);
             ctx.fillRect(gx, gy, 2, 3);
           }
-        } else if (terr === T.GRASS && tilePx > 18 && v % 7 === 0) {
-          ctx.fillStyle = 'rgba(255,255,255,0.55)';
-          ctx.fillRect(px + tilePx * 0.3, py + tilePx * 0.4, 2, 2);
-          ctx.fillStyle = 'rgba(255,210,80,0.8)';
-          ctx.fillRect(px + tilePx * 0.65, py + tilePx * 0.6, 2, 2);
+        } else if (terr === T.GRASS && tilePx > 15) {
+          // deterministic scatter: tufts, flowers, bushes (by variant)
+          var hx = ((v * 2654435761) >>> 8) % 100 / 100;
+          var hy = ((v * 40503) >>> 4) % 100 / 100;
+          if (v % 6 === 0) { // grass tuft: three blades
+            ctx.strokeStyle = 'rgba(38,96,32,0.75)';
+            ctx.lineWidth = Math.max(1, tilePx * 0.045);
+            ctx.beginPath();
+            for (var bl = -1; bl <= 1; bl++) {
+              var bx2 = px + tilePx * (0.2 + hx * 0.6) + bl * tilePx * 0.07;
+              var by2 = py + tilePx * (0.35 + hy * 0.5);
+              ctx.moveTo(bx2, by2);
+              ctx.lineTo(bx2 + bl * tilePx * 0.05, by2 - tilePx * 0.22);
+            }
+            ctx.stroke();
+          }
+          if (v % 9 === 0) { // flowers
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(px + tilePx * (0.25 + hx * 0.4), py + tilePx * (0.3 + hy * 0.4), 2.4, 2.4);
+            ctx.fillStyle = '#ffd34d';
+            ctx.fillRect(px + tilePx * (0.55 + hx * 0.3), py + tilePx * (0.55 + hy * 0.3), 2.4, 2.4);
+            ctx.fillStyle = '#ff9ecb';
+            ctx.fillRect(px + tilePx * (0.4 + hy * 0.4), py + tilePx * (0.65 + hx * 0.25), 2.2, 2.2);
+          }
+          if (v % 31 === 0) { // bush blob
+            ctx.fillStyle = '#3f7d33';
+            ctx.beginPath();
+            ctx.ellipse(px + tilePx * (0.3 + hx * 0.4), py + tilePx * (0.45 + hy * 0.35),
+                        tilePx * 0.24, tilePx * 0.17, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#4c9440';
+            ctx.beginPath();
+            ctx.ellipse(px + tilePx * (0.24 + hx * 0.4), py + tilePx * (0.38 + hy * 0.35),
+                        tilePx * 0.15, tilePx * 0.11, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (terr === T.SAND && tilePx > 16 && v % 6 === 0) {
+          ctx.fillStyle = 'rgba(150,130,95,0.7)';
+          ctx.beginPath();
+          ctx.ellipse(px + tilePx * 0.4, py + tilePx * 0.55,
+                      tilePx * 0.1, tilePx * 0.06, 0, 0, Math.PI * 2);
+          ctx.fill();
         }
       }
       var wear = state.wear[i];
       if (wear > 0.03 && terr !== T.WATER) {
-        ctx.fillStyle = 'rgba(150,116,72,' + Math.min(0.18, wear * 0.20).toFixed(2) + ')';
+        ctx.fillStyle = 'rgba(205,172,112,' + Math.min(0.16, wear * 0.18).toFixed(2) + ')';
         ctx.beginPath();
-        ctx.ellipse(px + tilePx / 2, py + tilePx / 2, tilePx * 0.52, tilePx * 0.44, 0, 0, Math.PI * 2);
+        ctx.ellipse(px + tilePx / 2, py + tilePx / 2, tilePx * 0.50, tilePx * 0.34, 0, 0, Math.PI * 2);
         ctx.fill();
       }
     }
+
+    // Nodes being worked right now (tree shake / rock jitter).
+    var workedNodes = {};
+    state.peasants.forEach(function (p) {
+      if (p.task && p.task.phase === 'work' && p.task.type === 'gather')
+        workedNodes[p.task.tx + ',' + p.task.ty] = p.task.res;
+    });
 
     // ---- world objects, sorted by base Y (painter's algorithm) ----
     var drawables = [];
     for (var ny = y0; ny <= y1; ny++) for (var nx = x0; nx <= x1; nx++) {
       var ni = ny * m.w + nx;
       if (!state.explored[ni] || m.node[ni] === N.NONE) continue;
-      var name = m.node[ni] === N.TREE ? 'tree' : m.node[ni] === N.PINE ? 'pine'
+      var name = m.node[ni] === N.TREE ? (m.variant[ni] % 3 === 0 ? 'tree2' : 'tree')
+               : m.node[ni] === N.PINE ? 'pine'
                : m.node[ni] === N.STONE ? 'rock' : m.node[ni] === N.IRON ? 'iron' : 'gold';
       drawables.push({ kind: 'node', name: name, tx: nx, ty: ny,
                        baseY: (ny + 0.92) * TILE });
@@ -144,6 +403,8 @@
     drawables.forEach(function (d) {
       if (d.kind === 'node') {
         var cx = sx((d.tx + 0.5) * TILE), baseY = sy(d.baseY);
+        if (workedNodes[d.tx + ',' + d.ty] && animDt > 0)
+          cx += Math.sin(animClock * 26 + d.tx) * tilePx * 0.022;
         shadow(ctx, cx, baseY - tilePx * 0.06, tilePx * 0.34);
         drawSprite(ctx, d.name, cx, baseY, tilePx);
       } else if (d.kind === 'grave') {
@@ -194,7 +455,24 @@
             ctx.arc(bcx, bbase - tilePx * 0.8, tilePx * 2.1, 0, Math.PI * 2);
             ctx.fill();
           }
-          drawSprite(ctx, b.type, bcx, bbase, tilePx);
+          var bSprite = b.type === 'house' && ((b.x * 3 + b.y) % 2 === 0)
+            ? 'house2' : b.type;
+          drawSprite(ctx, bSprite, bcx, bbase, tilePx);
+          if (b.type === 'farm' && b.done && tilePx > 14) {
+            // crop sway: gold-green strokes breathing over the field
+            ctx.strokeStyle = 'rgba(232,195,61,0.55)';
+            ctx.lineWidth = Math.max(1, tilePx * 0.04);
+            ctx.beginPath();
+            for (var cr = 0; cr < 7; cr++) {
+              var crx = bcx + (cr - 3) * tilePx * 0.38 +
+                        Math.sin(animClock * 2.2 + cr * 1.3 + b.x) * tilePx * 0.03;
+              var cry = bbase - tilePx * (0.25 + (cr % 3) * 0.16);
+              ctx.moveTo(crx, cry);
+              ctx.lineTo(crx + Math.sin(animClock * 2.2 + cr) * 2,
+                         cry - tilePx * 0.2);
+            }
+            ctx.stroke();
+          }
           if (b.burningUntil && state.time < b.burningUntil) {
             // Stage 4 fire: glow + flames.
             var flick = 0.6 + 0.4 * Math.sin((nowMs || 0) / 90);
@@ -262,22 +540,41 @@
       } else {
         var p = d.p;
         var pcx = sx(p.x), pbase = sy(p.y + 8);
-        var bobY = p.moving ? Math.abs(Math.sin(p.bob)) * tilePx * 0.07
-                            : Math.sin(p.bob * 0.4) * tilePx * 0.015;
-        shadow(ctx, pcx, pbase - 2, tilePx * 0.26);
+        shadow(ctx, pcx, pbase - 2, tilePx * 0.30);
         if (selected && selected.kind === 'person' && selected.id === p.id) {
           ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 2.5;
           ctx.beginPath();
-          ctx.ellipse(pcx, pbase - 2, tilePx * 0.4, tilePx * 0.16, 0, 0, Math.PI * 2);
+          ctx.ellipse(pcx, pbase - 2, tilePx * 0.44, tilePx * 0.17, 0, 0, Math.PI * 2);
           ctx.stroke();
         }
         var isChild = !p.isKing && p.age !== undefined && p.age < CFG.PEOPLE.ADULT_AGE;
-        var personTile = isChild ? tilePx * 0.62 : tilePx;
-        ctx.save();
-        if (p.facing < 0) { ctx.translate(pcx, 0); ctx.scale(-1, 1); ctx.translate(-pcx, 0); }
-        drawSprite(ctx, p.sprite, pcx, pbase - bobY, personTile);
-        ctx.restore();
-        var topY = pbase - bobY - personTile * (p.isKing ? 1.32 : 1.18);
+        var personTile = isChild ? tilePx * 0.66 : tilePx;
+        // Facing: movement direction, or toward the work target.
+        var flip = p.facing < 0 ? -1 : 1;
+        if (p.task && p.task.phase === 'work') {
+          var targetX = null;
+          if (p.task.type === 'gather') targetX = (p.task.tx + 0.5) * TILE;
+          else if (p.task.buildingId) {
+            var wb = state.buildings.concat(state.rivalBuildings || [])
+              .filter(function (bb) { return bb.id === p.task.buildingId; })[0];
+            if (wb) targetX = (wb.x + wb.w / 2) * TILE;
+          }
+          if (targetX !== null && Math.abs(targetX - p.x) > 4)
+            flip = targetX < p.x ? -1 : 1;
+        }
+        var played = drawPerson(ctx, p, d, pcx, pbase + tilePx * 0.06,
+                                personTile, animClock, flip);
+        // Work feedback particles at the tool / feet.
+        if (animDt > 0 && tilePx > 13) {
+          var rateMul = state.peasants.length > 22 ? 0.55 : 1;
+          if (played.anim === 'chop' || played.anim === 'mine' ||
+              played.anim === 'harvest' || played.anim === 'build' ||
+              played.anim === 'fight')
+            spawnParticles(played.anim, p.x + flip * 13, p.y - 6, animDt, rateMul);
+          else if ((played.anim === 'walk' || played.anim === 'carry') && p.moving)
+            spawnParticles(played.anim, p.x, p.y + 7, animDt, rateMul);
+        }
+        var topY = pbase - personTile * (p.isKing || p.isRuler ? 1.62 : 1.48);
         // Stage 2 state icons: praying king, resting/celebrating peasants.
         var stateIcon = d.party ? (d.party.kind === 'caravan' ? '🐴' : '⚔️')
           : d.rivalAgent && p.isRuler ? '👑'
@@ -340,6 +637,8 @@
         }
       }
     });
+
+    stepParticles(ctx, sx, sy, zoom, animDt);
 
     // ---- fog (single-path fills so overlapping edges don't stack alpha) ----
     ctx.fillStyle = 'rgba(8,14,26,0.40)';
@@ -436,5 +735,7 @@
     ctx.strokeRect(cam.x / CFG.TILE * cell - vw / 2, cam.y / CFG.TILE * cell - vh / 2, vw, vh);
   }
 
-  SC.render = { loadSprites: loadSprites, render: render, renderMinimap: renderMinimap };
+  SC.render = { loadSprites: loadSprites, render: render,
+                renderMinimap: renderMinimap, animFor: animFor,
+                frameIndex: frameIndex, SHEETS: SHEETS, ANIM_FPS: ANIM_FPS };
 })();

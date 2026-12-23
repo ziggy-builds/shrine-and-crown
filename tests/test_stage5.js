@@ -344,7 +344,7 @@ console.log('— long sanity: 3 seeds × 20 days —');
      Array.isArray(snap.wars) && Array.isArray(snap.parties) &&
      Array.isArray(snap.diplomacyLog),
      'snapshot: rivals/relations/wars/parties/diplomacy log');
-  ok(SC.VERSION === 'SHRINE & CROWN — Stage 6 v1 · v1.0', 'version marker Stage 6');
+  ok(SC.VERSION === 'SHRINE & CROWN — Stage 6 · v1.1 Visual', 'version marker v1.1 Visual');
 }
 
 console.log('\nStage 5: ' + passed + ' passed, ' + failed + ' failed');

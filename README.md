@@ -1,4 +1,4 @@
-# SHRINE & CROWN — Stage 6 v1 · v1.0 (complete)
+# SHRINE & CROWN — Stage 6 · v1.1 Visual (complete)
 
 A 2D top-down god simulation for the web browser. You are the god. You
 watch over a small civilization — **you never control anyone directly.**
@@ -12,7 +12,7 @@ rebellion, and rival villages with trade, alliances and war.
 
 ## Play it
 
-Open `index.html` (or `~/workspace/Shrine-and-Crown-Stage6-v1.html`) in
+Open `index.html` (or `~/workspace/Shrine-and-Crown-v1.1.html`) in
 any browser — phone or desktop. It is one self-contained file: no
 server, no CDN, no dependencies, works from `file://`.
 
@@ -183,15 +183,21 @@ arts by day 25 (lazy kings may know none; that is who they are).
 3. ✅ Shrine prayers and divine influence
 4. ✅ Happiness, rebellion and events
 5. ✅ Rival villages, trade, alliances and war
-6. ✅ Balancing, saving/loading, research and polish ← this build
+6. ✅ Balancing, saving/loading, research and polish
+7. ✅ **v1.1 Visual** — animated KayKit characters visibly doing their
+   jobs (chop/mine/harvest/build/carry/fight/pray), toon+outline world
+   restyle, work particles ← this build
 
 ## Project layout
 
 ```
 shrine-and-crown/
   index.html              ← built single-file game (open this)
-  blender/make_sprites.py ← Blender code that models + renders all sprites
-  assets/sprites/*.png    ← 14 transparent PNG sprites (374 KB total)
+  blender/make_characters.py ← KayKit rig → animated sprite sheets
+  blender/make_world.py   ← Blender models → building/nature sprites
+  blender/make_sprites.py ← original Stage 1 sprite script (superseded)
+  assets/sprites/*.png    ← 15 PNGs: 12 world sprites + char/king/militia sheets
+  assets/kaykit/LICENSE.txt ← KayKit CC0 license (see CREDITS.md)
   src/
     config.js    tuning numbers, building defs, terrain/node codes
     rng.js       seeded RNG (mulberry32, state save/restore) + name pools
@@ -206,7 +212,7 @@ shrine-and-crown/
     ai.js        decree execution, peasant task AI, king movement, fog, BFS
     save.js      versioned save schema, slots/autosave, export/import
     sound.js     WebAudio synth (prayer/decree/event/battle/birth/death)
-    render.js    Canvas2D: tiles, sprites, fog, minimap (browser only)
+    render.js    Canvas2D: animated sheets, particles, fog, minimap
     ui.js        DOM panels, prayer card, start/save screens, saga
     main.js      boot/continue flow, loop, camera + input, __SC hooks
     style.css    phone-first UI (412px, big tap targets)
@@ -219,6 +225,8 @@ shrine-and-crown/
     test_stage4.js  growth, kind-vs-cruel, ladder, rebellion, events
     test_stage5.js  placement, growth, diplomacy, war, long sims
     test_stage6.js  save round-trip, research effects, balance harness
+    test_visual.js  animation mapping, frame clock, sheets, v1.0 saves
+    cdp_visual.js   staged job/battle/rival scenes at phone size
     cdp_shots.js    headless-Chrome screenshots + console-error check
     cdp_interact.js headless UI taps incl. save/load + reload-continue
   shots/         verification screenshots
@@ -232,7 +240,7 @@ Android file viewer.
 ## Rebuild & verify
 
 ```bash
-python3 build.py   # also writes ~/workspace/Shrine-and-Crown-Stage6-v1.html
+python3 build.py   # also writes ~/workspace/Shrine-and-Crown-v1.1.html
 node tests/test_stage1.js   # 44 checks
 node tests/test_stage2.js   # 21 checks
 node tests/test_stage3.js   # 29 checks
@@ -243,6 +251,20 @@ node tests/cdp_interact.js  # UI taps: prayer, save/load, reload-continue
 node tests/cdp_shots.js 222 # phone/desktop screenshots, zero console errors
 ```
 
-Sprites are low-poly models built in Blender code (town hall, house,
-shrine, trees, stone/iron/gold rocks, king, peasants, farm,
-watchtower), orthographic ~52° elevation, transparent background.
+## v1.1 Visual
+
+Characters are **KayKit Adventurers** models (Kay Lousberg, **CC0** —
+see `CREDITS.md`) rendered in Blender (Cycles Toon BSDF + Freestyle
+outline, orthographic ~52°) into 8-frame sprite sheets: idle, walk,
+carry, chop, mine, harvest, build, fight, rest, pray — plus a crowned
+king sheet and a spear-and-shield militia sheet. Tunic colours are
+hue-rotated at runtime (our people in red/blue/green/brown, rivals in
+their banner colour, newcomers in teal). Animation is chosen from the
+real task state in `render.js` (`animFor`), frames run on a sim clock
+that freezes when paused and caps at 1.7× so 4× speed doesn't strobe,
+and work throws particles (wood chips, stone sparks, grain, hammer
+dust) with trees shaking under the axe. Buildings/trees/rocks/farm
+were re-rendered in the same toon+outline style
+(`blender/make_world.py`); terrain gained grass tufts, flowers,
+bushes, worn paths and animated water shimmer. v1.0 saves load
+unchanged (visual-only change, save schema untouched).
