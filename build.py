@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Bundle SHRINE & CROWN v1.1 into ONE self-contained HTML file.
+"""Bundle SHRINE & CROWN v1.1.1 into ONE self-contained HTML file.
 Concatenates src/*.js (plain scripts on window.SC, no ES modules),
 inlines src/style.css, and embeds assets/sprites/*.png as base64 data URIs.
-Outputs: index.html (here) and ~/workspace/Shrine-and-Crown-v1.1.html
+Outputs: index.html (here) and ~/workspace/Shrine-and-Crown-v1.1.1.html
 (Earlier stage delivery files are left untouched.)
 The result works opened directly as file:// — zero dependencies, no server.
 """
@@ -44,7 +44,7 @@ def main():
     out = os.path.join(ROOT, "index.html")
     with open(out, "w", encoding="utf-8") as f:
         f.write(html)
-    versioned = os.path.expanduser("~/workspace/Shrine-and-Crown-v1.1.html")
+    versioned = os.path.expanduser("~/workspace/Shrine-and-Crown-v1.1.1.html")
     shutil.copyfile(out, versioned)
     print(f"sprites: {len(SPRITES)} PNGs, {total // 1024} KB raw")
     print(f"built {out} ({os.path.getsize(out) // 1024} KB)")

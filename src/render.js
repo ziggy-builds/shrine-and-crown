@@ -25,6 +25,43 @@
   var ANIM_FPS = { idle: 5, walk: 9, carry: 8, chop: 7, mine: 7,
                    harvest: 6, build: 8, fight: 9, rest: 3, pray: 4,
                    cheer: 7, guard: 4 };
+  // Feet baseline per animation, MEASURED from the sheet alpha:
+  // in a 96px frame the standing feet bottom edge is row 80
+  // (16px of transparent padding below) and the seated rest/pray
+  // body rests at row 87. drawPerson anchors THIS row to the
+  // person's single ground point (see PERSON_SHADOW below).
+  // Tools striking below the baseline (axe/sickle/hammer) are in
+  // front of the feet, so they correctly land below the feet
+  // line. Guarded by tests/test_visual.js, which re-measures
+  // the PNGs.
+  var BASELINES = {
+    char: { idle: 80, walk: 81, carry: 81, chop: 80, mine: 80,
+            harvest: 80, build: 80, fight: 80, rest: 87, pray: 87 },
+    king: { idle: 80, walk: 81, pray: 87, rest: 87, cheer: 80 },
+    militia: { idle: 80, walk: 81, fight: 80, guard: 82 }
+  };
+  function baselineFor(sheet, anim) {
+    var b = BASELINES[sheet];
+    return (b && b[anim]) || 80;
+  }
+  // Ground contact (v1.1.1 round 2): ONE ground point per person.
+  // The feet baseline anchors exactly on groundY, and the shadow
+  // ellipse is derived from that same groundY — never a separate
+  // offset. Round 1 centred a thin ellipse (ry = 0.096 tile) ON
+  // the feet edge: its top half hid behind the boots and the
+  // visible remainder was a detached crescent below the feet,
+  // which still read as floating on Cat's phone. Now the shadow
+  // is a pool the feet stand IN: centre lifted 0.45*ry above
+  // groundY, ry = 0.143 tile, so the ellipse spans from
+  // 1.45*ry above the feet (behind the ankles) to 0.55*ry
+  // below them (toward the viewer) and overlaps the boots on
+  // every side. tests/test_visual.js asserts this geometry.
+  var PERSON_SHADOW = { rx: 0.34, ryRatio: 0.42, centreLift: 0.45 };
+  function personShadow(groundY, personTile) {
+    var rx = personTile * PERSON_SHADOW.rx;
+    var ry = rx * PERSON_SHADOW.ryRatio;
+    return { cy: groundY - ry * PERSON_SHADOW.centreLift, rx: rx, ry: ry };
+  }
   // Tunic palette for our own people (banner colours tint rivals).
   var TUNICS = ['#c9403d', '#3d6fc9', '#3da35d', '#8a5a2b'];
 
@@ -178,10 +215,13 @@
     var fh = (img.naturalHeight || img.height) / rows;
     var frame = frameIndex(a.anim, clock, ((p.id || 0) % 13) / 13);
     var w = tilePx * (p.isKing || p.isRuler ? 1.92 : 1.72);
+    // baseY is the ground point: the measured feet row lands
+    // exactly on it, at any zoom or child scale.
+    var destY = baseY - baselineFor(a.sheet, a.anim) / 96 * w;
     ctx.save();
     if (flip < 0) { ctx.translate(cx, 0); ctx.scale(-1, 1); ctx.translate(-cx, 0); }
     ctx.drawImage(img, frame * fw, SHEETS[a.sheet][a.anim] * fh, fw, fh,
-                  cx - w / 2, baseY - w, w, w);
+                  cx - w / 2, destY, w, w);
     ctx.restore();
     return a;
   }
@@ -229,10 +269,10 @@
     }
     ctx.globalAlpha = 1;
   }
-  function shadow(ctx, cx, cy, rx) {
-    ctx.fillStyle = 'rgba(20,40,16,0.28)';
+  function shadow(ctx, cx, cy, rx, ryRatio) {
+    ctx.fillStyle = 'rgba(20,40,16,0.32)';
     ctx.beginPath();
-    ctx.ellipse(cx, cy, rx, rx * 0.32, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy, rx, rx * (ryRatio || 0.32), 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -540,15 +580,20 @@
       } else {
         var p = d.p;
         var pcx = sx(p.x), pbase = sy(p.y + 8);
-        shadow(ctx, pcx, pbase - 2, tilePx * 0.30);
+        var isChild = !p.isKing && p.age !== undefined && p.age < CFG.PEOPLE.ADULT_AGE;
+        var personTile = isChild ? tilePx * 0.66 : tilePx;
+        // One ground point: feet anchor AND shadow derive from
+        // pbase (see PERSON_SHADOW). Do not add separate offsets.
+        var pshadow = personShadow(pbase, personTile);
+        shadow(ctx, pcx, pshadow.cy, pshadow.rx, PERSON_SHADOW.ryRatio);
         if (selected && selected.kind === 'person' && selected.id === p.id) {
           ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 2.5;
           ctx.beginPath();
-          ctx.ellipse(pcx, pbase - 2, tilePx * 0.44, tilePx * 0.17, 0, 0, Math.PI * 2);
+          ctx.ellipse(pcx, pshadow.cy, personTile * 0.44,
+                      personTile * 0.44 * PERSON_SHADOW.ryRatio,
+                      0, 0, Math.PI * 2);
           ctx.stroke();
         }
-        var isChild = !p.isKing && p.age !== undefined && p.age < CFG.PEOPLE.ADULT_AGE;
-        var personTile = isChild ? tilePx * 0.66 : tilePx;
         // Facing: movement direction, or toward the work target.
         var flip = p.facing < 0 ? -1 : 1;
         if (p.task && p.task.phase === 'work') {
@@ -562,7 +607,7 @@
           if (targetX !== null && Math.abs(targetX - p.x) > 4)
             flip = targetX < p.x ? -1 : 1;
         }
-        var played = drawPerson(ctx, p, d, pcx, pbase + tilePx * 0.06,
+        var played = drawPerson(ctx, p, d, pcx, pbase,
                                 personTile, animClock, flip);
         // Work feedback particles at the tool / feet.
         if (animDt > 0 && tilePx > 13) {
@@ -574,7 +619,7 @@
           else if ((played.anim === 'walk' || played.anim === 'carry') && p.moving)
             spawnParticles(played.anim, p.x, p.y + 7, animDt, rateMul);
         }
-        var topY = pbase - personTile * (p.isKing || p.isRuler ? 1.62 : 1.48);
+        var topY = pbase - personTile * (p.isKing || p.isRuler ? 1.46 : 1.30);
         // Stage 2 state icons: praying king, resting/celebrating peasants.
         var stateIcon = d.party ? (d.party.kind === 'caravan' ? '🐴' : '⚔️')
           : d.rivalAgent && p.isRuler ? '👑'
@@ -737,5 +782,8 @@
 
   SC.render = { loadSprites: loadSprites, render: render,
                 renderMinimap: renderMinimap, animFor: animFor,
-                frameIndex: frameIndex, SHEETS: SHEETS, ANIM_FPS: ANIM_FPS };
+                frameIndex: frameIndex, SHEETS: SHEETS, ANIM_FPS: ANIM_FPS,
+                BASELINES: BASELINES, baselineFor: baselineFor,
+                PERSON_SHADOW: PERSON_SHADOW,
+                personShadow: personShadow };
 })();

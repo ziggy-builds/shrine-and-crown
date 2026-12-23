@@ -1,4 +1,4 @@
-# SHRINE & CROWN — Stage 6 · v1.1 Visual (complete)
+# SHRINE & CROWN — Stage 6 · v1.1.1 Visual (complete)
 
 A 2D top-down god simulation for the web browser. You are the god. You
 watch over a small civilization — **you never control anyone directly.**
@@ -12,7 +12,7 @@ rebellion, and rival villages with trade, alliances and war.
 
 ## Play it
 
-Open `index.html` (or `~/workspace/Shrine-and-Crown-v1.1.html`) in
+Open `index.html` (or `~/workspace/Shrine-and-Crown-v1.1.1.html`) in
 any browser — phone or desktop. It is one self-contained file: no
 server, no CDN, no dependencies, works from `file://`.
 
@@ -240,7 +240,7 @@ Android file viewer.
 ## Rebuild & verify
 
 ```bash
-python3 build.py   # also writes ~/workspace/Shrine-and-Crown-v1.1.html
+python3 build.py   # also writes ~/workspace/Shrine-and-Crown-v1.1.1.html
 node tests/test_stage1.js   # 44 checks
 node tests/test_stage2.js   # 21 checks
 node tests/test_stage3.js   # 29 checks

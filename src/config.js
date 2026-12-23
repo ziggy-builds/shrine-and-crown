@@ -4,7 +4,7 @@
   'use strict';
   var SC = (typeof window !== 'undefined' ? window : globalThis).SC =
     (typeof window !== 'undefined' ? window : globalThis).SC || {};
-  SC.VERSION = 'SHRINE & CROWN — Stage 6 · v1.1 Visual';
+  SC.VERSION = 'SHRINE & CROWN — Stage 6 · v1.1.1 Visual';
   SC.CFG = {
     MAP_W: 96, MAP_H: 96, TILE: 32,
     DAY_SECONDS: 90,               // one in-game day at 1x

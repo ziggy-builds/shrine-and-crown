@@ -699,7 +699,7 @@
   function renderStart(info) {
     var box = $('start-screen');
     var html = '<div class="start-title">SHRINE &amp; CROWN</div>' +
-      '<div class="start-sub">Stage 6 · v1.1 Visual — the complete game<br>' +
+      '<div class="start-sub">Stage 6 · v1.1.1 Visual — the complete game<br>' +
       'You are the god. You watch — you do not command.</div>' +
       '<div class="start-loop">👑 A king rules a small village by his ' +
       'own traits. 🙏 When he prays at your shrine, you may counsel ' +

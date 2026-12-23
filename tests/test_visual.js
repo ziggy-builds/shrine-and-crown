@@ -5,6 +5,7 @@
 const fs = require('fs');
 const vm = require('vm');
 const path = require('path');
+const zlib = require('zlib');
 
 globalThis.window = undefined;
 for (const m of ['config.js', 'rng.js', 'mapgen.js', 'king.js', 'research.js',
@@ -21,7 +22,7 @@ function ok(cond, label, extra) {
 }
 
 console.log('— version —');
-ok(SC.VERSION === 'SHRINE & CROWN — Stage 6 · v1.1 Visual', 'v1.1 Visual marker', SC.VERSION);
+ok(SC.VERSION === 'SHRINE & CROWN — Stage 6 · v1.1.1 Visual', 'v1.1.1 Visual marker', SC.VERSION);
 
 console.log('— animation state mapping (every job) —');
 const cases = [
@@ -97,9 +98,141 @@ if (fs.existsSync(bundle)) {
   for (const name of ['char', 'king', 'militia', 'house2', 'tree2'])
     ok(html.includes(name + ': "data:image/png;base64,'),
        'bundle embeds ' + name);
-  ok(html.includes('v1.1 Visual'), 'bundle carries v1.1 marker');
+  ok(html.includes('v1.1.1 Visual'), 'bundle carries v1.1 marker');
   ok(html.length <= 1.45 * 1024 * 1024,
      'bundle <= ~1.4MB (' + Math.round(html.length / 1024) + 'KB)');
+}
+
+
+console.log('— feet baseline: nobody floats (v1.1.1 regression) —');
+/* Minimal PNG alpha decoder (8-bit palette+tRNS and RGBA) so the
+   test re-measures the actual sheets: if a re-render moves the
+   feet, or someone re-anchors to the frame bottom, this fails. */
+function pngAlpha(file) {
+  const b = fs.readFileSync(file);
+  let off = 8, w = 0, h = 0, colorType = 0, trns = null;
+  const idat = [];
+  while (off < b.length) {
+    const len = b.readUInt32BE(off), type = b.toString('ascii', off + 4, off + 8);
+    const data = b.subarray(off + 8, off + 8 + len);
+    if (type === 'IHDR') {
+      w = data.readUInt32BE(0); h = data.readUInt32BE(4);
+      if (data[8] !== 8) throw new Error('bit depth ' + data[8]);
+      colorType = data[9];
+    } else if (type === 'tRNS') trns = data;
+    else if (type === 'IDAT') idat.push(data);
+    else if (type === 'IEND') break;
+    off += 12 + len;
+  }
+  const bpp = colorType === 6 ? 4 : colorType === 3 ? 1 : 0;
+  if (!bpp) throw new Error('color type ' + colorType);
+  const raw = zlib.inflateSync(Buffer.concat(idat));
+  const stride = w * bpp, px = Buffer.alloc(stride * h);
+  for (let y = 0; y < h; y++) {
+    const f = raw[y * (stride + 1)], row = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
+    const out = px.subarray(y * stride, (y + 1) * stride);
+    const prev = y ? px.subarray((y - 1) * stride, y * stride) : null;
+    for (let x = 0; x < stride; x++) {
+      const a = x >= bpp ? out[x - bpp] : 0, bb = prev ? prev[x] : 0;
+      const c = x >= bpp && prev ? prev[x - bpp] : 0;
+      let v = row[x];
+      if (f === 1) v += a; else if (f === 2) v += bb;
+      else if (f === 3) v += (a + bb) >> 1;
+      else if (f === 4) {
+        const pp = a + bb - c, pa = Math.abs(pp - a), pb = Math.abs(pp - bb), pc = Math.abs(pp - c);
+        v += pa <= pb && pa <= pc ? a : pb <= pc ? bb : c;
+      }
+      out[x] = v & 255;
+    }
+  }
+  const alpha = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++)
+    alpha[i] = colorType === 6 ? px[i * 4 + 3]
+             : (trns && px[i] < trns.length ? trns[px[i]] : 255);
+  return { w, h, alpha };
+}
+/* Measured feet/seat bottom (exclusive row in the 96px frame),
+   from the v1.1 sheets. Standing 80, seated rest/pray 87. */
+const FEET = {
+  char: { idle: 80, walk: 81, carry: 81, chop: 80, mine: 80,
+          harvest: 80, build: 80, fight: 80, rest: 87, pray: 87 },
+  king: { idle: 80, walk: 81, pray: 87, rest: 87, cheer: 80 },
+  militia: { idle: 80, walk: 81, fight: 80, guard: 82 }
+};
+for (const [sheet, anims] of Object.entries(FEET)) {
+  const img = pngAlpha(path.join(__dirname, '..', 'assets', 'sprites', sheet + '.png'));
+  for (const [anim, feet] of Object.entries(anims)) {
+    ok(R.baselineFor(sheet, anim) === feet,
+       `${sheet}/${anim} anchor = measured feet row ${feet}`,
+       'anchor ' + R.baselineFor(sheet, anim));
+    /* Contact proof from the pixels: in the central body band
+       (x 34..62, tools at the sides excluded) the lowest opaque
+       row across the cycle must reach the anchor (some frame
+       plants its feet there) without the body sinking past it
+       in the resting frames. Idle/rest/pray: every frame. */
+    const row = R.SHEETS[sheet][anim], bottoms = [];
+    for (let c = 0; c < 8; c++) {
+      let bottom = 0;
+      for (let y = 0; y < 96; y++)
+        for (let x = 34; x < 62; x++)
+          if (img.alpha[(row * 96 + y) * img.w + c * 96 + x] > 10) bottom = y + 1;
+      bottoms.push(bottom);
+    }
+    const contact = Math.max(...bottoms);
+    if (anim === 'idle' || anim === 'rest' || anim === 'pray' || anim === 'cheer')
+      ok(bottoms.every(v => Math.abs(v - feet) <= 1),
+         `${sheet}/${anim} every frame rests on row ${feet}`,
+         'bottoms ' + bottoms.join(','));
+    else if (anim === 'walk' || anim === 'carry')
+      ok(contact === feet && Math.min(...bottoms) >= feet - 6,
+         `${sheet}/${anim} contact frame plants at ${feet}, lift <= 6px`,
+         'bottoms ' + bottoms.join(','));
+    else /* work/fight/guard: tools may strike below the feet line,
+            but the body must still plant at the anchor in-cycle */
+      ok(bottoms.some(v => Math.abs(v - feet) <= 1),
+         `${sheet}/${anim} body plants at row ${feet} in-cycle`,
+         'bottoms ' + bottoms.join(','));
+  }
+}
+/* Shadow geometry (round 2): feet anchor and shadow centre must
+   derive from ONE ground point so they can never drift apart.
+   The ellipse must overlap the feet: top well above the feet
+   line (behind the ankles), bottom below it (toward viewer),
+   centre lifted exactly centreLift*ry above the ground point.
+   Round 1 centred a thin ellipse on the feet edge and the
+   visible crescent below the boots still read as floating. */
+{
+  const groundY = 500;
+  for (const tile of [22, 32, 56, 32 * 0.66]) { // phone, default, zoomed, child
+    const s = R.personShadow(groundY, tile);
+    const top = s.cy - s.ry, bottom = s.cy + s.ry;
+    ok(Math.abs((groundY - s.cy) - R.PERSON_SHADOW.centreLift * s.ry) < 1e-9,
+       `shadow centre offset = centreLift*ry at tile ${tile}`);
+    ok(top < groundY - s.ry && bottom > groundY + s.ry * 0.4,
+       `shadow pool overlaps feet at tile ${tile}`,
+       `span ${top.toFixed(1)}..${bottom.toFixed(1)} vs feet ${groundY}`);
+    ok(s.ry >= tile * 0.13,
+       `shadow ry >= 0.13 tile at tile ${tile}`, 'ry ' + s.ry.toFixed(1));
+  }
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'render.js'), 'utf8');
+  ok(src.includes('personShadow(pbase, personTile)') &&
+     src.includes('drawPerson(ctx, p, d, pcx, pbase,'),
+     'feet anchor and shadow both derive from pbase (one ground point)');
+  ok(!/pbase - 2/.test(src), 'no separate pbase offset remains');
+}
+/* World sprites: measured transparent pad below the base is ~2%
+   of height (buildings also sink 0.12 tile into the ground), so
+   they do not float; guard against a re-render changing that. */
+for (const name of ['townhall','house','house2','shrine','farm','watchtower',
+                    'tree','tree2','pine','rock','iron','gold']) {
+  const img = pngAlpha(path.join(__dirname, '..', 'assets', 'sprites', name + '.png'));
+  let bottom = 0;
+  for (let y = 0; y < img.h; y++)
+    for (let x = 0; x < img.w; x++)
+      if (img.alpha[y * img.w + x] > 10) bottom = y + 1;
+  ok((img.h - bottom) / img.h <= 0.035,
+     name + ' base pad <= 3.5% (no float)',
+     'pad ' + (img.h - bottom) + '/' + img.h);
 }
 
 console.log('— v1.0 save still loads (visual-only change) —');
