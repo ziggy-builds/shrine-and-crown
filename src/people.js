@@ -218,7 +218,10 @@
       return b.type === 'watchtower' && b.done;
     }).length;
     var v = state.village;
-    var safety = 54 + Math.min(26, towers * 13) -
+    var militia = state.peasants.filter(function (q) { return q.militia; }).length;
+    var threat = state.diplomacy ? state.diplomacy.threatLevel : 0;
+    var safety = 54 + Math.min(26, towers * 13) +
+      Math.min(18, militia * 3.2) - threat * 17 -
       (v ? v.trauma : 0) -
       (SC.events && SC.events.hasActive(state, 'bandits') ? 22 : 0) -
       (SC.events && SC.events.hasActive(state, 'disease') ? 8 : 0) -

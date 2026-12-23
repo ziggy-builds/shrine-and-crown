@@ -171,6 +171,36 @@ async function main() {
     (await evl('window.__SC.snapshot()')).chronicle));
   await shot('phone-chronicle.png', 412, 915, 2);
 
+  // Stage 5 moments: rivals panel, rival village, caravan, war banner.
+  await evl(`window.__SC.autoPray = 'silent'`);
+  await evl(`window.__SC.discoverRival(0); window.__SC.discoverRival(1);
+             window.__SC.discoverRival(2)`);
+  await evl(`window.__SC.fastForward(240)`);
+  await evl(`document.querySelector('[data-tab="rivals"]').click()`);
+  await evl(`document.getElementById('sheet-body').scrollTop = 0`);
+  await sleep(500);
+  console.log('rivals:', JSON.stringify(
+    (await evl('window.__SC.snapshot()')).rivals.map(r =>
+      r.name + ' pop' + r.pop + ' str' + r.strength + ' ' + r.relationState)));
+  await shot('phone-rivals-panel.png', 412, 915, 2);
+  const rv = (await evl('window.__SC.snapshot()')).rivals[0];
+  await evl(`window.__SC.centerOn(${rv.x}, ${rv.y})`);
+  await evl(`document.getElementById('sheet-toggle').click()`);
+  await sleep(500);
+  await shot('desktop-rival-village.png', 1280, 800, 1);
+  await evl(`window.__SC.forceTrade(1, 0)`);
+  await evl(`window.__SC.fastForward(10)`);
+  const party = (await evl('window.__SC.snapshot()')).diplomacy.parties
+    .filter(p => p.kind === 'caravan' && p.from === 1)[0];
+  if (party) await evl(`window.__SC.centerOn(${Math.round(party.x / 32)}, ${Math.round(party.y / 32)})`);
+  await sleep(500);
+  await shot('phone-caravan.png', 412, 915, 2);
+  await evl(`window.__SC.forceWar(2, 0)`);
+  await sleep(500);
+  console.log('war banner:', await evl(
+    `document.getElementById('event-banner').textContent`));
+  await shot('phone-war-banner.png', 412, 915, 2);
+
   console.log('console errors:', errors.length ? errors : 'NONE');
   ws.close();
   chrome.kill();

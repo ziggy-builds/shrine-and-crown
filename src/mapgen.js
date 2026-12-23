@@ -2,7 +2,8 @@
    Random tile map from a seed: grass, fertile land, water, sand shores,
    forests, and stone / iron / gold deposits. The starting area is
    guaranteed survivable: a village clearing plus forest, stone, fertile
-   land and water within ~14 tiles. Pure logic: browser + Node. */
+   land and water within ~14 tiles. Stage 5 also sites 3 rival villages far away on survivable land.
+   Pure logic: browser + Node. */
 (function () {
   'use strict';
   var root = (typeof window !== 'undefined' ? window : globalThis);
@@ -217,9 +218,127 @@
       }
     }
 
+    // ---- Stage 5: three rival village sites ----
+    // Far from the player and each other, on open survivable land.
+    // Separation relaxes only if the map's water leaves no better sites;
+    // the test suite asserts the normal separation across 30 seeds.
+    function landFrac(cx, cy, r) {
+      var land = 0, total = 0;
+      for (var yy = cy - r; yy <= cy + r; yy++)
+        for (var xx = cx - r; xx <= cx + r; xx++) {
+          if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+          if (Math.hypot(xx - cx, yy - cy) > r) continue;
+          total++;
+          if (terrain[yy * W + xx] !== T.WATER) land++;
+        }
+      return total ? land / total : 0;
+    }
+    var rivalSites = [];
+    var thresholds = [[34, 28], [31, 25], [27, 22], [23, 19]];
+    for (var ti = 0; ti < thresholds.length && rivalSites.length < 3; ti++) {
+      var cands = [];
+      for (var cy3 = 13; cy3 <= H - 14; cy3 += 2)
+        for (var cx3 = 13; cx3 <= W - 14; cx3 += 2) {
+          if (Math.hypot(cx3 - sx, cy3 - sy) < thresholds[ti][0]) continue;
+          var lf = landFrac(cx3, cy3, 13);
+          if (lf < 0.70) continue;
+          cands.push({ x: cx3, y: cy3,
+                       score: lf * 10 + rng.next() * 2.2 -
+                              Math.abs(Math.hypot(cx3 - sx, cy3 - sy) - 46) * 0.012 });
+        }
+      cands.sort(function (a, b) { return b.score - a.score; });
+      rivalSites = [];
+      for (var ci = 0; ci < cands.length && rivalSites.length < 3; ci++) {
+        var c = cands[ci];
+        var far = rivalSites.every(function (r) {
+          return Math.hypot(c.x - r.x, c.y - r.y) >= thresholds[ti][1];
+        });
+        if (far) rivalSites.push({ x: c.x, y: c.y });
+      }
+    }
+    // Last-resort corners (still cleared + guaranteed below).
+    var corners = [[15, 15], [W - 16, 15], [15, H - 16], [W - 16, H - 16]];
+    for (var qi = 0; rivalSites.length < 3 && qi < corners.length; qi++) {
+      var q = { x: corners[qi][0], y: corners[qi][1] };
+      if (Math.hypot(q.x - sx, q.y - sy) > 20 &&
+          rivalSites.every(function (r) {
+            return Math.hypot(q.x - r.x, q.y - r.y) > 18;
+          })) rivalSites.push(q);
+    }
+    function countNearSite(site, kind, isNode, radius) {
+      var n = 0;
+      for (var yy = site.y - radius; yy <= site.y + radius; yy++)
+        for (var xx = site.x - radius; xx <= site.x + radius; xx++) {
+          if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+          if (Math.hypot(xx - site.x, yy - site.y) > radius) continue;
+          if ((isNode ? node[yy * W + xx] : terrain[yy * W + xx]) === kind) n++;
+        }
+      return n;
+    }
+    function siteBlob(site, angle, dist, r, fn) {
+      var cx = Math.round(site.x + Math.cos(angle) * dist);
+      var cy = Math.round(site.y + Math.sin(angle) * dist);
+      for (var yy = cy - r; yy <= cy + r; yy++)
+        for (var xx = cx - r; xx <= cx + r; xx++) {
+          if (xx < 1 || yy < 1 || xx >= W - 1 || yy >= H - 1) continue;
+          // Never eat into any village clearing (player or rival).
+          if (Math.max(Math.abs(xx - sx), Math.abs(yy - sy)) <= 6) continue;
+          var inClearing = rivalSites.some(function (r2) {
+            return Math.max(Math.abs(xx - r2.x), Math.abs(yy - r2.y)) <= 6;
+          });
+          if (inClearing) continue;
+          if (Math.hypot(xx - cx, yy - cy) <= r + ((variant[yy * W + xx] % 3) - 1) * 0.4)
+            fn(xx, yy, yy * W + xx);
+        }
+    }
+    rivalSites.forEach(function (site, siteI) {
+      for (var y2 = site.y - 7; y2 <= site.y + 7; y2++)
+        for (var x2 = site.x - 7; x2 <= site.x + 7; x2++) {
+          var j = y2 * W + x2;
+          if (Math.hypot(x2 - site.x, y2 - site.y) <= 6.5 ||
+              Math.max(Math.abs(x2 - site.x), Math.abs(y2 - site.y)) <= 5) {
+            terrain[j] = T.GRASS; node[j] = N.NONE; nodeAmt[j] = 0;
+          }
+        }
+      var a0 = rng.range(0, Math.PI * 2) + siteI * 2.1;
+      function ensureSite(minCount, countFn, placeFn) {
+        for (var attempt = 0; attempt < 8 && countFn() < minCount; attempt++)
+          placeFn(a0 + attempt * 0.95, 9 + (attempt % 3));
+      }
+      ensureSite(5, function () { return countNearSite(site, T.WATER, false, 14); },
+        function (angle, dist) {
+          siteBlob(site, angle, dist, 3, function (xx, yy, j) {
+            terrain[j] = T.WATER; node[j] = N.NONE; nodeAmt[j] = 0;
+          });
+        });
+      ensureSite(9, function () {
+        return countNearSite(site, N.TREE, true, 14) +
+               countNearSite(site, N.PINE, true, 14);
+      }, function (angle, dist) {
+        siteBlob(site, angle + 2.0, dist, 3, function (xx, yy, j) {
+          terrain[j] = T.GRASS;
+          node[j] = rng.chance(0.8) ? N.TREE : N.PINE;
+          nodeAmt[j] = cfg.NODE_AMOUNT.tree;
+        });
+      });
+      ensureSite(7, function () { return countNearSite(site, T.FERTILE, false, 14); },
+        function (angle, dist) {
+          siteBlob(site, angle + 4.1, dist - 1, 3, function (xx, yy, j) {
+            terrain[j] = T.FERTILE; node[j] = N.NONE; nodeAmt[j] = 0;
+          });
+        });
+      ensureSite(3, function () { return countNearSite(site, N.STONE, true, 14); },
+        function (angle, dist) {
+          siteBlob(site, angle + 5.2, dist, 2, function (xx, yy, j) {
+            terrain[j] = T.GRASS; node[j] = N.STONE;
+            nodeAmt[j] = cfg.NODE_AMOUNT.stone;
+          });
+        });
+    });
+
     return {
       w: W, h: H, terrain: terrain, node: node, nodeAmt: nodeAmt,
-      variant: variant, start: { x: sx, y: sy }
+      variant: variant, start: { x: sx, y: sy }, rivalSites: rivalSites
     };
   }
 

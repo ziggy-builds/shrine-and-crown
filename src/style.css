@@ -188,3 +188,24 @@ button { font-family: inherit; cursor: pointer; }
   #event-banner { top: 224px; bottom: auto; font-size: 13.5px; }
   .bar-row .bar-label { width: 112px; }
 }
+
+/* Stage 5: rivals panel, diplomacy banners, five tabs on a phone */
+.tab { font-size: 13.5px; padding: 0 2px; }
+#sheet-toggle { width: 40px; }
+#event-banner.war { background: rgba(72, 10, 10, 0.97); border-color: #ff5a4e; color: #ffe0da; }
+#event-banner.alliance { background: rgba(12, 52, 30, 0.97); border-color: #5fd68a; color: #dcffe8; }
+#event-banner.diplomacy { background: rgba(14, 34, 64, 0.97); border-color: #6db3f2; color: #e2f0ff; }
+.log-line.diplomacy { color: #a8d8ff; }
+.rival-card { border: 1px solid rgba(255,255,255,0.13); border-radius: 12px;
+  padding: 8px 10px; margin: 8px 0; background: rgba(255,255,255,0.045); }
+.rival-card.unknown { opacity: 0.75; border-style: dashed; }
+.rival-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+  font-size: 15px; }
+.banner-dot { width: 15px; height: 15px; border-radius: 4px; flex: none;
+  border: 1.5px solid rgba(0,0,0,0.55); display: inline-block; }
+.rel-state { margin-left: auto; font-weight: 700; font-size: 13px;
+  color: #ffe9a8; }
+@media (max-width: 520px) {
+  .tab { font-size: 12.5px; }
+  .rival-head { font-size: 14px; }
+}

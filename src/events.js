@@ -188,7 +188,9 @@
     var towers = state.buildings.filter(function (b) {
       return b.type === 'watchtower' && b.done;
     }).length;
-    var defence = towers * 0.22 + (hasKing(state, 'warlike') ? 0.18 : 0) +
+    var militiaN = state.peasants.filter(function (q) { return q.militia; }).length;
+    var defence = towers * 0.22 + Math.min(0.24, militiaN * 0.05) +
+                  (hasKing(state, 'warlike') ? 0.18 : 0) +
                   (hasKing(state, 'paranoid') ? 0.10 : 0);
     var frac = clamp(state.rng.range(0.16, 0.30) - defence, 0.04, 0.32);
     var stolenFood = Math.floor(state.stock.food * frac);
@@ -465,7 +467,8 @@
         var towers = state.buildings.filter(function (b) {
           return b.type === 'watchtower' && b.done;
         }).length;
-        var chance = 0.42 + towers * 0.16 +
+        var militiaC = state.peasants.filter(function (q) { return q.militia; }).length;
+        var chance = 0.42 + towers * 0.16 + Math.min(0.3, militiaC * 0.07) +
                      (hasKing(state, 'warlike') ? 0.18 : 0) +
                      (full ? 0.12 : 0);
         var ban = activeOf(state, 'bandits');

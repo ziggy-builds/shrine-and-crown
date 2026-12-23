@@ -30,6 +30,13 @@
       for (var y = b.y; y < b.y + b.h; y++)
         for (var x = b.x; x < b.x + b.w; x++) blocked[y * m.w + x] = 1;
     });
+    // Stage 5: rival buildings block too (farms walkable like ours).
+    (state.rivalBuildings || []).forEach(function (b) {
+      if (b.type === 'farm') return;
+      for (var y = b.y; y < b.y + b.h; y++)
+        for (var x = b.x; x < b.x + b.w; x++)
+          if (x >= 0 && y >= 0 && x < m.w && y < m.h) blocked[y * m.w + x] = 1;
+    });
     state.blocked = blocked;
   }
 
@@ -71,10 +78,12 @@
       visible: new Uint8Array(map.w * map.h),
       wear: new Float32Array(map.w * map.h),
       blocked: null, nextId: 1,
-      stats: { gathered: { food: 0, wood: 0, stone: 0 }, built: 0, trips: 0,
+      stats: { gathered: { food: 0, wood: 0, stone: 0, iron: 0, gold: 0 }, built: 0, trips: 0,
                decrees: 0, restDecrees: 0, rests: 0, births: 0, deaths: 0,
                left: 0, complaints: 0, refusals: 0, rebellions: 0,
-               events: 0, joined: 0 },
+               events: 0, joined: 0, trades: 0, gifts: 0, alliances: 0,
+               betrayals: 0, raids: 0, wars: 0, battles: 0,
+               tributePaid: 0, tributeTaken: 0 },
       celebrateUntil: 0,
       plannerT: 0.6, fogT: 0, eatAcc: 0, warnT: {}, discovered: {},
       jobLogT: 0
@@ -116,6 +125,7 @@
     if (SC.people) SC.people.initState(state);
     if (SC.prayer) SC.prayer.initState(state);
     if (SC.events) SC.events.initState(state);
+    if (SC.rivals) SC.rivals.initState(state); // Stage 5 neighbours
     log(state, 'You watch. You do not command — but when he prays at ' +
       'your shrine, you may answer… or stay silent.', 'god');
     if (SC.ai && SC.ai.updateFog) SC.ai.updateFog(state, true);

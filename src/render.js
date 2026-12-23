@@ -111,6 +111,28 @@
     state.buildings.forEach(function (b) {
       drawables.push({ kind: 'building', b: b, baseY: (b.y + b.h) * TILE });
     });
+    // Stage 5: rival villages (only where the fog has lifted), their
+    // villagers, and marching caravans / raiders / armies.
+    (state.rivalBuildings || []).forEach(function (b) {
+      var ci = (b.y + 1) * m.w + (b.x + 1);
+      if (!state.explored[ci]) return;
+      drawables.push({ kind: 'building', b: b, baseY: (b.y + b.h) * TILE });
+    });
+    (state.rivals || []).forEach(function (r) {
+      if (!r.discovered) return;
+      r.agents.forEach(function (a) {
+        var ai = Math.floor(a.y / TILE) * m.w + Math.floor(a.x / TILE);
+        if (!state.explored[ai]) return;
+        drawables.push({ kind: 'person', p: a, baseY: a.y + 6, rivalAgent: r });
+      });
+    });
+    if (state.diplomacy) state.diplomacy.parties.forEach(function (party) {
+      party.units.forEach(function (u) {
+        var ui = Math.floor(u.y / TILE) * m.w + Math.floor(u.x / TILE);
+        if (!state.explored[ui] && party.phase !== 'battling') return;
+        drawables.push({ kind: 'person', p: u, baseY: u.y + 6, party: party });
+      });
+    });
     (state.graves || []).forEach(function (g) {
       drawables.push({ kind: 'grave', g: g, baseY: (g.y + 0.85) * TILE });
     });
@@ -194,6 +216,35 @@
             ctx.fillText('💔', bcx + tilePx * 0.55, bbase - tilePx * 1.3);
           }
         }
+        if (b.owner) {
+          // Banner pole in the village colour — neighbours read at a glance.
+          var poleX = bcx + tilePx * b.w * 0.34;
+          var poleTop = bbase - tilePx * (b.type === 'townhall' ? 2.5 : 1.9);
+          ctx.strokeStyle = '#5a4028'; ctx.lineWidth = Math.max(2, tilePx * 0.06);
+          ctx.beginPath(); ctx.moveTo(poleX, bbase - tilePx * 0.1);
+          ctx.lineTo(poleX, poleTop); ctx.stroke();
+          ctx.fillStyle = b.color || '#c9403d';
+          ctx.beginPath();
+          ctx.moveTo(poleX, poleTop);
+          ctx.lineTo(poleX + tilePx * 0.72, poleTop + tilePx * 0.17);
+          ctx.lineTo(poleX, poleTop + tilePx * 0.36);
+          ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 1; ctx.stroke();
+          if (b.type === 'townhall' && tilePx >= 15) {
+            var rv = (state.rivals || [])[b.owner - 1];
+            if (rv && rv.discovered) {
+              ctx.font = 'bold 12px system-ui, sans-serif';
+              ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+              var tw2 = ctx.measureText(rv.name).width;
+              ctx.fillStyle = 'rgba(0,0,0,0.6)';
+              ctx.fillRect(bcx - tw2 / 2 - 5, poleTop - 19, tw2 + 10, 16);
+              ctx.fillStyle = rv.color;
+              ctx.fillRect(bcx - tw2 / 2 - 5, poleTop - 19, 4, 16);
+              ctx.fillStyle = '#ffffff';
+              ctx.fillText(rv.name, bcx + 2, poleTop - 3);
+            }
+          }
+        }
         if (selected && selected.kind === 'building' && selected.id === b.id) {
           ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 2.5;
           ctx.strokeRect(sx(b.x * TILE) + 1, sy(b.y * TILE) + 1,
@@ -219,7 +270,10 @@
         ctx.restore();
         var topY = pbase - bobY - personTile * (p.isKing ? 1.32 : 1.18);
         // Stage 2 state icons: praying king, resting/celebrating peasants.
-        var stateIcon = p.isKing && p.action === 'shrine' && p.actionPhase === 'wait' ? '🙏'
+        var stateIcon = d.party ? (d.party.kind === 'caravan' ? '🐴' : '⚔️')
+          : d.rivalAgent && p.isRuler ? '👑'
+          : p.militia ? '⚔️'
+          : p.isKing && p.action === 'shrine' && p.actionPhase === 'wait' ? '🙏'
           : !p.isKing && p.sick ? '🤒'
           : !p.isKing && (p.status === 'refusing' || p.status === 'marching') ? '✊'
           : !p.isKing && p.status === 'plotting' ? '🤫'
@@ -233,9 +287,25 @@
           ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
           ctx.fillText(stateIcon, pcx + tilePx * 0.42, topY + 4);
         }
+        if (d.party || d.rivalAgent) {
+          // Coloured pennant so banners read in a crowd/battle.
+          ctx.fillStyle = d.party ? d.party.color : d.rivalAgent.color;
+          ctx.beginPath();
+          ctx.moveTo(pcx + tilePx * 0.18, topY - 2);
+          ctx.lineTo(pcx + tilePx * 0.52, topY + 3);
+          ctx.lineTo(pcx + tilePx * 0.18, topY + 9);
+          ctx.closePath(); ctx.fill();
+          if (d.party && d.party.phase === 'battling') {
+            ctx.fillStyle = 'rgba(0,0,0,0.6)';
+            ctx.fillRect(pcx - 13, topY - 9, 26, 5);
+            ctx.fillStyle = p.hp > 35 ? '#7dd87d' : '#e05a4e';
+            ctx.fillRect(pcx - 12, topY - 8, 24 * Math.max(0, p.hp) / 100, 3);
+          }
+        }
         if (p.carry) {
-          var colors = { food: '#e8a33d', wood: '#8a5a2b', stone: '#9aa0a8' };
-          var letters = { food: 'F', wood: 'W', stone: 'S' };
+          var colors = { food: '#e8a33d', wood: '#8a5a2b', stone: '#9aa0a8',
+                         iron: '#6b7c8c', gold: '#e8c33d' };
+          var letters = { food: 'F', wood: 'W', stone: 'S', iron: 'Fe', gold: 'Au' };
           ctx.fillStyle = colors[p.carry.res];
           ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 1.5;
           ctx.beginPath(); ctx.arc(pcx + tilePx * 0.34, topY + 8, 9, 0, Math.PI * 2);
@@ -245,12 +315,15 @@
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           ctx.fillText(letters[p.carry.res], pcx + tilePx * 0.34, topY + 8.5);
         }
-        if ((tilePx >= 26 && !isChild) || tilePx >= 40 || p.isKing ||
-            (selected && selected.kind === 'person' && selected.id === p.id)) {
+        if (p.name && !d.party &&
+            ((tilePx >= 26 && !isChild) || tilePx >= 40 || p.isKing ||
+             (d.rivalAgent && p.isRuler) ||
+             (selected && selected.kind === 'person' && selected.id === p.id))) {
           ctx.font = (p.isKing ? 'bold ' : '') + '11px system-ui, sans-serif';
           ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
           ctx.fillStyle = 'rgba(0,0,0,0.55)';
-          var label = p.isKing ? '👑 ' + p.name.replace(/^King /, '') : p.name;
+          var label = p.isKing || (d.rivalAgent && p.isRuler)
+            ? '👑 ' + p.name.replace(/^King /, '') : p.name;
           var tw = ctx.measureText(label).width;
           ctx.fillRect(pcx - tw / 2 - 4, topY - 15, tw + 8, 15);
           ctx.fillStyle = p.isKing ? '#ffd34d' : '#ffffff';
@@ -321,6 +394,21 @@
     ctx.fillStyle = '#ffd34d';
     ctx.beginPath(); ctx.arc((s.x + 0.5) * cell, (s.y + 0.5) * cell, 3.2, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 1; ctx.stroke();
+    (state.rivals || []).forEach(function (r) {
+      if (!r.discovered) return;
+      ctx.fillStyle = r.color;
+      ctx.beginPath();
+      ctx.arc((r.x + 0.5) * cell, (r.y + 0.5) * cell, 3.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 1; ctx.stroke();
+    });
+    if (state.diplomacy) state.diplomacy.parties.forEach(function (party) {
+      ctx.fillStyle = party.kind === 'caravan' ? '#ffffff' : '#ff5a4e';
+      ctx.beginPath();
+      ctx.arc(party.x / CFG.TILE * cell, party.y / CFG.TILE * cell,
+              party.kind === 'caravan' ? 1.8 : 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    });
     ctx.fillStyle = '#ffffff';
     state.peasants.concat([state.king]).forEach(function (p) {
       ctx.fillRect(p.x / CFG.TILE * cell - 1, p.y / CFG.TILE * cell - 1, 2, 2);

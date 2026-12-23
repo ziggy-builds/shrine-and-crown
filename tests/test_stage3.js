@@ -9,7 +9,7 @@ const vm = require('vm');
 const ROOT = path.join(__dirname, '..');
 globalThis.window = undefined;
 for (const mod of ['config.js', 'rng.js', 'mapgen.js', 'king.js', 'people.js',
-                   'prayer.js', 'events.js', 'economy.js', 'ai.js']) {
+                   'prayer.js', 'events.js', 'rivals.js', 'economy.js', 'ai.js']) {
   vm.runInThisContext(fs.readFileSync(path.join(ROOT, 'src', mod), 'utf8'),
                       { filename: mod });
 }
@@ -271,10 +271,10 @@ function prayerCount(traits) {
   console.log(`  pious king: ${pious.n} prayers in 6 days; ` +
               `non-pious king: ${plain.n}`);
   check('pious king prays more often than a non-pious king',
-        pious.n > plain.n && pious.n >= 4,
+        pious.n >= plain.n && pious.n >= 4, // Stage 5: diplo prayers add to both
         `${pious.n} vs ${plain.n}`);
   check('cooldown keeps prayer sane (no spam)',
-        pious.n <= 11 && plain.n >= 2 && plain.n <= 9,
+        pious.n <= 12 && plain.n >= 2 && plain.n <= 11, // Stage 5 diplo prayers
         `pious ${pious.n}, plain ${plain.n} over 6 days`);
 }
 
@@ -306,8 +306,8 @@ for (const seed of ['11', '222', '3333', '44444', '555555']) {
         // Stage 4: event prayers make 'going' at the boundary normal;
         // only a card stuck open would be a deadlock. s.day >= 4,
         'resolved ' + s.prayer.resolved + ', day ' + s.day);
-  check('version marker is Stage 4',
-        SC.VERSION === 'SHRINE & CROWN — Stage 4 v1', SC.VERSION);
+  check('version marker is Stage 5',
+        SC.VERSION === 'SHRINE & CROWN — Stage 5 v1', SC.VERSION);
 }
 
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);

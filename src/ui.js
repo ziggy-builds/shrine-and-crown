@@ -6,6 +6,7 @@
   var SC = window.SC = window.SC || {};
   function $(id) { return document.getElementById(id); }
   var lastPeopleSig = '', lastLogLen = -1, toastTimer = null, lastKingSig = '';
+  var lastRivalsSig = '';
   var renderedPrayerId = null, outcomeTimer = null, uiHooks = null;
 
   var DOT = { peasant1: '#c94f42', peasant2: '#4a7fc9', peasant3: '#4fae62', king: '#ffd34d' };
@@ -24,7 +25,7 @@
       btn.addEventListener('click', function () {
         document.querySelectorAll('.tab').forEach(function (b) { b.classList.remove('active'); });
         btn.classList.add('active');
-        ['king', 'people', 'log', 'help'].forEach(function (name) {
+        ['king', 'people', 'rivals', 'log', 'help'].forEach(function (name) {
           $('panel-' + name).classList.toggle('hidden', name !== btn.dataset.tab);
         });
         $('sheet').classList.remove('collapsed');
@@ -140,6 +141,8 @@
     setRes('res-food', Math.floor(s.food), s.food < 30);
     setRes('res-wood', Math.floor(s.wood), s.wood < 25);
     setRes('res-stone', Math.floor(s.stone), s.stone < 15);
+    setRes('res-iron', Math.floor(s.iron || 0), false);
+    setRes('res-gold', Math.floor(s.gold || 0), false);
     setRes('res-pop', SC.economy.population(state) + '/' + SC.economy.housingCap(state), false);
     var clock = state.dayFrac < 0.22 ? '🌙 night' : state.dayFrac < 0.5 ? '☀️ morning'
               : state.dayFrac < 0.75 ? '☀️ afternoon' : '🌇 dusk';
@@ -184,7 +187,9 @@
       vil ? Math.round(vil.unrest) + ',' + Math.round(vil.avgHappiness) +
             ',' + Math.round(vil.avgLoyalty) : '',
       state.chronicle ? state.chronicle.length : 0,
-      Math.floor(k.age || 0)].join('|');
+      Math.floor(k.age || 0),
+      SC.rivals ? SC.rivals.militiaOf(state, 0) + ',' +
+                  SC.rivals.strengthOf(state, 0) : ''].join('|');
     if (kingSig !== lastKingSig) {
       lastKingSig = kingSig;
       var chips = k.traits.map(function (id) {
@@ -245,7 +250,13 @@
                 ' · ' + esc(r.end) + '</div>';
             }).join('')
           : '') +
-        '<p class="dim">Rival villages, research and trade do not exist yet.</p>';
+        (SC.rivals ? '<p>⚔️ Militia <b>' + SC.rivals.militiaOf(state, 0) +
+          '</b> · village strength <b>' + SC.rivals.strengthOf(state, 0) +
+          '</b> · ⛏️ iron ' + Math.floor(state.stock.iron || 0) +
+          ' · 🪙 gold ' + Math.floor(state.stock.gold || 0) +
+          '<br><span class="dim">Neighbours, trade and war live in the ' +
+          '🏳️ Rivals tab. You cannot influence them — only your king ' +
+          'hears you.</span></p>' : '');
     }
     var nextEl = $('king-next');
     if (nextEl) {
@@ -257,7 +268,7 @@
     var sig = state.peasants.map(function (p) {
       return [p.id, p.name, Math.floor(p.age), p.job, taskLabel(p),
               Math.round(p.happiness / 4), Math.round(p.loyalty / 4),
-              p.status, p.sick ? 1 : 0, p.partnerId || 0,
+              p.status, p.sick ? 1 : 0, p.partnerId || 0, p.militia ? 1 : 0,
               p.carry ? p.carry.res + p.carry.amt : ''].join('|');
     }).join(';') + '#' + (vil ? Math.round(vil.unrest) : 0);
     if (sig !== lastPeopleSig) {
@@ -272,7 +283,7 @@
         return (b.age - a.age);
       });
       sorted.forEach(function (p) {
-        var icons = (p.sick ? '🤒' : '') +
+        var icons = (p.militia ? '⚔️' : '') + (p.sick ? '🤒' : '') +
           (p.status === 'complaining' ? '💬' : '') +
           (p.status === 'refusing' || p.status === 'marching' ? '✊' : '') +
           (p.status === 'plotting' ? '🤫' : '') +
@@ -301,6 +312,92 @@
           hooks.select({ kind: 'person', id: parseInt(row.dataset.id, 10) }, true);
         });
       });
+    }
+
+    // Rivals panel (Stage 5): neighbours, relations, strength.
+    if (SC.rivals && state.rivals) {
+      var rsig = state.rivals.map(function (r) {
+        return [r.discovered ? 1 : 0, Math.round(r.pop),
+                SC.rivals.strengthOf(state, r.index),
+                Math.round(SC.rivals.relation(state, 0, r.index)),
+                SC.rivals.relationState(state, 0, r.index),
+                r.lastAction, r.ruler.name].join('|');
+      }).join(';') + '#' + state.diplomacy.parties.length + '#' +
+        Object.keys(state.diplomacy.wars).length + '#' +
+        state.diplomacy.log.length;
+      if (rsig !== lastRivalsSig) {
+        lastRivalsSig = rsig;
+        var rhtml = '<p class="dim" style="margin-top:2px">Three ' +
+          'neighbouring villages share this world. <b>You cannot ' +
+          'influence them. Only your king hears you.</b> Inspect only — ' +
+          'diplomacy is your king\'s to make, swayed by your counsel ' +
+          'when he prays.</p>' +
+          '<p>⚔️ Your strength <b>' + SC.rivals.strengthOf(state, 0) +
+          '</b> (' + SC.rivals.militiaOf(state, 0) + ' militia) · ' +
+          '⛏️ iron ' + Math.floor(state.stock.iron || 0) +
+          ' · 🪙 gold ' + Math.floor(state.stock.gold || 0) + '</p>';
+        state.rivals.forEach(function (r) {
+          if (!r.discovered) {
+            rhtml += '<div class="rival-card unknown">' +
+              '<div class="rival-head"><span class="banner-dot" ' +
+              'style="background:#5a6472"></span><b>Unknown village</b></div>' +
+              '<p class="dim">Smoke rises to the ' +
+              SC.rivals.directionHint(state, r.index) +
+              '. Send scouts — or wait for their caravan.</p></div>';
+            return;
+          }
+          var rel = Math.round(SC.rivals.relation(state, 0, r.index));
+          var rstate = SC.rivals.relationState(state, 0, r.index);
+          var stateIcon = rstate === 'War' ? '⚔️' : rstate === 'Allied' ? '🤝'
+            : rstate === 'Trade partners' ? '🐴'
+            : rstate === 'Hostile' ? '😠' : '😐';
+          var traits = r.ruler.traits.map(function (id) {
+            var t = SC.king.TRAITS[id];
+            return t.icon + ' ' + t.name;
+          }).join(' · ');
+          rhtml += '<div class="rival-card">' +
+            '<div class="rival-head"><span class="banner-dot" style="background:' +
+            r.color + '"></span><b>' + esc(r.name) + '</b> ' +
+            '<span class="dim">(' + esc(r.colorName) + ' banners · ' +
+            SC.rivals.distance(state, 0, r.index).toFixed(0) +
+            ' tiles ' + SC.rivals.directionHint(state, r.index) + ')</span>' +
+            '<span class="rel-state">' + stateIcon + ' ' + rstate + '</span></div>' +
+            '<p style="margin:3px 0">👑 ' + esc(r.ruler.name) + '<br>' +
+            '<span class="dim">' + traits + '</span></p>' +
+            bar('Relations', (rel + 100) / 2,
+                rel >= 28 ? '#7ed957' : rel <= -35 ? '#ff6b5c' : '#a8c8ff',
+                rel) +
+            '<p style="margin:3px 0">👥 ' + Math.round(r.pop) +
+            ' · ⚔️ strength <b>' + SC.rivals.strengthOf(state, r.index) +
+            '</b> (' + Math.round(r.militia) + ' militia) · 😊 ' +
+            Math.round(r.happiness) + '<br>' +
+            '<span class="dim">Stores ≈ 🍞' + Math.floor(r.stock.food) +
+            ' 🪵' + Math.floor(r.stock.wood) + ' 🪨' + Math.floor(r.stock.stone) +
+            ' ⛏️' + Math.floor(r.stock.iron) + ' 🪙' + Math.floor(r.stock.gold) +
+            '</span><br><span class="dim">Last: ' + esc(r.lastAction) +
+            '</span></p></div>';
+        });
+        var parties = state.diplomacy.parties;
+        if (parties.length) {
+          rhtml += '<p style="margin:7px 0 2px"><b>On the roads</b></p>' +
+            parties.map(function (party) {
+              var icon = party.kind === 'caravan' ? '🐴' : '⚔️';
+              return '<div class="counsel-line">' + icon + ' ' +
+                esc(SC.rivals.villageTitle(state, party.from)) + ' → ' +
+                esc(SC.rivals.villageName(state, party.to)) + ' · ' +
+                party.kind + ' (' + party.units.length + ', ' +
+                party.phase + ')</div>';
+            }).join('');
+        }
+        if (state.diplomacy.log.length) {
+          rhtml += '<p style="margin:7px 0 2px"><b>Diplomacy &amp; rumours</b></p>' +
+            state.diplomacy.log.slice(-6).reverse().map(function (e) {
+              return '<div class="counsel-line">Day ' + e.day + ' · ' +
+                esc(e.text) + '</div>';
+            }).join('');
+        }
+        $('panel-rivals').innerHTML = rhtml;
+      }
     }
 
     // Event log, newest first
@@ -389,6 +486,56 @@
           ' · safety ' + Math.round(p.needs.safety) + '</span>' +
           familyLine(state, p) +
           '<br><span class="dim">Inspect only — you cannot give orders.</span>';
+    } else if (selected.kind === 'rivalBuilding') {
+      var rb = (state.rivalBuildings || []).filter(function (q) {
+        return q.id === selected.id;
+      })[0];
+      if (!rb) { box.classList.add('hidden'); return; }
+      var rv = state.rivals[rb.owner - 1];
+      title = rb.name + ' of ' + (rv ? rv.name : 'a rival village');
+      body = rv && rv.discovered
+        ? '👑 ' + esc(rv.ruler.name) + ' rules here — ' +
+          rv.ruler.traits.map(function (id) {
+            return SC.king.TRAITS[id].icon + ' ' + SC.king.TRAITS[id].name;
+          }).join(' · ') +
+          '<br>👥 ' + Math.round(rv.pop) + ' · ⚔️ strength ' +
+          SC.rivals.strengthOf(state, rb.owner) + ' · relations ' +
+          Math.round(SC.rivals.relation(state, 0, rb.owner)) + ' (' +
+          SC.rivals.relationState(state, 0, rb.owner) + ')' +
+          (rb.hp !== undefined && rb.hp < 90
+            ? '<br>Condition: ' + Math.round(rb.hp) + '%' : '') +
+          '<br><span class="dim">You cannot influence them. Only your ' +
+          'king hears you.</span>'
+        : 'An unknown village. Send scouts.';
+    } else if (selected.kind === 'rivalAgent') {
+      var agent = null, agentVillage = null;
+      (state.rivals || []).forEach(function (r) {
+        r.agents.forEach(function (a) {
+          if (a.id === selected.id) { agent = a; agentVillage = r; }
+        });
+      });
+      if (!agent) { box.classList.add('hidden'); return; }
+      title = (agent.isRuler ? '👑 ' : '') + agent.name;
+      body = (agent.isRuler ? 'Ruler' : 'Villager') + ' of ' +
+        esc(agentVillage.name) + '.' +
+        (agent.isRuler ? '<br>' + agentVillage.ruler.traits.map(function (id) {
+            return SC.king.TRAITS[id].icon + ' ' + SC.king.TRAITS[id].name;
+          }).join(' · ') : '') +
+        '<br><span class="dim">You cannot influence them. Only your ' +
+        'king hears you.</span>';
+    } else if (selected.kind === 'party') {
+      var party = state.diplomacy.parties.filter(function (q) {
+        return q.id === selected.id;
+      })[0];
+      if (!party) { box.classList.add('hidden'); return; }
+      title = (party.kind === 'caravan' ? '🐴 Trade caravan'
+              : party.kind === 'raid' ? '⚔️ Raiding party' : '⚔️ War army');
+      body = esc(SC.rivals.villageTitle(state, party.from)) + ' → ' +
+        esc(SC.rivals.villageName(state, party.to)) + ' · ' +
+        party.units.length + ' travellers · ' + party.phase +
+        (party.cargo ? '<br>Carrying ' + party.cargo.amt + ' ' +
+          party.cargo.res + '.' : '') +
+        '<br><span class="dim">Inspect only — nobody here takes your orders.</span>';
     } else if (selected.kind === 'building') {
       var b = state.buildings.filter(function (q) { return q.id === selected.id; })[0];
       if (!b) { box.classList.add('hidden'); return; }

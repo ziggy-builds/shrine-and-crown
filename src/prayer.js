@@ -104,7 +104,8 @@
     for (var i = 0; i < state.explored.length; i++) explored += state.explored[i];
     return {
       food: Math.floor(s.food), wood: Math.floor(s.wood),
-      stone: Math.floor(s.stone),
+      stone: Math.floor(s.stone), iron: Math.floor(s.iron || 0),
+      gold: Math.floor(s.gold || 0),
       pop: SC.economy.population(state),
       housing: SC.economy.housingCap(state),
       farms: state.buildings.filter(function (b) { return b.type === 'farm' && b.done; }).length,
@@ -179,13 +180,66 @@
       return 'Room for ' + f.housing + ' people now, and only ' + f.pop +
         ' of us. Roofs wait for families not yet born. What next?'; } },
     discovery_iron: { title: 'Iron in the wilds', body: function (f) {
-      return 'My scouts found iron ore out in the dark of the map. We ' +
-        'cannot mine it yet, but knowing it is there changes things. ' +
-        'How should that shape my rule?'; } },
+      return 'My scouts found iron ore out in the dark of the map. ' +
+        'I can decree it mined — iron makes our spears bite and our ' +
+        'militia feared. How should that shape my rule?'; } },
     discovery_gold: { title: 'Gold in the rock', body: function (f) {
       return 'Gold, god — gold glinting in a rock face, found by my ' +
-        'scouts. We cannot dig it yet. Tell me: is this a blessing, ' +
-        'or a temptation?'; } },
+        'scouts. I can decree it mined; gold buys trade and peace. ' +
+        'Tell me: is this a blessing, or a temptation?'; } },
+    first_contact: { title: 'Neighbours beyond the fog', body: function (f, ctx, state) {
+      var r = state.rivals[ctx.rival - 1];
+      return 'We are not alone, god. ' + r.name + ' lies to the ' +
+        SC.rivals.directionHint(state, ctx.rival) + ', ruled by ' +
+        r.ruler.name + ' (' + SC.king.traitNames(r.ruler).join(', ') +
+        '), some ' + Math.round(r.pop) + ' souls under ' + r.colorName +
+        ' banners. I cannot hear their god, and they cannot hear you. ' +
+        'How do I greet our neighbours?'; } },
+    trade_offer: { title: 'A caravan at the border', body: function (f, ctx, state) {
+      var t = ctx.terms || {};
+      return SC.rivals.villageTitle(state, ctx.rival) + ' offers trade: ' +
+        t.giveAmt + ' ' + t.giveRes + ' for ' + t.getAmt + ' ' + t.getRes +
+        '. Our stores hold ' + f.food + ' food, ' + f.iron + ' iron, ' +
+        f.gold + ' gold. Relations stand at ' +
+        Math.round(SC.rivals.relation(state, 0, ctx.rival)) +
+        '. Do I trade with them?'; } },
+    alliance_offer: { title: 'An offered oath', body: function (f, ctx, state) {
+      return SC.rivals.villageTitle(state, ctx.rival) + ' proposes an ' +
+        'alliance: mutual defence, fair trade, shared enemies. ' +
+        'Relations stand at ' +
+        Math.round(SC.rivals.relation(state, 0, ctx.rival)) +
+        '. Do I swear it, god?'; } },
+    war_declared: { title: 'War is declared', body: function (f, ctx, state) {
+      return 'War, god. ' + SC.rivals.villageTitle(state, ctx.rival) +
+        ' has declared war on us. Their strength is reckoned ' +
+        SC.rivals.strengthOf(state, ctx.rival) + ' against our ' +
+        SC.rivals.strengthOf(state, 0) + ' (' +
+        SC.rivals.militiaOf(state, 0) + ' militia). How do I answer?'; } },
+    army_sighted: { title: 'An army on the march', body: function (f, ctx, state) {
+      return 'Scouts sight an army of ' +
+        SC.rivals.villageName(state, ctx.rival) + ' marching on us. ' +
+        'We hold ' + f.food + ' food and ' + f.gold + ' gold; ' +
+        SC.rivals.militiaOf(state, 0) + ' militia stand ready. ' +
+        'What do I do before they arrive?'; } },
+    betrayal: { title: 'The broken oath', body: function (f, ctx, state) {
+      return 'Betrayal, god. ' + SC.rivals.villageTitle(state, ctx.rival) +
+        ', our sworn ally, has broken the alliance and raids us. ' +
+        'Relations have cratered to ' +
+        Math.round(SC.rivals.relation(state, 0, ctx.rival)) +
+        '. How does a king answer treachery?'; } },
+    peace_offer: { title: 'Terms of peace', body: function (f, ctx, state) {
+      var t = ctx.terms || {};
+      return SC.rivals.villageTitle(state, ctx.rival) + ' sues for peace' +
+        (t.tributeAmt ? ', with tribute of ' + t.tributeAmt + ' ' +
+          t.tributeRes + ' from ' +
+          SC.rivals.villageName(state, t.tributeFrom) : ', no tribute') +
+        '. Our people are tired; happiness is ' + f.happiness +
+        '. Do I end this war?'; } },
+    tribute_demand: { title: 'A demand for tribute', body: function (f, ctx, state) {
+      return SC.rivals.villageTitle(state, ctx.rival) + ' demands ' +
+        ctx.amt + ' ' + ctx.res + ' in tribute. Their strength is ' +
+        SC.rivals.strengthOf(state, ctx.rival) + ' against our ' +
+        SC.rivals.strengthOf(state, 0) + '. Pay, refuse, or fight?'; } },
     unrest: { title: 'The people are turning', body: function (f) {
       return 'Unrest stands at ' + f.unrest + ' and happiness at ' +
         f.happiness + '. They complain, they down tools, they whisper. ' +
@@ -218,8 +272,18 @@
   // Each template: leaning, the decree it forces, counsel line (second
   // person), the metric it will be judged by, optional stockpile boost.
   var CUSTOM_KINDS = { unrest: 1, event_bandits: 1, event_disease: 1,
-                       event_drought: 1, event_fire: 1, event_winter: 1 };
-  function templates(state, f, kind) {
+                       event_drought: 1, event_fire: 1, event_winter: 1,
+                       first_contact: 1, trade_offer: 1, alliance_offer: 1,
+                       war_declared: 1, army_sighted: 1, betrayal: 1,
+                       peace_offer: 1, tribute_demand: 1 };
+  var DIPLO_KINDS = { first_contact: 1, trade_offer: 1, alliance_offer: 1,
+                      war_declared: 1, army_sighted: 1, betrayal: 1,
+                      peace_offer: 1, tribute_demand: 1 };
+  function templates(state, f, kind, context) {
+    if (DIPLO_KINDS[kind] && SC.rivals && SC.rivals.counselOptions) {
+      var diplo = SC.rivals.counselOptions(state, kind, context);
+      if (diplo && diplo.length) return diplo;
+    }
     if (CUSTOM_KINDS[kind] && SC.events && SC.events.counselOptions) {
       var custom = SC.events.counselOptions(state, kind);
       if (custom && custom.length) return custom;
@@ -250,6 +314,12 @@
     if (f.food > 35 && kind !== 'food_low') list.push({ leaning: 'mercy', decree: 'rest',
       metric: 'rests',
       label: 'Let them rest and celebrate — a rested people love their king.' });
+    if (state.discovered.iron) list.push({ leaning: 'war', decree: 'mine_iron',
+      metric: 'iron',
+      label: 'Mine the iron — spears and militia strength begin in the seam.' });
+    if (state.discovered.gold) list.push({ leaning: 'wealth', decree: 'mine_gold',
+      metric: 'gold',
+      label: 'Mine the gold — wealth for trade, tribute and peace.' });
     list.push({ leaning: 'exploration', decree: 'scout', metric: 'explored',
       label: 'Send scouts into the dark — know your world before it knows you.' });
     list.push({ leaning: 'devotion', decree: 'shrine', metric: 'faith',
@@ -271,9 +341,9 @@
     discovery_gold:  { wealth: 3, devotion: 2, mercy: 2, war: 1 },
     periodic:        { growth: 2, mercy: 2, exploration: 2, defence: 1, devotion: 1, wealth: 1, war: 1 }
   };
-  function buildOptions(state, kind, f) {
+  function buildOptions(state, kind, f, context) {
     var rel = RELEVANCE[kind] || RELEVANCE.periodic;
-    var cands = templates(state, f, kind).map(function (t) {
+    var cands = templates(state, f, kind, context).map(function (t) {
       t.align = alignment(state, t.leaning);
       t.score = (rel[t.leaning] || 0) + state.rng.range(0, 0.9);
       if (t.leaning === 'devotion') t.score += 0.8; // the god's own path
@@ -312,22 +382,27 @@
     });
   }
 
-  function buildPrayer(state, kind) {
+  function buildPrayer(state, kind, context) {
+    if (DIPLO_KINDS[kind] && (!context || !context.rival))
+      context = { rival: 1, amt: 30, res: 'food',
+                  terms: { giveRes: 'food', giveAmt: 30,
+                           getRes: 'wood', getAmt: 24 } };
     var f = facts(state);
     var sit = SITUATIONS[kind] || SITUATIONS.periodic;
     return {
       id: state.prayer.prayers + 1, kind: kind, title: sit.title,
-      day: state.day, facts: f,
-      text: voiceOpener(state) + sit.body(f),
-      options: buildOptions(state, kind, f)
+      day: state.day, facts: f, context: context || null,
+      text: voiceOpener(state) + sit.body(f, context || {}, state),
+      options: buildOptions(state, kind, f, context)
     };
   }
 
   // ---------- triggers ----------
-  function startPrayer(state, kind) {
+  function startPrayer(state, kind, context) {
     var p = state.prayer;
     if (p.phase !== 'none') return false;
-    p.phase = 'going'; p.pendingKind = kind; p.current = null;
+    p.phase = 'going'; p.pendingKind = kind; p.pendingContext = context || null;
+    p.current = null;
     p.prayers++; p.lastKindAt[kind] = state.time;
     if (kind === 'founding') p.foundingDone = true;
     var k = state.king;
@@ -345,19 +420,19 @@
   // Stage 4: events/unrest ask for a prayer. Crises may break the
   // cooldown (but not pile onto a just-finished prayer); ordinary
   // requests wait for the cooldown. Returns false if he is busy.
-  function requestPrayer(state, kind, crisis) {
+  function requestPrayer(state, kind, crisis, context) {
     if (!state.prayer) initState(state);
     var p = state.prayer;
     if (p.phase !== 'none' || !p.foundingDone) return false;
     var since = state.time - p.lastResolvedAt;
     if (crisis ? since < 35 : since < CFG.PRAYER.COOLDOWN_SECONDS) return false;
     if (!SITUATIONS[kind]) kind = 'periodic';
-    return startPrayer(state, kind);
+    return startPrayer(state, kind, context);
   }
-  function forcePrayer(state, kind) {
+  function forcePrayer(state, kind, context) {
     if (!state.prayer) initState(state);
     if (kind && !SITUATIONS[kind]) kind = 'periodic';
-    return startPrayer(state, kind || 'periodic');
+    return startPrayer(state, kind || 'periodic', context);
   }
   function kingAtShrine(state) {
     var shrine = state.buildings.filter(function (b) { return b.type === 'shrine'; })[0];
@@ -375,8 +450,9 @@
     k.faith = clamp(k.faith + 1.6, 0, 100);
     k.action = 'shrine'; k.actionPhase = 'wait'; k.waitT = 999;
     k.job = 'Praying at the shrine'; k.moving = false; k.path = null;
-    p.current = buildPrayer(state, p.pendingKind || 'periodic');
-    p.pendingKind = null;
+    p.current = buildPrayer(state, p.pendingKind || 'periodic',
+                            p.pendingContext);
+    p.pendingKind = null; p.pendingContext = null;
     log(state, '🙏 ' + k.name + ' kneels at your shrine: “' +
       p.current.title + '.” He awaits your counsel.', 'god');
   }
@@ -466,9 +542,12 @@
   }
 
   // ---------- applying counsel ----------
-  function metricValue(state, metric) {
+  function metricValue(state, metric, context) {
     var f = facts(state);
+    if (metric === 'relations' && context && context.rival && SC.rivals)
+      return Math.round(SC.rivals.relation(state, 0, context.rival));
     return { food: f.food, wood: f.wood, stone: f.stone,
+             iron: f.iron, gold: f.gold, relations: 0,
              housing: f.housing - f.pop, buildings: f.buildings,
              explored: f.explored, rests: f.rests, faith: f.faith,
              happiness: f.happiness, unrest: f.unrest, safety: f.safety,
@@ -560,16 +639,19 @@
                      : has(state, 'stubborn') ? 1 : -1;
       k.faith = clamp(k.faith + faithDelta, 0, 100);
       SC.king.issueDecree(state); // he decides alone
+      var silentDiplo = (DIPLO_KINDS[prayer.kind] && SC.rivals)
+        ? SC.rivals.kingDecidesDiplomacy(state, prayer) : '';
       outcome = { result: 'silent', prayerKind: prayer.kind,
         title: 'Silence from above',
-        text: has(state, 'pious')
+        text: (has(state, 'pious')
           ? k.name + ' waits… and hears nothing. He bows his head, ' +
             'unheard, and rules as he sees fit. (Faith ' + faithDelta + ')'
           : has(state, 'stubborn')
           ? k.name + ' shrugs at the silence — he preferred his own ' +
             'counsel anyway. (Faith +' + faithDelta + ')'
           : k.name + ' hears only wind. He rises and decides alone. ' +
-            '(Faith ' + faithDelta + ')',
+            '(Faith ' + faithDelta + ')') +
+            (silentDiplo ? ' ' + silentDiplo : ''),
         decree: k.decree ? k.decree.id : null };
       log(state, '🤫 You stay silent. ' + outcome.text, 'god');
       p.history.push({ day: state.day, kind: prayer.kind, title: prayer.title,
@@ -582,18 +664,25 @@
       var why = roll.factors.length ? roll.factors.join('; ') : 'the moment moved him';
       if (roll.outcome === 'ignore') {
         SC.king.issueDecree(state); // his own brain decides instead
+        var ignoreDiplo = (DIPLO_KINDS[prayer.kind] && SC.rivals)
+          ? SC.rivals.kingDecidesDiplomacy(state, prayer) : '';
         outcome = { result: 'ignore', prayerKind: prayer.kind,
           title: 'He bows — and disobeys',
           text: k.name + ' hears your counsel (“' + option.label + '”) ' +
             'but will not follow it: ' + why + '. Instead he decrees: ' +
-            k.decree.label + '.',
+            k.decree.label + '.' +
+            (ignoreDiplo ? ' ' + ignoreDiplo : ''),
           decree: k.decree.id, score: roll.score };
         log(state, '👑 ' + outcome.text, 'god');
       } else {
         var duration = forceDecree(state, option, roll.outcome);
-        var effectMsg = (option.effect && SC.events &&
-                         SC.events.applyCounselEffect)
-          ? SC.events.applyCounselEffect(state, option, roll.outcome) : '';
+        var effectMsg = '';
+        if (option.effect && option.effect.indexOf('diplo:') === 0 &&
+            SC.rivals && SC.rivals.applyCounselEffect)
+          effectMsg = SC.rivals.applyCounselEffect(state, option,
+                        roll.outcome, prayer.context);
+        else if (option.effect && SC.events && SC.events.applyCounselEffect)
+          effectMsg = SC.events.applyCounselEffect(state, option, roll.outcome);
         var transformMsg = applyShaping(state, option, roll.outcome);
         outcome = { result: roll.outcome, prayerKind: prayer.kind,
           title: roll.outcome === 'follow' ? 'He obeys gladly'
@@ -610,7 +699,9 @@
         log(state, '🙏 ' + outcome.text.replace(/ ✨ .*$/, ''), 'god');
         p.judgements.push({
           dueAt: state.time + CFG.PRAYER.JUDGE_SECONDS,
-          metric: option.metric, baseline: metricValue(state, option.metric),
+          metric: option.metric,
+          baseline: metricValue(state, option.metric, prayer.context),
+          context: prayer.context,
           label: option.label, leaning: option.leaning,
           result: roll.outcome, day: state.day
         });
@@ -632,7 +723,8 @@
   var JUDGE = { // [goodGain, badLoss] per metric, over ~1 in-game day
     food: [6, -18], wood: [10, -25], stone: [8, -20], housing: [1, -1],
     buildings: [1, -1], explored: [60, 5], rests: [2, 0], faith: [2, -4],
-    happiness: [3, -8], safety: [4, -10], pop: [1, -1]
+    happiness: [3, -8], safety: [4, -10], pop: [1, -1],
+    relations: [6, -16], iron: [4, -4], gold: [4, -6]
   };
   // Metrics where DOWN is good: [goodDrop, badRise].
   var JUDGE_INVERSE = { unrest: [-8, 12] };
@@ -643,7 +735,7 @@
       var j = p.judgements[i];
       if (!force && state.time < j.dueAt) continue;
       p.judgements.splice(i, 1);
-      var now = metricValue(state, j.metric);
+      var now = metricValue(state, j.metric, j.context);
       var gain = now - j.baseline;
       var verdict;
       if (JUDGE_INVERSE[j.metric]) {
@@ -662,7 +754,9 @@
         buildings: 'finished buildings', explored: 'known tiles',
         rests: 'rest breaks taken', faith: 'his faith',
         happiness: 'village happiness', unrest: 'unrest',
-        safety: 'village safety', pop: 'population' }[j.metric];
+        safety: 'village safety', pop: 'population',
+        relations: 'relations with the neighbours',
+        iron: 'iron in store', gold: 'gold in store' }[j.metric];
       log(state, verdict === 'good'
         ? '✨ Your counsel bore fruit: ' + metricName + ' went ' +
           j.baseline + ' → ' + now + ' since “' + j.label + '” ' +

@@ -9,7 +9,7 @@ const vm = require('vm');
 const ROOT = path.join(__dirname, '..');
 globalThis.window = undefined; // modules fall back to globalThis.SC
 for (const mod of ['config.js', 'rng.js', 'mapgen.js', 'king.js', 'people.js',
-                   'prayer.js', 'events.js', 'economy.js', 'ai.js']) {
+                   'prayer.js', 'events.js', 'rivals.js', 'economy.js', 'ai.js']) {
   vm.runInThisContext(fs.readFileSync(path.join(ROOT, 'src', mod), 'utf8'),
                       { filename: mod });
 }

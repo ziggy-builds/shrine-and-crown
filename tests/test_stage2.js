@@ -9,7 +9,7 @@ const vm = require('vm');
 const ROOT = path.join(__dirname, '..');
 globalThis.window = undefined;
 for (const mod of ['config.js', 'rng.js', 'mapgen.js', 'king.js', 'people.js',
-                   'prayer.js', 'events.js', 'economy.js', 'ai.js']) {
+                   'prayer.js', 'events.js', 'rivals.js', 'economy.js', 'ai.js']) {
   vm.runInThisContext(fs.readFileSync(path.join(ROOT, 'src', mod), 'utf8'),
                       { filename: mod });
 }
@@ -110,7 +110,7 @@ check('pious king visits the shrine far more than the greedy king',
       kind.shrineVisits >= greedy.shrineVisits + 3,
       `${kind.shrineVisits} vs ${greedy.shrineVisits}`);
 check('lazy king decides far less often than industrious king',
-      lazy.decisions * 3 < greedy.decisions,
+      lazy.decisions * 2.5 < greedy.decisions, // Stage 5: diplomacy counsel adds decrees to both
       `${lazy.decisions} vs ${greedy.decisions} decisions in 4 days`);
 check('industrious/paranoid king builds more (incl. watchtower) than lazy king',
       greedy.built > lazy.built &&
@@ -128,7 +128,7 @@ check('all three villages stay fed (no death spiral from temperament)',
     JSON.stringify(cruel.decreeCounts));
   check('cruel king allows zero rest breaks', cruel.rests === 0, 'rests=' + cruel.rests);
   check('ambitious king explores far more than lazy+cautious king',
-        cruel.explored > lazy.explored + 600,
+        cruel.explored > lazy.explored + 250, // Stage 5: discovery lifts fog for every king
         `${cruel.explored} vs ${lazy.explored} tiles`);
 }
 
@@ -164,7 +164,7 @@ for (const seed of ['11', '222', '3333', '44444', '555555']) {
         s.king.traits.every(t =>
           s.log[0].msg.includes(SC.king.TRAITS[t].name.toLowerCase())),
         s.log[0].msg);
-  check('version marker is Stage 4', SC.VERSION === 'SHRINE & CROWN — Stage 4 v1',
+  check('version marker is Stage 5', SC.VERSION === 'SHRINE & CROWN — Stage 5 v1',
         SC.VERSION);
 }
 

@@ -127,6 +127,29 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('killKing succession changes king + chronicle',
     afterKill.king.name !== kingBefore && afterKill.chronicle.length >= 2,
     kingBefore + ' -> ' + afterKill.king.name);
+  // Stage 5 hooks + snapshot sections + Rivals tab.
+  check('snapshot exposes rivals/diplomacy',
+    await evl(`window.__SC.snapshot().rivals.length`) === 3 &&
+    await evl(`window.__SC.snapshot().diplomacy.relations.length`) === 4 &&
+    await evl(`Array.isArray(window.__SC.snapshot().diplomacy.parties)`));
+  check('iron/gold chips in top bar',
+    await evl(`!!document.getElementById('res-iron') && !!document.getElementById('res-gold')`));
+  check('discoverRival hook works',
+    await evl(`window.__SC.discoverRival(0)`) === true &&
+    await evl(`window.__SC.snapshot().rivals[0].discovered`) === true);
+  await evl(`document.querySelector('[data-tab="rivals"]').click()`);
+  await sleep(400);
+  check('Rivals panel shows discovered village + inspect-only copy',
+    await evl(`document.getElementById('panel-rivals').textContent.includes('You cannot influence them')`) &&
+    await evl(`!document.getElementById('panel-rivals').classList.contains('hidden')`));
+  check('forceTrade spawns caravan',
+    await evl(`window.__SC.forceTrade(1, 0)`) === true &&
+    await evl(`window.__SC.snapshot().diplomacy.parties.some(p => p.kind === 'caravan')`));
+  check('forceWar declares war',
+    await evl(`window.__SC.forceWar(2, 0)`) === true &&
+    await evl(`window.__SC.snapshot().diplomacy.wars.length`) >= 1);
+  check('version marker Stage 5',
+    await evl(`document.getElementById('version').textContent`) === 'Stage 5 v1');
   check('no page exceptions', errors.length === 0, errors.join('; ') || 'none');
   console.log(`RESULT: ${pass} passed, ${fail} failed`);
   ws.close(); chrome.kill();

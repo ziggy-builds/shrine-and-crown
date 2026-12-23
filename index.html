@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>SHRINE &amp; CROWN — Stage 4 v1</title>
+<title>SHRINE &amp; CROWN — Stage 5 v1</title>
 <style>/* SHRINE & CROWN — Stage 2 UI. Phone-first, big tap targets.
    Heights are set from JS at runtime (viewport units collapse in Cat's
    file viewer); CSS here only uses % of the JS-sized body. */
@@ -194,17 +194,40 @@ button { font-family: inherit; cursor: pointer; }
   #event-banner { top: 224px; bottom: auto; font-size: 13.5px; }
   .bar-row .bar-label { width: 112px; }
 }
+
+/* Stage 5: rivals panel, diplomacy banners, five tabs on a phone */
+.tab { font-size: 13.5px; padding: 0 2px; }
+#sheet-toggle { width: 40px; }
+#event-banner.war { background: rgba(72, 10, 10, 0.97); border-color: #ff5a4e; color: #ffe0da; }
+#event-banner.alliance { background: rgba(12, 52, 30, 0.97); border-color: #5fd68a; color: #dcffe8; }
+#event-banner.diplomacy { background: rgba(14, 34, 64, 0.97); border-color: #6db3f2; color: #e2f0ff; }
+.log-line.diplomacy { color: #a8d8ff; }
+.rival-card { border: 1px solid rgba(255,255,255,0.13); border-radius: 12px;
+  padding: 8px 10px; margin: 8px 0; background: rgba(255,255,255,0.045); }
+.rival-card.unknown { opacity: 0.75; border-style: dashed; }
+.rival-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+  font-size: 15px; }
+.banner-dot { width: 15px; height: 15px; border-radius: 4px; flex: none;
+  border: 1.5px solid rgba(0,0,0,0.55); display: inline-block; }
+.rel-state { margin-left: auto; font-weight: 700; font-size: 13px;
+  color: #ffe9a8; }
+@media (max-width: 520px) {
+  .tab { font-size: 12.5px; }
+  .rival-head { font-size: 14px; }
+}
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
 
 <div id="topbar">
-  <div id="title">SHRINE &amp; CROWN <span id="version">Stage 4 v1</span></div>
+  <div id="title">SHRINE &amp; CROWN <span id="version">Stage 5 v1</span></div>
   <div id="resources">
     <span class="res" id="res-food" title="Food">🍞 <b>–</b></span>
     <span class="res" id="res-wood" title="Wood">🪵 <b>–</b></span>
     <span class="res" id="res-stone" title="Stone">🪨 <b>–</b></span>
+    <span class="res" id="res-iron" title="Iron — militia strength">⛏️ <b>0</b></span>
+    <span class="res" id="res-gold" title="Gold — trade and tribute wealth">🪙 <b>0</b></span>
     <span class="res" id="res-pop" title="Population / housing">👥 <b>–</b></span>
     <span class="res" id="res-day" title="Day">☀️ <b>Day 1</b></span>
     <span class="res" id="res-happy" title="Village happiness">😊 <b>–</b></span>
@@ -237,6 +260,7 @@ button { font-family: inherit; cursor: pointer; }
   <div id="sheet-head">
     <button class="tab active" data-tab="king">👑 King</button>
     <button class="tab" data-tab="people">👥 People</button>
+    <button class="tab" data-tab="rivals">🏳️ Rivals</button>
     <button class="tab" data-tab="log">📜 Log</button>
     <button class="tab" data-tab="help">❓ Help</button>
     <button id="sheet-toggle" aria-label="Collapse panel">▾</button>
@@ -244,6 +268,7 @@ button { font-family: inherit; cursor: pointer; }
   <div id="sheet-body">
     <div class="panel" id="panel-king"></div>
     <div class="panel hidden" id="panel-people"></div>
+    <div class="panel hidden" id="panel-rivals"></div>
     <div class="panel hidden" id="panel-log"></div>
     <div class="panel hidden" id="panel-help">
       <p><b>You are the god. You watch — you do not command.</b> Nobody here
@@ -280,9 +305,31 @@ button { font-family: inherit; cursor: pointer; }
       and bandits — but also good harvests, travelers who join, and
       discoveries in the fog. Major events send the king to pray, with
       counsel that truly matters. Seasons turn every 4 days.</p>
-      <p>Iron and gold exist out in the wilds, but nobody mines them yet.</p>
-      <p class="dim">Stage 4 of 6: happiness, rebellion &amp; events.
-      Coming later — rival villages (5), saving &amp; polish (6).</p>
+      <p>🏳️ <b>You are not alone.</b> Three rival villages share the map,
+      each ruled by its own king or queen with their own traits, under
+      their own banner colours. They grow, build, hoard, trade and make
+      war — with you and with each other. <b>You cannot influence them.
+      Only your king hears you.</b> Scout toward the smoke to discover
+      them; until then the Rivals tab shows only rumours of direction.</p>
+      <p>🐴 <b>Diplomacy is real:</b> caravans carry actual goods between
+      villages, gifts warm relations, alliances promise mutual defence,
+      tribute can buy peace — and a greedy ally may betray you when you
+      look weak and rich. Your king makes these calls himself; at the
+      great moments (first contact, an offer, war declared, betrayal,
+      peace terms) he prays, and your counsel can sway him.</p>
+      <p>⚔️ <b>Raids and war:</b> villages raise militia from their
+      adults — your king decrees it, iron makes them stronger. Raiders
+      steal and flee; armies march and battle at the village, with real
+      casualties and loot. A village can be badly mauled, but in this
+      stage no village is ever wiped off the map: the town hall stands
+      and a remnant always survives. The first 4 days are a grace —
+      neighbours may threaten, but none will raid or war on your young
+      village. Strength is shown in the Rivals tab before it hurts you.</p>
+      <p>⛏️🪙 <b>Iron and gold can be mined</b> once scouts find a seam
+      and the king decrees it. Iron strengthens the militia; gold is
+      trade and tribute wealth.</p>
+      <p class="dim">Stage 5 of 6: rival villages, trade, alliances &amp;
+      war. Coming later — saving, balancing &amp; polish (6).</p>
     </div>
   </div>
 </div>
@@ -320,12 +367,12 @@ SC.SPRITES = {
 
 /* ===== src/config.js ===== */
 /* SHRINE & CROWN — config.js
-   All tuning numbers in one place. Stage 4: happiness, rebellion, events, families. */
+   All tuning numbers in one place. Stage 5: rival villages, trade, alliances, war. */
 (function () {
   'use strict';
   var SC = (typeof window !== 'undefined' ? window : globalThis).SC =
     (typeof window !== 'undefined' ? window : globalThis).SC || {};
-  SC.VERSION = 'SHRINE & CROWN — Stage 4 v1';
+  SC.VERSION = 'SHRINE & CROWN — Stage 5 v1';
   SC.CFG = {
     MAP_W: 96, MAP_H: 96, TILE: 32,
     DAY_SECONDS: 90,               // one in-game day at 1x
@@ -335,13 +382,13 @@ SC.SPRITES = {
     KING_SPEED: 42,
     SIGHT_PEASANT: 5, SIGHT_KING: 5, SIGHT_BUILDING: 6,
     EAT_PER_PERSON_DAY: 7,         // food eaten per person per day
-    CARRY: { wood: 8, stone: 6, food: 8, farmFood: 12 },
+    CARRY: { wood: 8, stone: 6, food: 8, farmFood: 12, iron: 5, gold: 4 },
     WORK_SECONDS: 4.5,             // one gather action
     FARM_WORK_SECONDS: 9,          // one farm harvest cycle
     NODE_AMOUNT: { tree: 40, pine: 40, stone: 60, iron: 80, gold: 60 },
     // Base stock targets. Stage 2: each king's traits scale these
     // (greedy hoards, generous shares) — see king.js computeMods.
-    STOCK_TARGETS: { food: 140, wood: 100, stone: 55 },
+    STOCK_TARGETS: { food: 140, wood: 100, stone: 55, iron: 35, gold: 25 },
     BUILDINGS: {
       townhall: { name: 'Town Hall', w: 3, h: 2, cost: {}, buildSeconds: 0, housing: 0 },
       house:    { name: 'House',     w: 2, h: 2, cost: { wood: 40, stone: 10 }, buildSeconds: 42, housing: 4 },
@@ -363,7 +410,11 @@ SC.SPRITES = {
     // counsels of one leaning (12 pts each) reshape the king.
     PRAYER: { FOUNDING_AT: 14, COOLDOWN_SECONDS: 63,
               COUNSEL_SECONDS: 55, JUDGE_SECONDS: 90,
-              SHAPE_THRESHOLD: 36 }
+              SHAPE_THRESHOLD: 36 },
+    // Stage 5 rivals: 3 neighbours, early grace, capped parties/agents.
+    RIVALS: { COUNT: 3, GRACE_DAYS: 4, DECISION_MIN_DAYS: 0.8,
+              DECISION_MAX_DAYS: 1.6, MAX_PARTIES: 10,
+              AGENTS_PER_VILLAGE: 5, POP_CAP: 34 }
   };
   // Terrain codes
   SC.T = { GRASS: 0, FERTILE: 1, WATER: 2, SAND: 3 };
@@ -440,7 +491,8 @@ SC.SPRITES = {
    Random tile map from a seed: grass, fertile land, water, sand shores,
    forests, and stone / iron / gold deposits. The starting area is
    guaranteed survivable: a village clearing plus forest, stone, fertile
-   land and water within ~14 tiles. Pure logic: browser + Node. */
+   land and water within ~14 tiles. Stage 5 also sites 3 rival villages far away on survivable land.
+   Pure logic: browser + Node. */
 (function () {
   'use strict';
   var root = (typeof window !== 'undefined' ? window : globalThis);
@@ -655,9 +707,127 @@ SC.SPRITES = {
       }
     }
 
+    // ---- Stage 5: three rival village sites ----
+    // Far from the player and each other, on open survivable land.
+    // Separation relaxes only if the map's water leaves no better sites;
+    // the test suite asserts the normal separation across 30 seeds.
+    function landFrac(cx, cy, r) {
+      var land = 0, total = 0;
+      for (var yy = cy - r; yy <= cy + r; yy++)
+        for (var xx = cx - r; xx <= cx + r; xx++) {
+          if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+          if (Math.hypot(xx - cx, yy - cy) > r) continue;
+          total++;
+          if (terrain[yy * W + xx] !== T.WATER) land++;
+        }
+      return total ? land / total : 0;
+    }
+    var rivalSites = [];
+    var thresholds = [[34, 28], [31, 25], [27, 22], [23, 19]];
+    for (var ti = 0; ti < thresholds.length && rivalSites.length < 3; ti++) {
+      var cands = [];
+      for (var cy3 = 13; cy3 <= H - 14; cy3 += 2)
+        for (var cx3 = 13; cx3 <= W - 14; cx3 += 2) {
+          if (Math.hypot(cx3 - sx, cy3 - sy) < thresholds[ti][0]) continue;
+          var lf = landFrac(cx3, cy3, 13);
+          if (lf < 0.70) continue;
+          cands.push({ x: cx3, y: cy3,
+                       score: lf * 10 + rng.next() * 2.2 -
+                              Math.abs(Math.hypot(cx3 - sx, cy3 - sy) - 46) * 0.012 });
+        }
+      cands.sort(function (a, b) { return b.score - a.score; });
+      rivalSites = [];
+      for (var ci = 0; ci < cands.length && rivalSites.length < 3; ci++) {
+        var c = cands[ci];
+        var far = rivalSites.every(function (r) {
+          return Math.hypot(c.x - r.x, c.y - r.y) >= thresholds[ti][1];
+        });
+        if (far) rivalSites.push({ x: c.x, y: c.y });
+      }
+    }
+    // Last-resort corners (still cleared + guaranteed below).
+    var corners = [[15, 15], [W - 16, 15], [15, H - 16], [W - 16, H - 16]];
+    for (var qi = 0; rivalSites.length < 3 && qi < corners.length; qi++) {
+      var q = { x: corners[qi][0], y: corners[qi][1] };
+      if (Math.hypot(q.x - sx, q.y - sy) > 20 &&
+          rivalSites.every(function (r) {
+            return Math.hypot(q.x - r.x, q.y - r.y) > 18;
+          })) rivalSites.push(q);
+    }
+    function countNearSite(site, kind, isNode, radius) {
+      var n = 0;
+      for (var yy = site.y - radius; yy <= site.y + radius; yy++)
+        for (var xx = site.x - radius; xx <= site.x + radius; xx++) {
+          if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+          if (Math.hypot(xx - site.x, yy - site.y) > radius) continue;
+          if ((isNode ? node[yy * W + xx] : terrain[yy * W + xx]) === kind) n++;
+        }
+      return n;
+    }
+    function siteBlob(site, angle, dist, r, fn) {
+      var cx = Math.round(site.x + Math.cos(angle) * dist);
+      var cy = Math.round(site.y + Math.sin(angle) * dist);
+      for (var yy = cy - r; yy <= cy + r; yy++)
+        for (var xx = cx - r; xx <= cx + r; xx++) {
+          if (xx < 1 || yy < 1 || xx >= W - 1 || yy >= H - 1) continue;
+          // Never eat into any village clearing (player or rival).
+          if (Math.max(Math.abs(xx - sx), Math.abs(yy - sy)) <= 6) continue;
+          var inClearing = rivalSites.some(function (r2) {
+            return Math.max(Math.abs(xx - r2.x), Math.abs(yy - r2.y)) <= 6;
+          });
+          if (inClearing) continue;
+          if (Math.hypot(xx - cx, yy - cy) <= r + ((variant[yy * W + xx] % 3) - 1) * 0.4)
+            fn(xx, yy, yy * W + xx);
+        }
+    }
+    rivalSites.forEach(function (site, siteI) {
+      for (var y2 = site.y - 7; y2 <= site.y + 7; y2++)
+        for (var x2 = site.x - 7; x2 <= site.x + 7; x2++) {
+          var j = y2 * W + x2;
+          if (Math.hypot(x2 - site.x, y2 - site.y) <= 6.5 ||
+              Math.max(Math.abs(x2 - site.x), Math.abs(y2 - site.y)) <= 5) {
+            terrain[j] = T.GRASS; node[j] = N.NONE; nodeAmt[j] = 0;
+          }
+        }
+      var a0 = rng.range(0, Math.PI * 2) + siteI * 2.1;
+      function ensureSite(minCount, countFn, placeFn) {
+        for (var attempt = 0; attempt < 8 && countFn() < minCount; attempt++)
+          placeFn(a0 + attempt * 0.95, 9 + (attempt % 3));
+      }
+      ensureSite(5, function () { return countNearSite(site, T.WATER, false, 14); },
+        function (angle, dist) {
+          siteBlob(site, angle, dist, 3, function (xx, yy, j) {
+            terrain[j] = T.WATER; node[j] = N.NONE; nodeAmt[j] = 0;
+          });
+        });
+      ensureSite(9, function () {
+        return countNearSite(site, N.TREE, true, 14) +
+               countNearSite(site, N.PINE, true, 14);
+      }, function (angle, dist) {
+        siteBlob(site, angle + 2.0, dist, 3, function (xx, yy, j) {
+          terrain[j] = T.GRASS;
+          node[j] = rng.chance(0.8) ? N.TREE : N.PINE;
+          nodeAmt[j] = cfg.NODE_AMOUNT.tree;
+        });
+      });
+      ensureSite(7, function () { return countNearSite(site, T.FERTILE, false, 14); },
+        function (angle, dist) {
+          siteBlob(site, angle + 4.1, dist - 1, 3, function (xx, yy, j) {
+            terrain[j] = T.FERTILE; node[j] = N.NONE; nodeAmt[j] = 0;
+          });
+        });
+      ensureSite(3, function () { return countNearSite(site, N.STONE, true, 14); },
+        function (angle, dist) {
+          siteBlob(site, angle + 5.2, dist, 2, function (xx, yy, j) {
+            terrain[j] = T.GRASS; node[j] = N.STONE;
+            nodeAmt[j] = cfg.NODE_AMOUNT.stone;
+          });
+        });
+    });
+
     return {
       w: W, h: H, terrain: terrain, node: node, nodeAmt: nodeAmt,
-      variant: variant, start: { x: sx, y: sy }
+      variant: variant, start: { x: sx, y: sy }, rivalSites: rivalSites
     };
   }
 
@@ -706,7 +876,7 @@ SC.SPRITES = {
       goals: { grow: 14, defend: 6, content: -16 }, faith: -6,
       mods: { idleScout: 0.85, decision: 0.9, pace: 1.05,
               stock: { food: 1.30, wood: 1.70, stone: 2.10 },
-              decree: { stockpile_stone: 2.0, stockpile_wood: 1.8,
+              decree: { stockpile_stone: 2.0, stockpile_wood: 1.8, mine_gold: 2.3, mine_iron: 1.4,
                         stockpile_food: 1.5, rest: 0.22, shrine: 0.5,
                         build_house: 0.7 } } },
     kind:       { name: 'Kind', icon: '💛', epithet: 'the Kind',
@@ -714,7 +884,7 @@ SC.SPRITES = {
       goals: { grow: -2, defend: -6, content: 26 }, faith: 8,
       mods: { idleScout: 0.8, pace: 0.96, restBreak: 0.30, shrine: 0.16,
               stock: { food: 1.22, wood: 0.9, stone: 0.8 },
-              decree: { rest: 2.3, stockpile_food: 1.7, build_farm: 1.4,
+              decree: { rest: 2.3, stockpile_food: 1.7, build_farm: 1.4, raise_militia: 0.35, mine_gold: 0.6,
                         fortify: 0.45, stockpile_stone: 0.6 } } },
     warlike:    { name: 'Warlike', icon: '⚔️', epithet: 'the Blade',
       desc: 'Fortifies early, raises watchtowers, scouts for threats.',
@@ -722,14 +892,14 @@ SC.SPRITES = {
       mods: { idleScout: 1.6, decision: 0.85, pace: 1.08, scout: [12, 32],
               stock: { wood: 1.35, stone: 1.9, food: 1.05 },
               caps: { watchtower: 1 },
-              decree: { fortify: 2.8, scout: 1.8, stockpile_stone: 1.9,
+              decree: { fortify: 2.8, scout: 1.8, stockpile_stone: 1.9, raise_militia: 2.7, mine_iron: 2.1,
                         rest: 0.45, shrine: 0.6 } } },
     cautious:   { name: 'Cautious', icon: '🛡️', epithet: 'the Careful',
       desc: 'Big food buffer before building; scouts stay close to home.',
       goals: { grow: -10, defend: 16, content: 8 }, faith: 5,
       mods: { idleScout: 0.6, decision: 1.25, scout: [7, 17], shrine: 0.14,
               stock: { food: 1.42, wood: 1.25, stone: 1.35 },
-              decree: { stockpile_food: 1.9, build_farm: 1.3, scout: 0.55,
+              decree: { stockpile_food: 1.9, build_farm: 1.3, scout: 0.55, raise_militia: 1.5,
                         build_house: 0.65, fortify: 1.3 } } },
     paranoid:   { name: 'Paranoid', icon: '👁️', epithet: 'the Watchful',
       desc: 'Sees enemies in every fog bank. Walls, towers, constant scouting.',
@@ -737,7 +907,7 @@ SC.SPRITES = {
       mods: { idleScout: 1.7, decision: 0.8, scout: [11, 30], shrine: 0.20,
               stock: { food: 1.15, wood: 1.3, stone: 2.2 },
               caps: { watchtower: 1 },
-              decree: { fortify: 3.1, scout: 2.1, stockpile_stone: 2.1,
+              decree: { fortify: 3.1, scout: 2.1, stockpile_stone: 2.1, raise_militia: 2.5, mine_iron: 1.7,
                         rest: 0.35 } } },
     ambitious:  { name: 'Ambitious', icon: '🏰', epithet: 'the Builder',
       desc: 'Building sprees, more houses, scouts ranging far. Never satisfied.',
@@ -745,7 +915,7 @@ SC.SPRITES = {
       mods: { idleScout: 1.9, decision: 0.75, pace: 1.06, scout: [17, 44],
               stock: { wood: 1.45, stone: 1.3, food: 1.05 },
               caps: { farm: 1, house: 2, watchtower: 1 },
-              decree: { build_house: 2.4, build_farm: 1.7, scout: 1.9,
+              decree: { build_house: 2.4, build_farm: 1.7, scout: 1.9, mine_gold: 1.6, raise_militia: 1.45,
                         fortify: 1.5, rest: 0.55 } } },
     lazy:       { name: 'Lazy', icon: '😴', epithet: 'the Idle',
       desc: 'Long naps between rare decrees. The village drifts; rest is policy.',
@@ -753,7 +923,7 @@ SC.SPRITES = {
       mods: { idleScout: 0.55, decision: 2.7, pace: 0.88, restBreak: 0.35, shrine: 0.05,
               scout: [8, 20],
               stock: { food: 0.85, wood: 0.72, stone: 0.7 },
-              decree: { rest: 2.6, build_house: 0.45, build_farm: 0.6,
+              decree: { rest: 2.6, build_house: 0.45, build_farm: 0.6, raise_militia: 0.3, mine_iron: 0.5, mine_gold: 0.5,
                         fortify: 0.3, scout: 0.5, stockpile_stone: 0.55 } } },
     industrious:{ name: 'Industrious', icon: '🔨', epithet: 'the Tireless',
       desc: 'Constant decrees, constant building, brisk pace. Idle hands offend him.',
@@ -761,7 +931,7 @@ SC.SPRITES = {
       mods: { idleScout: 1.25, decision: 0.45, pace: 1.12,
               stock: { wood: 1.35, stone: 1.4, food: 1.1 },
               caps: { farm: 1, house: 1 },
-              decree: { build_house: 1.9, build_farm: 1.8, fortify: 1.4,
+              decree: { build_house: 1.9, build_farm: 1.8, fortify: 1.4, mine_iron: 1.7, mine_gold: 1.5,
                         stockpile_wood: 1.5, stockpile_stone: 1.4,
                         rest: 0.4 } } },
     generous:   { name: 'Generous', icon: '🎁', epithet: 'the Generous',
@@ -769,14 +939,14 @@ SC.SPRITES = {
       goals: { grow: 0, defend: -8, content: 30 }, faith: 10,
       mods: { idleScout: 0.8, pace: 0.97, restBreak: 0.4, shrine: 0.18,
               stock: { food: 1.28, wood: 0.8, stone: 0.65 },
-              decree: { rest: 2.9, stockpile_food: 1.6, build_farm: 1.4,
+              decree: { rest: 2.9, stockpile_food: 1.6, build_farm: 1.4, mine_gold: 0.45, raise_militia: 0.55,
                         stockpile_stone: 0.5, fortify: 0.4 } } },
     cruel:      { name: 'Cruel', icon: '⛓️', epithet: 'the Iron-Fisted',
       desc: 'No rest, driven pace, grumbling peasants. The work gets done.',
       goals: { grow: 12, defend: 14, content: -30 }, faith: -12,
       mods: { idleScout: 1.15, decision: 0.9, pace: 1.20, restBreak: 0, shrine: 0.03,
               stock: { food: 0.9, wood: 1.25, stone: 1.5 },
-              decree: { rest: 0.04, stockpile_stone: 1.6, fortify: 1.8,
+              decree: { rest: 0.04, stockpile_stone: 1.6, fortify: 1.8, raise_militia: 1.9, mine_iron: 1.5,
                         stockpile_wood: 1.5, shrine: 0.35 } } }
   };
   var TRAIT_IDS = Object.keys(TRAITS);
@@ -816,6 +986,9 @@ SC.SPRITES = {
     stockpile_wood:  { label: 'Stockpile wood', icon: '🪵', goal: 'grow', res: 'wood' },
     stockpile_stone: { label: 'Stockpile stone', icon: '🪨', goal: 'defend', res: 'stone' },
     scout:           { label: 'Scout the wilds', icon: '🧭', goal: 'grow' },
+    mine_iron:       { label: 'Mine iron', icon: '⛏️', goal: 'defend', res: 'iron' },
+    mine_gold:       { label: 'Mine gold', icon: '🪙', goal: 'grow', res: 'gold' },
+    raise_militia:   { label: 'Raise the militia', icon: '⚔️', goal: 'defend' },
     rest:            { label: 'Rest & celebrate', icon: '🎉', goal: 'content' },
     shrine:          { label: 'Pray at the shrine', icon: '🙏', goal: 'content' }
   };
@@ -828,7 +1001,8 @@ SC.SPRITES = {
     var mods = {
       decision: 1, pace: 1, shrine: 0.09, restBreak: 0.06,
       scout: [10, 34], idleScout: 0.55,
-      stockTargets: { food: base.food, wood: base.wood, stone: base.stone },
+      stockTargets: { food: base.food, wood: base.wood, stone: base.stone,
+                      iron: base.iron, gold: base.gold },
       decreeWeights: {}, caps: { farm: 0, house: 0, watchtower: 0 }
     };
     Object.keys(DECREES).forEach(function (d) { mods.decreeWeights[d] = 1; });
@@ -851,10 +1025,10 @@ SC.SPRITES = {
         mods.caps[b] += m.caps[b];
       });
     });
-    ['food', 'wood', 'stone'].forEach(function (r) {
+    ['food', 'wood', 'stone', 'iron', 'gold'].forEach(function (r) {
       mods.stockTargets[r] = Math.round(clamp(mods.stockTargets[r],
-        r === 'food' ? 95 : r === 'stone' ? 48 : 62,
-        r === 'food' ? 205 : r === 'stone' ? 165 : 195));
+        r === 'food' ? 95 : r === 'stone' ? 48 : r === 'wood' ? 62 : 18,
+        r === 'food' ? 205 : r === 'stone' ? 165 : r === 'wood' ? 195 : 90));
     });
     // Stacked trait weights are dampened so 3 aligned traits bend the
     // king strongly without making one decree the only decree.
@@ -1036,7 +1210,8 @@ SC.SPRITES = {
   function stockTarget(state, res) {
     var pop = SC.economy.population(state);
     var scale = res === 'food' ? clamp(pop / 7, 1, 2.4)
-                               : clamp(pop / 9, 1, 2.1);
+              : res === 'iron' || res === 'gold' ? clamp(pop / 10, 1, 2)
+              : clamp(pop / 9, 1, 2.1);
     return Math.round(state.king.mods.stockTargets[res] * scale);
   }
   function stockFrac(state, res) {
@@ -1111,6 +1286,23 @@ SC.SPRITES = {
     var sinceRest = state.time - k.lastRestAt;
     if (sinceRest < 50) need.rest *= 0.15;
     else if (sinceRest < 100) need.rest *= 0.5;
+    // Stage 5: iron/gold only once scouted; militia when neighbours
+    // threaten (or the king's nature demands spears regardless).
+    need.mine_iron = state.discovered.iron
+      ? clamp(1.25 - stockFrac(state, 'iron') * 1.1, 0.04, 1.3) : 0;
+    need.mine_gold = state.discovered.gold
+      ? clamp(1.2 - stockFrac(state, 'gold') * 1.1, 0.04, 1.25) : 0;
+    var threat = state.diplomacy ? state.diplomacy.threatLevel : 0;
+    var militia = state.peasants.filter(function (p) { return p.militia; }).length;
+    var adults = state.peasants.filter(function (p) {
+      return !SC.people || SC.people.isAdult(p);
+    }).length;
+    var militiaWanted = Math.round(clamp(
+      adults * (0.16 + threat * 0.30 +
+        (has(k, 'warlike') || has(k, 'paranoid') ? 0.16 : 0)), 0, 9));
+    need.raise_militia = militia >= militiaWanted ? 0.03
+      : 0.10 + threat * 1.6 + Math.max(0, militiaWanted - militia) * 0.18;
+    if (state.day < 6 && threat < 0.25) need.raise_militia *= 0.3;
     need.shrine = 0.30 + (k.faith < 35 ? 0.25 : 0);
     if (underConstruction) { // one site at a time; gather meanwhile
       need.build_farm *= 0.15; need.build_house *= 0.15; need.fortify *= 0.3;
@@ -1175,6 +1367,11 @@ SC.SPRITES = {
       stockpile_stone: 'stone stands at ' + Math.floor(s.stone) + ' and he wants ' +
         stockTarget(state, 'stone'),
       scout: 'too much of the world is still dark on the map',
+      mine_iron: 'iron in store stands at ' + Math.floor(s.iron) +
+        ' — spears and tools want more',
+      mine_gold: 'gold in store stands at ' + Math.floor(s.gold) +
+        ' — wealth buys friends and buys off enemies',
+      raise_militia: 'neighbours watch this village, and spears must answer spears',
       rest: 'the people have earned a breath',
       shrine: 'he seeks your counsel in silence'
     }[choice.id];
@@ -1480,7 +1677,10 @@ SC.SPRITES = {
       return b.type === 'watchtower' && b.done;
     }).length;
     var v = state.village;
-    var safety = 54 + Math.min(26, towers * 13) -
+    var militia = state.peasants.filter(function (q) { return q.militia; }).length;
+    var threat = state.diplomacy ? state.diplomacy.threatLevel : 0;
+    var safety = 54 + Math.min(26, towers * 13) +
+      Math.min(18, militia * 3.2) - threat * 17 -
       (v ? v.trauma : 0) -
       (SC.events && SC.events.hasActive(state, 'bandits') ? 22 : 0) -
       (SC.events && SC.events.hasActive(state, 'disease') ? 8 : 0) -
@@ -2211,7 +2411,8 @@ SC.SPRITES = {
     for (var i = 0; i < state.explored.length; i++) explored += state.explored[i];
     return {
       food: Math.floor(s.food), wood: Math.floor(s.wood),
-      stone: Math.floor(s.stone),
+      stone: Math.floor(s.stone), iron: Math.floor(s.iron || 0),
+      gold: Math.floor(s.gold || 0),
       pop: SC.economy.population(state),
       housing: SC.economy.housingCap(state),
       farms: state.buildings.filter(function (b) { return b.type === 'farm' && b.done; }).length,
@@ -2286,13 +2487,66 @@ SC.SPRITES = {
       return 'Room for ' + f.housing + ' people now, and only ' + f.pop +
         ' of us. Roofs wait for families not yet born. What next?'; } },
     discovery_iron: { title: 'Iron in the wilds', body: function (f) {
-      return 'My scouts found iron ore out in the dark of the map. We ' +
-        'cannot mine it yet, but knowing it is there changes things. ' +
-        'How should that shape my rule?'; } },
+      return 'My scouts found iron ore out in the dark of the map. ' +
+        'I can decree it mined — iron makes our spears bite and our ' +
+        'militia feared. How should that shape my rule?'; } },
     discovery_gold: { title: 'Gold in the rock', body: function (f) {
       return 'Gold, god — gold glinting in a rock face, found by my ' +
-        'scouts. We cannot dig it yet. Tell me: is this a blessing, ' +
-        'or a temptation?'; } },
+        'scouts. I can decree it mined; gold buys trade and peace. ' +
+        'Tell me: is this a blessing, or a temptation?'; } },
+    first_contact: { title: 'Neighbours beyond the fog', body: function (f, ctx, state) {
+      var r = state.rivals[ctx.rival - 1];
+      return 'We are not alone, god. ' + r.name + ' lies to the ' +
+        SC.rivals.directionHint(state, ctx.rival) + ', ruled by ' +
+        r.ruler.name + ' (' + SC.king.traitNames(r.ruler).join(', ') +
+        '), some ' + Math.round(r.pop) + ' souls under ' + r.colorName +
+        ' banners. I cannot hear their god, and they cannot hear you. ' +
+        'How do I greet our neighbours?'; } },
+    trade_offer: { title: 'A caravan at the border', body: function (f, ctx, state) {
+      var t = ctx.terms || {};
+      return SC.rivals.villageTitle(state, ctx.rival) + ' offers trade: ' +
+        t.giveAmt + ' ' + t.giveRes + ' for ' + t.getAmt + ' ' + t.getRes +
+        '. Our stores hold ' + f.food + ' food, ' + f.iron + ' iron, ' +
+        f.gold + ' gold. Relations stand at ' +
+        Math.round(SC.rivals.relation(state, 0, ctx.rival)) +
+        '. Do I trade with them?'; } },
+    alliance_offer: { title: 'An offered oath', body: function (f, ctx, state) {
+      return SC.rivals.villageTitle(state, ctx.rival) + ' proposes an ' +
+        'alliance: mutual defence, fair trade, shared enemies. ' +
+        'Relations stand at ' +
+        Math.round(SC.rivals.relation(state, 0, ctx.rival)) +
+        '. Do I swear it, god?'; } },
+    war_declared: { title: 'War is declared', body: function (f, ctx, state) {
+      return 'War, god. ' + SC.rivals.villageTitle(state, ctx.rival) +
+        ' has declared war on us. Their strength is reckoned ' +
+        SC.rivals.strengthOf(state, ctx.rival) + ' against our ' +
+        SC.rivals.strengthOf(state, 0) + ' (' +
+        SC.rivals.militiaOf(state, 0) + ' militia). How do I answer?'; } },
+    army_sighted: { title: 'An army on the march', body: function (f, ctx, state) {
+      return 'Scouts sight an army of ' +
+        SC.rivals.villageName(state, ctx.rival) + ' marching on us. ' +
+        'We hold ' + f.food + ' food and ' + f.gold + ' gold; ' +
+        SC.rivals.militiaOf(state, 0) + ' militia stand ready. ' +
+        'What do I do before they arrive?'; } },
+    betrayal: { title: 'The broken oath', body: function (f, ctx, state) {
+      return 'Betrayal, god. ' + SC.rivals.villageTitle(state, ctx.rival) +
+        ', our sworn ally, has broken the alliance and raids us. ' +
+        'Relations have cratered to ' +
+        Math.round(SC.rivals.relation(state, 0, ctx.rival)) +
+        '. How does a king answer treachery?'; } },
+    peace_offer: { title: 'Terms of peace', body: function (f, ctx, state) {
+      var t = ctx.terms || {};
+      return SC.rivals.villageTitle(state, ctx.rival) + ' sues for peace' +
+        (t.tributeAmt ? ', with tribute of ' + t.tributeAmt + ' ' +
+          t.tributeRes + ' from ' +
+          SC.rivals.villageName(state, t.tributeFrom) : ', no tribute') +
+        '. Our people are tired; happiness is ' + f.happiness +
+        '. Do I end this war?'; } },
+    tribute_demand: { title: 'A demand for tribute', body: function (f, ctx, state) {
+      return SC.rivals.villageTitle(state, ctx.rival) + ' demands ' +
+        ctx.amt + ' ' + ctx.res + ' in tribute. Their strength is ' +
+        SC.rivals.strengthOf(state, ctx.rival) + ' against our ' +
+        SC.rivals.strengthOf(state, 0) + '. Pay, refuse, or fight?'; } },
     unrest: { title: 'The people are turning', body: function (f) {
       return 'Unrest stands at ' + f.unrest + ' and happiness at ' +
         f.happiness + '. They complain, they down tools, they whisper. ' +
@@ -2325,8 +2579,18 @@ SC.SPRITES = {
   // Each template: leaning, the decree it forces, counsel line (second
   // person), the metric it will be judged by, optional stockpile boost.
   var CUSTOM_KINDS = { unrest: 1, event_bandits: 1, event_disease: 1,
-                       event_drought: 1, event_fire: 1, event_winter: 1 };
-  function templates(state, f, kind) {
+                       event_drought: 1, event_fire: 1, event_winter: 1,
+                       first_contact: 1, trade_offer: 1, alliance_offer: 1,
+                       war_declared: 1, army_sighted: 1, betrayal: 1,
+                       peace_offer: 1, tribute_demand: 1 };
+  var DIPLO_KINDS = { first_contact: 1, trade_offer: 1, alliance_offer: 1,
+                      war_declared: 1, army_sighted: 1, betrayal: 1,
+                      peace_offer: 1, tribute_demand: 1 };
+  function templates(state, f, kind, context) {
+    if (DIPLO_KINDS[kind] && SC.rivals && SC.rivals.counselOptions) {
+      var diplo = SC.rivals.counselOptions(state, kind, context);
+      if (diplo && diplo.length) return diplo;
+    }
     if (CUSTOM_KINDS[kind] && SC.events && SC.events.counselOptions) {
       var custom = SC.events.counselOptions(state, kind);
       if (custom && custom.length) return custom;
@@ -2357,6 +2621,12 @@ SC.SPRITES = {
     if (f.food > 35 && kind !== 'food_low') list.push({ leaning: 'mercy', decree: 'rest',
       metric: 'rests',
       label: 'Let them rest and celebrate — a rested people love their king.' });
+    if (state.discovered.iron) list.push({ leaning: 'war', decree: 'mine_iron',
+      metric: 'iron',
+      label: 'Mine the iron — spears and militia strength begin in the seam.' });
+    if (state.discovered.gold) list.push({ leaning: 'wealth', decree: 'mine_gold',
+      metric: 'gold',
+      label: 'Mine the gold — wealth for trade, tribute and peace.' });
     list.push({ leaning: 'exploration', decree: 'scout', metric: 'explored',
       label: 'Send scouts into the dark — know your world before it knows you.' });
     list.push({ leaning: 'devotion', decree: 'shrine', metric: 'faith',
@@ -2378,9 +2648,9 @@ SC.SPRITES = {
     discovery_gold:  { wealth: 3, devotion: 2, mercy: 2, war: 1 },
     periodic:        { growth: 2, mercy: 2, exploration: 2, defence: 1, devotion: 1, wealth: 1, war: 1 }
   };
-  function buildOptions(state, kind, f) {
+  function buildOptions(state, kind, f, context) {
     var rel = RELEVANCE[kind] || RELEVANCE.periodic;
-    var cands = templates(state, f, kind).map(function (t) {
+    var cands = templates(state, f, kind, context).map(function (t) {
       t.align = alignment(state, t.leaning);
       t.score = (rel[t.leaning] || 0) + state.rng.range(0, 0.9);
       if (t.leaning === 'devotion') t.score += 0.8; // the god's own path
@@ -2419,22 +2689,27 @@ SC.SPRITES = {
     });
   }
 
-  function buildPrayer(state, kind) {
+  function buildPrayer(state, kind, context) {
+    if (DIPLO_KINDS[kind] && (!context || !context.rival))
+      context = { rival: 1, amt: 30, res: 'food',
+                  terms: { giveRes: 'food', giveAmt: 30,
+                           getRes: 'wood', getAmt: 24 } };
     var f = facts(state);
     var sit = SITUATIONS[kind] || SITUATIONS.periodic;
     return {
       id: state.prayer.prayers + 1, kind: kind, title: sit.title,
-      day: state.day, facts: f,
-      text: voiceOpener(state) + sit.body(f),
-      options: buildOptions(state, kind, f)
+      day: state.day, facts: f, context: context || null,
+      text: voiceOpener(state) + sit.body(f, context || {}, state),
+      options: buildOptions(state, kind, f, context)
     };
   }
 
   // ---------- triggers ----------
-  function startPrayer(state, kind) {
+  function startPrayer(state, kind, context) {
     var p = state.prayer;
     if (p.phase !== 'none') return false;
-    p.phase = 'going'; p.pendingKind = kind; p.current = null;
+    p.phase = 'going'; p.pendingKind = kind; p.pendingContext = context || null;
+    p.current = null;
     p.prayers++; p.lastKindAt[kind] = state.time;
     if (kind === 'founding') p.foundingDone = true;
     var k = state.king;
@@ -2452,19 +2727,19 @@ SC.SPRITES = {
   // Stage 4: events/unrest ask for a prayer. Crises may break the
   // cooldown (but not pile onto a just-finished prayer); ordinary
   // requests wait for the cooldown. Returns false if he is busy.
-  function requestPrayer(state, kind, crisis) {
+  function requestPrayer(state, kind, crisis, context) {
     if (!state.prayer) initState(state);
     var p = state.prayer;
     if (p.phase !== 'none' || !p.foundingDone) return false;
     var since = state.time - p.lastResolvedAt;
     if (crisis ? since < 35 : since < CFG.PRAYER.COOLDOWN_SECONDS) return false;
     if (!SITUATIONS[kind]) kind = 'periodic';
-    return startPrayer(state, kind);
+    return startPrayer(state, kind, context);
   }
-  function forcePrayer(state, kind) {
+  function forcePrayer(state, kind, context) {
     if (!state.prayer) initState(state);
     if (kind && !SITUATIONS[kind]) kind = 'periodic';
-    return startPrayer(state, kind || 'periodic');
+    return startPrayer(state, kind || 'periodic', context);
   }
   function kingAtShrine(state) {
     var shrine = state.buildings.filter(function (b) { return b.type === 'shrine'; })[0];
@@ -2482,8 +2757,9 @@ SC.SPRITES = {
     k.faith = clamp(k.faith + 1.6, 0, 100);
     k.action = 'shrine'; k.actionPhase = 'wait'; k.waitT = 999;
     k.job = 'Praying at the shrine'; k.moving = false; k.path = null;
-    p.current = buildPrayer(state, p.pendingKind || 'periodic');
-    p.pendingKind = null;
+    p.current = buildPrayer(state, p.pendingKind || 'periodic',
+                            p.pendingContext);
+    p.pendingKind = null; p.pendingContext = null;
     log(state, '🙏 ' + k.name + ' kneels at your shrine: “' +
       p.current.title + '.” He awaits your counsel.', 'god');
   }
@@ -2573,9 +2849,12 @@ SC.SPRITES = {
   }
 
   // ---------- applying counsel ----------
-  function metricValue(state, metric) {
+  function metricValue(state, metric, context) {
     var f = facts(state);
+    if (metric === 'relations' && context && context.rival && SC.rivals)
+      return Math.round(SC.rivals.relation(state, 0, context.rival));
     return { food: f.food, wood: f.wood, stone: f.stone,
+             iron: f.iron, gold: f.gold, relations: 0,
              housing: f.housing - f.pop, buildings: f.buildings,
              explored: f.explored, rests: f.rests, faith: f.faith,
              happiness: f.happiness, unrest: f.unrest, safety: f.safety,
@@ -2667,16 +2946,19 @@ SC.SPRITES = {
                      : has(state, 'stubborn') ? 1 : -1;
       k.faith = clamp(k.faith + faithDelta, 0, 100);
       SC.king.issueDecree(state); // he decides alone
+      var silentDiplo = (DIPLO_KINDS[prayer.kind] && SC.rivals)
+        ? SC.rivals.kingDecidesDiplomacy(state, prayer) : '';
       outcome = { result: 'silent', prayerKind: prayer.kind,
         title: 'Silence from above',
-        text: has(state, 'pious')
+        text: (has(state, 'pious')
           ? k.name + ' waits… and hears nothing. He bows his head, ' +
             'unheard, and rules as he sees fit. (Faith ' + faithDelta + ')'
           : has(state, 'stubborn')
           ? k.name + ' shrugs at the silence — he preferred his own ' +
             'counsel anyway. (Faith +' + faithDelta + ')'
           : k.name + ' hears only wind. He rises and decides alone. ' +
-            '(Faith ' + faithDelta + ')',
+            '(Faith ' + faithDelta + ')') +
+            (silentDiplo ? ' ' + silentDiplo : ''),
         decree: k.decree ? k.decree.id : null };
       log(state, '🤫 You stay silent. ' + outcome.text, 'god');
       p.history.push({ day: state.day, kind: prayer.kind, title: prayer.title,
@@ -2689,18 +2971,25 @@ SC.SPRITES = {
       var why = roll.factors.length ? roll.factors.join('; ') : 'the moment moved him';
       if (roll.outcome === 'ignore') {
         SC.king.issueDecree(state); // his own brain decides instead
+        var ignoreDiplo = (DIPLO_KINDS[prayer.kind] && SC.rivals)
+          ? SC.rivals.kingDecidesDiplomacy(state, prayer) : '';
         outcome = { result: 'ignore', prayerKind: prayer.kind,
           title: 'He bows — and disobeys',
           text: k.name + ' hears your counsel (“' + option.label + '”) ' +
             'but will not follow it: ' + why + '. Instead he decrees: ' +
-            k.decree.label + '.',
+            k.decree.label + '.' +
+            (ignoreDiplo ? ' ' + ignoreDiplo : ''),
           decree: k.decree.id, score: roll.score };
         log(state, '👑 ' + outcome.text, 'god');
       } else {
         var duration = forceDecree(state, option, roll.outcome);
-        var effectMsg = (option.effect && SC.events &&
-                         SC.events.applyCounselEffect)
-          ? SC.events.applyCounselEffect(state, option, roll.outcome) : '';
+        var effectMsg = '';
+        if (option.effect && option.effect.indexOf('diplo:') === 0 &&
+            SC.rivals && SC.rivals.applyCounselEffect)
+          effectMsg = SC.rivals.applyCounselEffect(state, option,
+                        roll.outcome, prayer.context);
+        else if (option.effect && SC.events && SC.events.applyCounselEffect)
+          effectMsg = SC.events.applyCounselEffect(state, option, roll.outcome);
         var transformMsg = applyShaping(state, option, roll.outcome);
         outcome = { result: roll.outcome, prayerKind: prayer.kind,
           title: roll.outcome === 'follow' ? 'He obeys gladly'
@@ -2717,7 +3006,9 @@ SC.SPRITES = {
         log(state, '🙏 ' + outcome.text.replace(/ ✨ .*$/, ''), 'god');
         p.judgements.push({
           dueAt: state.time + CFG.PRAYER.JUDGE_SECONDS,
-          metric: option.metric, baseline: metricValue(state, option.metric),
+          metric: option.metric,
+          baseline: metricValue(state, option.metric, prayer.context),
+          context: prayer.context,
           label: option.label, leaning: option.leaning,
           result: roll.outcome, day: state.day
         });
@@ -2739,7 +3030,8 @@ SC.SPRITES = {
   var JUDGE = { // [goodGain, badLoss] per metric, over ~1 in-game day
     food: [6, -18], wood: [10, -25], stone: [8, -20], housing: [1, -1],
     buildings: [1, -1], explored: [60, 5], rests: [2, 0], faith: [2, -4],
-    happiness: [3, -8], safety: [4, -10], pop: [1, -1]
+    happiness: [3, -8], safety: [4, -10], pop: [1, -1],
+    relations: [6, -16], iron: [4, -4], gold: [4, -6]
   };
   // Metrics where DOWN is good: [goodDrop, badRise].
   var JUDGE_INVERSE = { unrest: [-8, 12] };
@@ -2750,7 +3042,7 @@ SC.SPRITES = {
       var j = p.judgements[i];
       if (!force && state.time < j.dueAt) continue;
       p.judgements.splice(i, 1);
-      var now = metricValue(state, j.metric);
+      var now = metricValue(state, j.metric, j.context);
       var gain = now - j.baseline;
       var verdict;
       if (JUDGE_INVERSE[j.metric]) {
@@ -2769,7 +3061,9 @@ SC.SPRITES = {
         buildings: 'finished buildings', explored: 'known tiles',
         rests: 'rest breaks taken', faith: 'his faith',
         happiness: 'village happiness', unrest: 'unrest',
-        safety: 'village safety', pop: 'population' }[j.metric];
+        safety: 'village safety', pop: 'population',
+        relations: 'relations with the neighbours',
+        iron: 'iron in store', gold: 'gold in store' }[j.metric];
       log(state, verdict === 'good'
         ? '✨ Your counsel bore fruit: ' + metricName + ' went ' +
           j.baseline + ' → ' + now + ' since “' + j.label + '” ' +
@@ -3037,7 +3331,9 @@ SC.SPRITES = {
     var towers = state.buildings.filter(function (b) {
       return b.type === 'watchtower' && b.done;
     }).length;
-    var defence = towers * 0.22 + (hasKing(state, 'warlike') ? 0.18 : 0) +
+    var militiaN = state.peasants.filter(function (q) { return q.militia; }).length;
+    var defence = towers * 0.22 + Math.min(0.24, militiaN * 0.05) +
+                  (hasKing(state, 'warlike') ? 0.18 : 0) +
                   (hasKing(state, 'paranoid') ? 0.10 : 0);
     var frac = clamp(state.rng.range(0.16, 0.30) - defence, 0.04, 0.32);
     var stolenFood = Math.floor(state.stock.food * frac);
@@ -3314,7 +3610,8 @@ SC.SPRITES = {
         var towers = state.buildings.filter(function (b) {
           return b.type === 'watchtower' && b.done;
         }).length;
-        var chance = 0.42 + towers * 0.16 +
+        var militiaC = state.peasants.filter(function (q) { return q.militia; }).length;
+        var chance = 0.42 + towers * 0.16 + Math.min(0.3, militiaC * 0.07) +
                      (hasKing(state, 'warlike') ? 0.18 : 0) +
                      (full ? 0.12 : 0);
         var ban = activeOf(state, 'bandits');
@@ -3458,6 +3755,1815 @@ SC.SPRITES = {
 })();
 
 
+/* ===== src/rivals.js ===== */
+/* SHRINE & CROWN — rivals.js  (Stage 5: rival villages, trade, alliances, war)
+   Three neighbouring villages with their own rulers (same trait system),
+   a lighter-but-real economy, visible villagers, and a diplomacy layer
+   over all four villages (index 0 = the player). Caravans, raiding
+   parties and war armies are visible units that march the map.
+   The god cannot influence rivals at all — only the player's king hears
+   counsel, at first contact / offers / war / betrayal / peace prayers.
+   Pure logic: browser + Node. Loaded after events.js, before economy.js;
+   state is created in economy.createGame via initState. */
+(function () {
+  'use strict';
+  var root = (typeof window !== 'undefined' ? window : globalThis);
+  var SC = root.SC = root.SC || {};
+  var CFG = SC.CFG;
+
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function log(state, msg, kind) { SC.economy.log(state, msg, kind || 'diplomacy'); }
+  function banner(state, text, kind) {
+    if (SC.people) SC.people.setBanner(state, text, kind || 'diplomacy', 16);
+  }
+  function hasTraits(traits, id) { return traits.indexOf(id) >= 0; }
+  function tileCenter(tx, ty) { return SC.economy.tileCenter(tx, ty); }
+
+  var VILLAGE_NAMES = ['Emberfall', 'Thornwick', 'Stonehollow', 'Mistvale',
+    'Goldmere', 'Wolfden', 'Ravenmoor', 'Highmere', 'Ashford', 'Briarholt'];
+  var BANNERS = [
+    { color: '#c9403d', name: 'crimson' },
+    { color: '#3d6fc9', name: 'azure' },
+    { color: '#8a4fc9', name: 'violet' },
+    { color: '#3da35d', name: 'green' },
+    { color: '#d97b2b', name: 'amber' },
+    { color: '#2b9db3', name: 'teal' }
+  ];
+  var RES = ['food', 'wood', 'stone', 'iron', 'gold'];
+
+  // ---------- village adapters (0 = player, 1..3 = rivals) ----------
+  function rival(state, idx) { return state.rivals[idx - 1] || null; }
+  function villageName(state, idx) {
+    return idx === 0 ? 'your village' : rival(state, idx).name;
+  }
+  function villageTitle(state, idx) {
+    return idx === 0 ? 'Your village' : rival(state, idx).name;
+  }
+  function rulerOf(state, idx) {
+    return idx === 0 ? state.king : rival(state, idx).ruler;
+  }
+  function traitsOf(state, idx) { return rulerOf(state, idx).traits; }
+  function stockOf(state, idx) {
+    return idx === 0 ? state.stock : rival(state, idx).stock;
+  }
+  function popOf(state, idx) {
+    return idx === 0 ? SC.economy.population(state) : Math.round(rival(state, idx).pop);
+  }
+  function centerOf(state, idx) {
+    if (idx === 0) return state.map.start;
+    var r = rival(state, idx);
+    return { x: r.x, y: r.y };
+  }
+  function buildingsOf(state, idx) {
+    if (idx === 0) return state.buildings;
+    return state.rivalBuildings.filter(function (b) { return b.owner === idx; });
+  }
+  function countBuildings(state, idx, type) {
+    return buildingsOf(state, idx).filter(function (b) {
+      return b.type === type && b.done;
+    }).length;
+  }
+  function housingOf(state, idx) {
+    if (idx === 0) return SC.economy.housingCap(state);
+    return countBuildings(state, idx, 'house') * 4;
+  }
+  function militiaOf(state, idx) {
+    if (idx === 0)
+      return state.peasants.filter(function (p) { return p.militia; }).length;
+    return Math.round(rival(state, idx).militia);
+  }
+  function strengthOf(state, idx) {
+    var stock = stockOf(state, idx);
+    var ironBonus = 1 + Math.min(0.45, (stock.iron || 0) / 160);
+    var towers = countBuildings(state, idx, 'watchtower');
+    var adults = idx === 0
+      ? state.peasants.filter(function (p) {
+          return !SC.people || SC.people.isAdult(p);
+        }).length
+      : popOf(state, idx) * 0.8;
+    return +(militiaOf(state, idx) * 1.7 * ironBonus + towers * 2.3 +
+             adults * 0.34).toFixed(1);
+  }
+  function distance(state, a, b) {
+    var ca = centerOf(state, a), cb = centerOf(state, b);
+    return Math.hypot(ca.x - cb.x, ca.y - cb.y);
+  }
+  function discovered(state, idx) {
+    return idx === 0 || rival(state, idx).discovered;
+  }
+
+  // ---------- relations ----------
+  function rel(state, a, b) { return state.diplomacy.relations[a][b]; }
+  function addRel(state, a, b, delta) {
+    var d = state.diplomacy;
+    d.relations[a][b] = clamp(d.relations[a][b] + delta, -100, 100);
+    d.relations[b][a] = d.relations[a][b];
+    return d.relations[a][b];
+  }
+  function allied(state, a, b) { return !!state.diplomacy.alliances[a][b]; }
+  function warKey(a, b) { return Math.min(a, b) + '-' + Math.max(a, b); }
+  function atWar(state, a, b) { return !!state.diplomacy.wars[warKey(a, b)]; }
+  function relationState(state, a, b) {
+    if (atWar(state, a, b)) return 'War';
+    if (allied(state, a, b)) return 'Allied';
+    var r = rel(state, a, b);
+    if (r <= -35) return 'Hostile';
+    if (r >= 28) return 'Trade partners';
+    return 'Neutral';
+  }
+  function dlog(state, text, a, b) {
+    var d = state.diplomacy;
+    d.log.push({ day: state.day, text: text });
+    if (d.log.length > 60) d.log.shift();
+    d.lastAction = text;
+    if (a !== undefined && a !== 0 && b !== undefined && b !== 0 &&
+        rival(state, a)) rival(state, a).lastAction = text;
+    if (b !== undefined && b !== 0 && rival(state, b))
+      rival(state, b).lastAction = text;
+    // The god hears of player diplomacy always, and of rival diplomacy
+    // only once both villages are known (rumours).
+    if (a === 0 || b === 0) log(state, text, 'diplomacy');
+    else if (a !== undefined && b !== undefined &&
+             discovered(state, a) && discovered(state, b))
+      log(state, 'Rumour: ' + text, 'diplomacy');
+  }
+
+  // ---------- creation ----------
+  function addRivalBuilding(state, idx, type, x, y) {
+    var def = CFG.BUILDINGS[type];
+    var r = rival(state, idx);
+    var b = { id: state.nextId++, type: type, name: def.name, x: x, y: y,
+              w: def.w, h: def.h, done: true, hp: 100, burningUntil: 0,
+              progress: def.buildSeconds, buildSeconds: def.buildSeconds,
+              housing: def.housing, builderId: null, owner: idx,
+              color: r.color };
+    state.rivalBuildings.push(b);
+    SC.economy.rebuildBlocked(state);
+    return b;
+  }
+  function siteFree(state, x, y, w, h) {
+    var m = state.map;
+    for (var yy = y; yy < y + h; yy++)
+      for (var xx = x; xx < x + w; xx++) {
+        if (xx < 1 || yy < 1 || xx >= m.w - 1 || yy >= m.h - 1) return false;
+        var i = yy * m.w + xx;
+        if (m.terrain[i] === SC.T.WATER || m.terrain[i] === SC.T.SAND) return false;
+        if (m.node[i] !== SC.N.NONE) return false;
+        if (state.blocked && state.blocked[i]) return false;
+      }
+    return true;
+  }
+  function findRivalSite(state, idx, type) {
+    var def = CFG.BUILDINGS[type], c = centerOf(state, idx);
+    var best = null, bestScore = -1e9;
+    for (var r = 3; r <= 11; r++)
+      for (var y = c.y - r; y <= c.y + r; y++)
+        for (var x = c.x - r; x <= c.x + r; x++) {
+          if (Math.max(Math.abs(x - c.x), Math.abs(y - c.y)) !== r) continue;
+          if (!siteFree(state, x, y, def.w, def.h)) continue;
+          var fertile = 0;
+          for (var yy = y; yy < y + def.h; yy++)
+            for (var xx = x; xx < x + def.w; xx++)
+              if (state.map.terrain[yy * state.map.w + xx] === SC.T.FERTILE) fertile++;
+          var score = -r * 3 + state.rng.next() * 3 +
+            (type === 'farm' ? fertile * 6 : 0);
+          if (type === 'farm' && fertile < 2) score -= 40;
+          if (score > bestScore) { bestScore = score; best = { x: x, y: y }; }
+        }
+    return best;
+  }
+
+  function initState(state) {
+    var rng = SC.rng.make('rivals:' + state.seed);
+    var sites = state.map.rivalSites || [];
+    var names = rng.shuffle(VILLAGE_NAMES.slice());
+    var banners = rng.shuffle(BANNERS.slice());
+    state.rivals = [];
+    state.rivalBuildings = [];
+    var usedRulerNames = [state.king.firstName];
+    sites.slice(0, CFG.RIVALS.COUNT).forEach(function (site, i) {
+      var idx = i + 1;
+      var ruler = null, tries = 0;
+      do {
+        ruler = SC.king.generate(state.seed + ':rival' + idx + ':' + tries);
+        tries++;
+      } while (usedRulerNames.indexOf(ruler.firstName) >= 0 && tries < 14);
+      usedRulerNames.push(ruler.firstName);
+      ruler.age = 25 + rng.int(0, 18);
+      // Local deposits shape what they can mine/trade.
+      var ironNear = 0, goldNear = 0, m = state.map;
+      for (var y = site.y - 16; y <= site.y + 16; y++)
+        for (var x = site.x - 16; x <= site.x + 16; x++) {
+          if (x < 0 || y < 0 || x >= m.w || y >= m.h) continue;
+          var nd = m.node[y * m.w + x];
+          if (nd === SC.N.IRON) ironNear++;
+          if (nd === SC.N.GOLD) goldNear++;
+        }
+      var r = {
+        index: idx, name: names[i], color: banners[i].color,
+        colorName: banners[i].name, x: site.x, y: site.y,
+        ruler: ruler, pop: 6, militia: hasTraits(ruler.traits, 'warlike') ||
+          hasTraits(ruler.traits, 'paranoid') ? 2 : 1,
+        stock: { food: 115, wood: 75, stone: 38, iron: ironNear ? 8 : 0,
+                 gold: goldNear ? 5 : 0 },
+        happiness: 64, unrest: 6, discovered: false, discoveredDay: null,
+        ironNear: ironNear, goldNear: goldNear,
+        buildT: rng.range(0.5, 1.2), decisionT: rng.range(1.0, 2.0),
+        lastAction: 'Smoke rises beyond the fog.',
+        agents: [], successions: 0
+      };
+      state.rivals.push(r);
+      // Starting village, mirroring the player's shape.
+      addRivalBuilding(state, idx, 'townhall', site.x - 1, site.y - 3);
+      addRivalBuilding(state, idx, 'shrine', site.x + 3, site.y - 3);
+      addRivalBuilding(state, idx, 'house', site.x - 5, site.y - 1);
+      addRivalBuilding(state, idx, 'house', site.x + 4, site.y + 1);
+      addRivalBuilding(state, idx, 'house', site.x - 4, site.y + 3);
+      var farmSite = findRivalSite(state, idx, 'farm');
+      if (farmSite) addRivalBuilding(state, idx, 'farm', farmSite.x, farmSite.y);
+      // Visible villagers + the ruler at the town hall.
+      for (var a = 0; a < CFG.RIVALS.AGENTS_PER_VILLAGE; a++) {
+        var c = tileCenter(site.x + rng.int(-4, 4), site.y + rng.int(-2, 4));
+        r.agents.push({ id: state.nextId++, name: SC.names.peasant(rng, []),
+          owner: idx, color: r.color, sprite: 'peasant' + (1 + (a % 3)),
+          x: c.x, y: c.y, tx: c.x, ty: c.y, waitT: rng.range(0, 4),
+          bob: rng.range(0, 6.28), facing: 1, moving: false, isRuler: false });
+      }
+      var rc = tileCenter(site.x + 1, site.y - 1);
+      r.agents.push({ id: state.nextId++, name: ruler.name, owner: idx,
+        color: r.color, sprite: 'king', x: rc.x, y: rc.y, tx: rc.x, ty: rc.y,
+        waitT: 2, bob: 0, facing: 1, moving: false, isRuler: true });
+    });
+
+    var n = state.rivals.length + 1;
+    var relations = [], alliances = [];
+    for (var a = 0; a < n; a++) {
+      relations.push([]); alliances.push([]);
+      for (var b = 0; b < n; b++) {
+        relations[a].push(0); alliances[a].push(false);
+      }
+    }
+    state.diplomacy = {
+      relations: relations, alliances: alliances, wars: {},
+      parties: [], log: [], lastAction: 'No neighbours known yet.',
+      threatLevel: 0, pendingPrayers: [], pairCooldown: {},
+      playerDecisionT: 1.6, checkT: 0.5, partySeq: 0,
+      counts: { trades: 0, gifts: 0, alliances: 0, betrayals: 0,
+                raids: 0, wars: 0, battles: 0, peaces: 0, tributes: 0 }
+    };
+    for (var i = 0; i < n; i++)
+      for (var j = i + 1; j < n; j++) {
+        var base = rng.int(-8, 12);
+        [i, j].forEach(function (v) {
+          var t = traitsOf(state, v);
+          if (hasTraits(t, 'kind') || hasTraits(t, 'generous')) base += 6;
+          if (hasTraits(t, 'warlike') || hasTraits(t, 'cruel')) base -= 8;
+          if (hasTraits(t, 'greedy')) base -= 4;
+          if (hasTraits(t, 'paranoid')) base -= 5;
+        });
+        if (distance(state, i, j) < 38) base -= 5; // close borders rub
+        relations[i][j] = relations[j][i] = clamp(base, -45, 45);
+      }
+    SC.economy.rebuildBlocked(state);
+    return state.diplomacy;
+  }
+
+  // ---------- discovery ----------
+  function directionHint(state, idx) {
+    var c = centerOf(state, idx), s = state.map.start;
+    var dx = c.x - s.x, dy = c.y - s.y;
+    var ns = dy < -6 ? 'north' : dy > 6 ? 'south' : '';
+    var ew = dx < -6 ? 'west' : dx > 6 ? 'east' : '';
+    return (ns + ew) || 'nearby';
+  }
+  function discoverRival(state, rivalIndex, how) {
+    var r = state.rivals[rivalIndex];
+    if (!r || r.discovered) return false;
+    r.discovered = true;
+    r.discoveredDay = state.day;
+    // Scouts/caravans report the village: lift fog around it.
+    var m = state.map;
+    for (var yy = r.y - 9; yy <= r.y + 9; yy++)
+      for (var xx = r.x - 9; xx <= r.x + 9; xx++) {
+        if (xx < 0 || yy < 0 || xx >= m.w || yy >= m.h) continue;
+        if (Math.hypot(xx - r.x, yy - r.y) <= 9.5)
+          state.explored[yy * m.w + xx] = 1;
+      }
+    r.lastAction = 'First contact with your village.';
+    var msg = '🧭 First contact: ' + r.name + ' (' + r.colorName +
+      ' banners) lies to the ' + directionHint(state, r.index) +
+      ', ruled by ' + r.ruler.name + ' — ' +
+      SC.king.traitNames(r.ruler).join(', ') + '.';
+    dlog(state, msg, 0, r.index);
+    banner(state, '🧭 First contact — ' + r.name + ', ruled by ' +
+      r.ruler.name, 'diplomacy');
+    queuePrayer(state, 'first_contact', { rival: r.index, how: how || 'scouts' }, false);
+    return true;
+  }
+  function checkDiscovery(state) {
+    state.rivals.forEach(function (r, i) {
+      if (r.discovered) return;
+      var m = state.map, seen = false;
+      for (var y = r.y - 7; y <= r.y + 7 && !seen; y++)
+        for (var x = r.x - 7; x <= r.x + 7; x++) {
+          if (x < 0 || y < 0 || x >= m.w || y >= m.h) continue;
+          if (Math.hypot(x - r.x, y - r.y) <= 7.5 &&
+              state.explored[y * m.w + x]) { seen = true; break; }
+        }
+      if (!seen) {
+        seen = state.peasants.some(function (p) {
+          return Math.hypot(p.x / CFG.TILE - r.x, p.y / CFG.TILE - r.y) < 9;
+        });
+      }
+      if (seen) discoverRival(state, i, 'scouts');
+    });
+  }
+
+  // ---------- prayer queue (key diplomatic moments) ----------
+  function queuePrayer(state, kind, context, crisis) {
+    var d = state.diplomacy;
+    if (d.pendingPrayers.some(function (q) {
+          return q.kind === kind && q.context.rival === context.rival;
+        })) return;
+    d.pendingPrayers.push({ kind: kind, context: context, crisis: !!crisis });
+  }
+  function tickPrayerQueue(state) {
+    var d = state.diplomacy;
+    if (!d.pendingPrayers.length || !state.prayer ||
+        state.prayer.phase !== 'none' || !state.prayer.foundingDone) return;
+    var q = d.pendingPrayers[0];
+    if (SC.prayer.requestPrayer(state, q.kind, q.crisis, q.context))
+      d.pendingPrayers.shift();
+  }
+
+  // ---------- parties: caravans, raids, armies ----------
+  function townhallTile(state, idx) {
+    var th = buildingsOf(state, idx).filter(function (b) {
+      return b.type === 'townhall';
+    })[0];
+    var c = centerOf(state, idx);
+    return th ? { x: th.x + 1, y: th.y + th.h } : { x: c.x, y: c.y + 2 };
+  }
+  function partyPath(state, from, to) {
+    var a = townhallTile(state, from), b = townhallTile(state, to);
+    var path = null;
+    if (SC.ai && SC.ai.findPath) {
+      path = SC.ai.findPath(state, a.x, a.y, b.x, b.y);
+      if (!path) {
+        // Target tile may be blocked; try its neighbours.
+        var offs = [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]];
+        for (var i = 0; i < offs.length && !path; i++)
+          path = SC.ai.findPath(state, a.x, a.y, b.x + offs[i][0], b.y + offs[i][1]);
+      }
+    }
+    if (!path || !path.length) {
+      // Straight-line fallback (bridges/fords in spirit): sampled tiles.
+      path = [];
+      var steps = Math.max(2, Math.round(Math.hypot(b.x - a.x, b.y - a.y)));
+      for (var s = 1; s <= steps; s++)
+        path.push({ x: Math.round(a.x + (b.x - a.x) * s / steps),
+                    y: Math.round(a.y + (b.y - a.y) * s / steps) });
+    }
+    return path;
+  }
+  function spawnParty(state, kind, from, to, opts) {
+    opts = opts || {};
+    var d = state.diplomacy;
+    if (d.parties.length >= CFG.RIVALS.MAX_PARTIES && !opts.force) return null;
+    var path = partyPath(state, from, to);
+    var start = tileCenter(townhallTile(state, from).x, townhallTile(state, from).y);
+    var count = opts.count || (kind === 'caravan' ? 2 : 4);
+    var units = [];
+    for (var i = 0; i < count; i++) {
+      units.push({ x: start.x + (i % 3 - 1) * 13, y: start.y + Math.floor(i / 3) * 13,
+                   hp: 100, sprite: 'peasant' + (1 + (i % 3)),
+                   bob: state.rng.range(0, 6.28), facing: 1, moving: true });
+    }
+    var party = {
+      id: ++d.partySeq, kind: kind, from: from, to: to,
+      phase: 'marching', path: path, pathI: 0, dist: 0,
+      x: start.x, y: start.y, units: units,
+      speed: kind === 'caravan' ? 34 : 40, // world px/s
+      cargo: opts.cargo || null, payment: opts.payment || null,
+      loot: {}, battleT: 0, rounds: 0,
+      pool: 0, poolMax: 0, defPool: 0, defPoolMax: 0,
+      color: from === 0 ? '#ffd34d' : rival(state, from).color,
+      warKey: opts.warKey || null, tribute: !!opts.tribute
+    };
+    d.parties.push(party);
+    return party;
+  }
+  function moveParty(state, party, dt) {
+    var target = party.path[party.pathI];
+    if (!target) return true;
+    var c = tileCenter(target.x, target.y);
+    var dx = c.x - party.x, dy = c.y - party.y;
+    var dist = Math.hypot(dx, dy), step = party.speed * dt;
+    if (dist <= step) {
+      party.x = c.x; party.y = c.y; party.pathI++;
+      if (party.pathI >= party.path.length) return true;
+    } else {
+      party.x += dx / dist * step; party.y += dy / dist * step;
+    }
+    party.units.forEach(function (u, i) {
+      var back = i * 15;
+      var ux = party.x - (dist ? dx / dist * back : 0) + (i % 2 ? 8 : -8);
+      var uy = party.y - (dist ? dy / dist * back : 0) + (i % 3) * 5;
+      u.facing = ux < u.x - 1 ? -1 : ux > u.x + 1 ? 1 : u.facing;
+      u.x += (ux - u.x) * Math.min(1, dt * 3.2);
+      u.y += (uy - u.y) * Math.min(1, dt * 3.2);
+      u.bob += dt * 9; u.moving = true;
+    });
+    return false;
+  }
+  function removeParty(state, party) {
+    var i = state.diplomacy.parties.indexOf(party);
+    if (i >= 0) state.diplomacy.parties.splice(i, 1);
+  }
+  function sendHome(state, party) {
+    party.phase = 'returning';
+    party.path = partyPath(state, party.to, party.from);
+    party.pathI = 0;
+    var tmp = party.from; party.from = party.to; party.to = tmp;
+  }
+
+  function deliverCargo(state, party) {
+    // Cargo was deducted from the sender at departure.
+    var cargo = party.cargo;
+    if (!cargo) return;
+    var recv = stockOf(state, party.to);
+    recv[cargo.res] = (recv[cargo.res] || 0) + cargo.amt;
+    if (party.kind === 'caravan' && cargo.trade) {
+      var pay = party.payment;
+      var payer = stockOf(state, party.to);
+      var paid = Math.min(payer[pay.res] || 0, pay.amt);
+      payer[pay.res] -= paid;
+      party.cargo = { res: pay.res, amt: paid, trade: false, payment: true };
+      addRel(state, party.from, party.to, allied(state, party.from, party.to) ? 9 : 7);
+      dlog(state, '🐴 Trade caravan: ' + villageTitle(state, party.from) +
+        ' delivered ' + cargo.amt + ' ' + cargo.res + ' to ' +
+        villageName(state, party.to) + ' for ' + paid + ' ' + pay.res + '.',
+        party.from, party.to);
+    } else if (cargo.gift) {
+      addRel(state, party.from, party.to, 11);
+      dlog(state, '🎁 ' + villageTitle(state, party.from) + ' sends a gift of ' +
+        cargo.amt + ' ' + cargo.res + ' to ' + villageName(state, party.to) +
+        '. Relations warm.', party.from, party.to);
+      party.cargo = null;
+    } else if (cargo.tribute) {
+      addRel(state, party.from, party.to, 4);
+      dlog(state, '🪙 Tribute delivered: ' + cargo.amt + ' ' + cargo.res +
+        ' from ' + villageName(state, party.from) + ' to ' +
+        villageName(state, party.to) + '.', party.from, party.to);
+      party.cargo = null;
+    } else {
+      party.cargo = null;
+    }
+  }
+
+  // ---------- battle ----------
+  function startBattle(state, party) {
+    party.phase = 'battling';
+    party.battleT = 0; party.rounds = 0;
+    var ironBonus = 1 + Math.min(0.45, (stockOf(state, party.from).iron || 0) / 160);
+    party.poolMax = party.pool = party.units.length * 26 * ironBonus;
+    var defStr = strengthOf(state, party.to);
+    party.defPoolMax = party.defPool =
+      Math.max(18, defStr * (party.kind === 'raid' ? 5.2 : 6.4));
+    party.defendersStart = militiaOf(state, party.to);
+    if (party.to === 0) {
+      state.village.trauma = clamp(state.village.trauma + 16, 0, 45);
+      state.peasants.forEach(function (p) {
+        if (!p.militia && (!SC.people || SC.people.isAdult(p)))
+          p.fleeUntil = state.time + 14;
+      });
+      banner(state, (party.kind === 'raid' ? '⚔️ RAID! ' : '⚔️ BATTLE! ') +
+        villageTitle(state, party.from) + ' attacks your village!', 'war');
+    }
+    if (party.from === 0)
+      banner(state, '⚔️ Your militia attacks ' + villageName(state, party.to) + '!', 'war');
+    dlog(state, '⚔️ Battle at ' + villageName(state, party.to) + ': ' +
+      party.units.length + ' attackers from ' + villageName(state, party.from) +
+      ' against strength ' + defStr + ' (' + militiaOf(state, party.to) +
+      ' militia).', party.from, party.to);
+  }
+  function applyDefenderCasualties(state, party, deaths) {
+    if (deaths <= 0) return 0;
+    var idx = party.to;
+    if (idx === 0) {
+      // Pop floor: the village is mauled, never wiped out in Stage 5.
+      var adults = state.peasants.filter(function (p) {
+        return SC.people.isAdult(p) && !p.leaving;
+      }).sort(function (a, b) {
+        return (b.militia ? 1 : 0) - (a.militia ? 1 : 0);
+      });
+      var maxDeaths = Math.max(0, Math.min(state.peasants.length - 3,
+        state.peasants.length <= 9 ? 1 : 2));
+      var n = Math.min(deaths, maxDeaths, adults.length);
+      for (var i = 0; i < n; i++)
+        SC.people.killPerson(state, adults[i], 'battle');
+      // Survivors of the militia are wounded, not all dead.
+      state.peasants.forEach(function (p) {
+        if (p.militia) p.health = clamp(p.health - 18, 12, 100);
+      });
+      return n;
+    }
+    var r = rival(state, idx);
+    var maxD = Math.max(0, Math.min(Math.round(r.pop) - 3,
+      r.pop <= 9 ? 1 : 2));
+    var nd = Math.min(deaths, maxD);
+    r.pop = Math.max(3, r.pop - nd);
+    r.militia = Math.max(0, r.militia - nd);
+    r.happiness = clamp(r.happiness - nd * 5, 5, 98);
+    r.unrest = clamp(r.unrest + nd * 4, 0, 100);
+    return nd;
+  }
+  function damageBuildings(state, party, severe) {
+    var list = buildingsOf(state, party.to).filter(function (b) {
+      return b.done && b.type !== 'townhall';
+    });
+    if (!list.length) return null;
+    var b = state.rng.pick(list);
+    b.hp = Math.max(severe ? 22 : 38, (b.hp === undefined ? 100 : b.hp) -
+      (severe ? 46 : 28));
+    if (party.to !== 0 && severe && b.hp <= 24 &&
+        countBuildings(state, party.to, b.type) > 1) {
+      var i = state.rivalBuildings.indexOf(b);
+      if (i >= 0) state.rivalBuildings.splice(i, 1);
+      SC.economy.rebuildBlocked(state);
+      return b.name + ' burned';
+    }
+    return b.name + ' damaged';
+  }
+  function finishBattle(state, party) {
+    var d = state.diplomacy;
+    d.counts.battles++;
+    if (state.stats) state.stats.battles = (state.stats.battles || 0) + 1;
+    var atkAlive = Math.max(0, Math.ceil(party.pool / 26));
+    var atkDead = party.units.length - atkAlive;
+    var defFracLost = 1 - party.defPool / Math.max(1, party.defPoolMax);
+    var defDeaths = Math.round(defFracLost *
+      Math.max(1, party.defendersStart || 1) * 0.8);
+    var attackerWon = party.defPool <= party.defPoolMax * 0.36 &&
+                      party.pool > party.poolMax * 0.30;
+    var realDefDeaths = applyDefenderCasualties(state, party, defDeaths);
+    // Attacker casualties come out of their militia/population.
+    if (party.from !== 0 && atkDead > 0) {
+      var ar = rival(state, party.from);
+      ar.militia = Math.max(0, ar.militia - atkDead);
+      ar.pop = Math.max(3, ar.pop - Math.floor(atkDead / 2));
+    } else if (party.from === 0 && atkDead > 0) {
+      var mine = state.peasants.filter(function (p) { return p.militia; });
+      var maxD = Math.max(0, state.peasants.length - 3);
+      for (var i = 0; i < Math.min(atkDead, mine.length, maxD); i++)
+        SC.people.killPerson(state, mine[i], 'battle');
+    }
+    var lootText = '';
+    var stock = stockOf(state, party.to);
+    var lootFrac = attackerWon ? (party.kind === 'war' ? 0.26 : 0.17)
+                                : (party.kind === 'raid' ? 0.05 : 0.02);
+    ['food', 'wood', 'gold'].forEach(function (res) {
+      var amt = Math.floor((stock[res] || 0) * lootFrac *
+        (res === 'gold' ? 0.8 : 1));
+      if (party.to === 0 && res === 'food')
+        amt = Math.min(amt, Math.max(0, Math.floor(stock.food) - 24));
+      if (amt > 0) {
+        stock[res] -= amt;
+        party.loot[res] = (party.loot[res] || 0) + amt;
+      }
+    });
+    var lootBits = Object.keys(party.loot).filter(function (r) {
+      return party.loot[r] > 0;
+    }).map(function (r) { return party.loot[r] + ' ' + r; });
+    if (lootBits.length) lootText = ' They fled/took ' + lootBits.join(', ') + '.';
+    var dmg = attackerWon ? damageBuildings(state, party, party.kind === 'war') : null;
+    addRel(state, party.from, party.to, party.kind === 'war' ? -10 : -12);
+    if (party.to === 0) {
+      state.village.trauma = clamp(state.village.trauma + 12, 0, 45);
+      state.village.morale = clamp(state.village.morale +
+        (attackerWon ? -10 : 8), -25, 25);
+      if (!attackerWon) state.village.loyaltyMod += 4;
+    }
+    var war = party.warKey ? d.wars[party.warKey] : null;
+    if (war) {
+      war.exhaustion += attackerWon ? 26 : 18;
+      if (attackerWon === (war.a === party.from)) war.score += 1;
+      else war.score -= 1;
+    }
+    dlog(state, '⚔️ Battle at ' + villageName(state, party.to) + ': ' +
+      (attackerWon
+        ? villageTitle(state, party.from) + ' prevailed'
+        : villageTitle(state, party.to) + ' held') +
+      ' — ' + realDefDeaths + ' defender(s) fell, ' + atkDead +
+      ' attacker(s) fell.' + lootText + (dmg ? ' ' + dmg + '.' : ''),
+      party.from, party.to);
+    if (party.to === 0 || party.from === 0)
+      banner(state, attackerWon && party.to === 0
+        ? '⚔️ Your village was mauled — loot taken, but the town hall stands.'
+        : party.to === 0 ? '🛡️ Your militia held the village!'
+        : attackerWon ? '⚔️ Victory at ' + villageName(state, party.to) + '!'
+                      : '⚔️ Your attack was repelled.', 'war');
+    party.units = party.units.slice(0, Math.max(1, atkAlive));
+    party.cargo = null;
+    sendHome(state, party);
+  }
+  function tickBattle(state, party, dt) {
+    party.battleT -= dt;
+    party.units.forEach(function (u) {
+      u.bob += dt * 11;
+      u.x += Math.sin(state.time * 3 + u.bob) * dt * 7;
+      u.y += Math.cos(state.time * 2.6 + u.bob) * dt * 5;
+    });
+    if (party.battleT > 0) return;
+    party.battleT = 1.15;
+    party.rounds++;
+    var defStr = strengthOf(state, party.to);
+    var atkPower = Math.max(1, party.pool / 26) * 7.5;
+    var defPower = Math.max(2, defStr) * (party.kind === 'raid' ? 1.95 : 2.25);
+    party.defPool -= atkPower * state.rng.range(0.75, 1.25);
+    party.pool -= defPower * state.rng.range(0.75, 1.25);
+    var alive = clamp(Math.ceil(party.pool / 26), 0, party.units.length);
+    party.units.forEach(function (u, i) { u.hp = i < alive ? 70 : 0; });
+    if (party.pool <= party.poolMax * 0.30 ||
+        party.defPool <= party.defPoolMax * 0.36 || party.rounds >= 8)
+      finishBattle(state, party);
+  }
+  function tickParties(state, dt) {
+    var d = state.diplomacy;
+    d.parties.slice().forEach(function (party) {
+      if (party.phase === 'marching') {
+        if (moveParty(state, party, dt)) {
+          // Arrival reveals the sender to the player (and vice versa).
+          if (party.to === 0 && party.from !== 0)
+            discoverRival(state, party.from - 1, 'arrival');
+          if (party.from === 0 && party.to !== 0)
+            discoverRival(state, party.to - 1, 'arrival');
+          if (party.kind === 'caravan') {
+            deliverCargo(state, party);
+            if (party.cargo) sendHome(state, party);
+            else removeParty(state, party);
+          } else {
+            startBattle(state, party);
+          }
+        }
+      } else if (party.phase === 'battling') {
+        tickBattle(state, party, dt);
+      } else if (party.phase === 'returning') {
+        if (moveParty(state, party, dt)) {
+          // Loot/payment lands in the home stores.
+          var home = stockOf(state, party.to);
+          Object.keys(party.loot || {}).forEach(function (res) {
+            home[res] = (home[res] || 0) + party.loot[res];
+          });
+          if (party.cargo && party.cargo.payment) {
+            home[party.cargo.res] = (home[party.cargo.res] || 0) + party.cargo.amt;
+          }
+          removeParty(state, party);
+        }
+      }
+    });
+  }
+
+  // ---------- diplomatic actions ----------
+  function surplusRes(state, idx) {
+    var s = stockOf(state, idx);
+    var best = 'food', bestScore = -1e9;
+    RES.forEach(function (res) {
+      var target = { food: 130, wood: 90, stone: 50, iron: 30, gold: 22 }[res] *
+        Math.max(1, popOf(state, idx) / 8);
+      var score = (s[res] || 0) - target;
+      if (score > bestScore) { bestScore = score; best = res; }
+    });
+    return best;
+  }
+  function deficitRes(state, idx, exclude) {
+    var s = stockOf(state, idx);
+    var best = 'food', bestScore = 1e9;
+    RES.forEach(function (res) {
+      if (res === exclude) return;
+      var target = { food: 140, wood: 95, stone: 55, iron: 32, gold: 24 }[res] *
+        Math.max(1, popOf(state, idx) / 8);
+      var score = (s[res] || 0) / target;
+      if (score < bestScore) { bestScore = score; best = res; }
+    });
+    return best;
+  }
+  function tradeTerms(state, a, b) {
+    var giveRes = surplusRes(state, a);
+    var getRes = deficitRes(state, b, giveRes);
+    if (getRes === giveRes) getRes = giveRes === 'food' ? 'wood' : 'food';
+    var giveAmt = Math.max(8, Math.min(46,
+      Math.floor((stockOf(state, a)[giveRes] || 0) * 0.28)));
+    var value = { food: 1, wood: 1.15, stone: 1.5, iron: 2.6, gold: 4 };
+    var rate = value[giveRes] / value[getRes];
+    var greedy = hasTraits(traitsOf(state, a), 'greedy') ? 1.28
+               : hasTraits(traitsOf(state, a), 'generous') ? 0.82 : 1;
+    if (allied(state, a, b)) greedy *= 0.92; // alliance trade bonus
+    var getAmt = Math.max(5, Math.round(giveAmt * rate * greedy));
+    return { giveRes: giveRes, giveAmt: giveAmt, getRes: getRes, getAmt: getAmt };
+  }
+  function doTrade(state, a, b, terms) {
+    var generated = !terms;
+    terms = terms || tradeTerms(state, a, b);
+    if (generated) {
+      // Never trade away what the village itself needs.
+      var target = { food: 130, wood: 90, stone: 50, iron: 30, gold: 22 }[terms.giveRes];
+      if ((stockOf(state, a)[terms.giveRes] || 0) - terms.giveAmt < target * 0.5)
+        return null;
+    }
+    var stock = stockOf(state, a);
+    var amt = Math.min(stock[terms.giveRes] || 0, terms.giveAmt);
+    if (amt < 5) return null;
+    stock[terms.giveRes] -= amt;
+    var party = spawnParty(state, 'caravan', a, b, {
+      count: 2,
+      cargo: { res: terms.giveRes, amt: amt, trade: true },
+      payment: { res: terms.getRes, amt: terms.getAmt }
+    });
+    if (!party) { stock[terms.giveRes] += amt; return null; }
+    state.diplomacy.counts.trades++;
+    if (state.stats) state.stats.trades = (state.stats.trades || 0) + 1;
+    dlog(state, '🐴 ' + villageTitle(state, a) + ' sends a trade caravan to ' +
+      villageName(state, b) + ': ' + amt + ' ' + terms.giveRes + ' for ' +
+      terms.getAmt + ' ' + terms.getRes + '.', a, b);
+    return party;
+  }
+  function doGift(state, a, b, res, amt) {
+    res = res || (stockOf(state, a).gold >= 12 ? 'gold' : 'food');
+    if (res === 'food' && stockOf(state, a).food < 130) return null;
+    if (res === 'gold' && stockOf(state, a).gold < 14) return null;
+    amt = amt || (res === 'gold' ? 10 : 34);
+    amt = Math.min(stockOf(state, a)[res] || 0, amt);
+    if (amt < 4) return null;
+    stockOf(state, a)[res] -= amt;
+    var party = spawnParty(state, 'caravan', a, b, {
+      count: 1, cargo: { res: res, amt: amt, gift: true }
+    });
+    if (!party) { stockOf(state, a)[res] += amt; return null; }
+    state.diplomacy.counts.gifts++;
+    if (state.stats) state.stats.gifts = (state.stats.gifts || 0) + 1;
+    dlog(state, '🎁 ' + villageTitle(state, a) + ' sends gifts to ' +
+      villageName(state, b) + '.', a, b);
+    return party;
+  }
+  function formAlliance(state, a, b) {
+    var d = state.diplomacy;
+    if (allied(state, a, b) || atWar(state, a, b)) return false;
+    d.alliances[a][b] = d.alliances[b][a] = true;
+    addRel(state, a, b, 22);
+    d.counts.alliances++;
+    if (state.stats) state.stats.alliances = (state.stats.alliances || 0) + 1;
+    dlog(state, '🤝 ALLIANCE: ' + villageTitle(state, a) + ' and ' +
+      villageName(state, b) + ' swear mutual defence and fair trade.', a, b);
+    if (a === 0 || b === 0)
+      banner(state, '🤝 Alliance with ' + villageName(state, a === 0 ? b : a) + '!',
+        'alliance');
+    return true;
+  }
+  function breakAlliance(state, a, b) {
+    state.diplomacy.alliances[a][b] = state.diplomacy.alliances[b][a] = false;
+  }
+  function launchRaid(state, a, b, opts) {
+    opts = opts || {};
+    if (b === 0 && state.time < CFG.RIVALS.GRACE_DAYS * CFG.DAY_SECONDS &&
+        !opts.force) return null; // early grace
+    if (b === 0 && !opts.force && popOf(state, 0) < 6) return null;
+    var strength = strengthOf(state, a);
+    var count = clamp(Math.round(2 + militiaOf(state, a) * 0.55 +
+      (hasTraits(traitsOf(state, a), 'warlike') ? 1 : 0)), 3, 9);
+    var party = spawnParty(state, 'raid', a, b, { count: count, force: opts.force });
+    if (!party) return null;
+    state.diplomacy.counts.raids++;
+    if (state.stats) state.stats.raids = (state.stats.raids || 0) + 1;
+    addRel(state, a, b, -8);
+    pairCool(state, a, b, b === 0 ? 4.2 : 3.1);
+    dlog(state, '⚔️ ' + villageTitle(state, a) + ' sends raiders against ' +
+      villageName(state, b) + ' (' + count + ' spears, strength ' +
+      strength + ').', a, b);
+    if (b === 0) banner(state, '⚔️ Raiders from ' + villageName(state, a) +
+      ' are marching on your village!', 'war');
+    return party;
+  }
+  function launchArmy(state, a, b, war) {
+    var count = clamp(Math.round(4 + militiaOf(state, a) * 0.8), 5, 13);
+    var party = spawnParty(state, 'war', a, b,
+      { count: count, warKey: warKey(a, b), force: true });
+    if (!party) return null;
+    dlog(state, '⚔️ An army of ' + count + ' marches from ' +
+      villageName(state, a) + ' against ' + villageName(state, b) + '.', a, b);
+    if (b === 0) {
+      banner(state, '⚔️ Army sighted — ' + villageName(state, a) +
+        ' marches on your village!', 'war');
+      queuePrayer(state, 'army_sighted', { rival: a }, true);
+    }
+    return party;
+  }
+  function declareWar(state, a, b, reason, opts) {
+    opts = opts || {};
+    var d = state.diplomacy;
+    if (atWar(state, a, b)) return false;
+    if (b === 0 && state.time < CFG.RIVALS.GRACE_DAYS * CFG.DAY_SECONDS &&
+        !opts.force) {
+      // Early grace: threats and hostility, but no war on the player yet.
+      addRel(state, a, b, -18);
+      dlog(state, '⚔️ ' + villageTitle(state, a) + ' rattles spears at your ' +
+        'border, but the young village is left in peace — for now.', a, b);
+      return false;
+    }
+    breakAlliance(state, a, b);
+    var war = { a: a, b: b, sinceDay: state.day, sinceTime: state.time,
+                exhaustion: 0, score: 0, nextWaveAt: state.time + 6,
+                reason: reason || 'old grudges' };
+    d.wars[warKey(a, b)] = war;
+    d.counts.wars++;
+    if (state.stats) state.stats.wars = (state.stats.wars || 0) + 1;
+    addRel(state, a, b, -55);
+    dlog(state, '⚔️ WAR: ' + villageTitle(state, a) + ' declares war on ' +
+      villageName(state, b) + ' (' + war.reason + ').', a, b);
+    if (a === 0 || b === 0) {
+      banner(state, b === 0
+        ? '⚔️ WAR — ' + villageName(state, a) + ' declares war on you!'
+        : '⚔️ WAR — your king declares war on ' + villageName(state, b) + '!',
+        'war');
+      if (b === 0) queuePrayer(state, 'war_declared', { rival: a }, true);
+    }
+    // Allies may honour mutual defence.
+    for (var i = 0; i < state.rivals.length + 1; i++) {
+      if (i === a || i === b || !allied(state, i, b)) continue;
+      var t = traitsOf(state, i);
+      var honour = 0.45 + (hasTraits(t, 'kind') ? 0.2 : 0) +
+        (hasTraits(t, 'warlike') ? 0.2 : 0) -
+        (hasTraits(t, 'cautious') ? 0.18 : 0) -
+        (hasTraits(t, 'lazy') ? 0.2 : 0);
+      if (state.rng.chance(clamp(honour, 0.05, 0.9)) &&
+          !(a === 0 && state.time < CFG.RIVALS.GRACE_DAYS * CFG.DAY_SECONDS)) {
+        dlog(state, '🤝 ' + villageTitle(state, i) + ' honours its alliance ' +
+          'with ' + villageName(state, b) + ' and declares war on ' +
+          villageName(state, a) + '.', i, a);
+        declareWar(state, i, a, 'alliance honoured', { force: opts.force });
+      }
+    }
+    return true;
+  }
+  function makePeace(state, a, b, tributeFrom, tributeRes, tributeAmt) {
+    var d = state.diplomacy;
+    if (!atWar(state, a, b)) return false;
+    delete d.wars[warKey(a, b)];
+    d.counts.peaces++;
+    addRel(state, a, b, 26);
+    dlog(state, '🕊️ PEACE between ' + villageName(state, a) + ' and ' +
+      villageName(state, b) + '.', a, b);
+    if (a === 0 || b === 0)
+      banner(state, '🕊️ Peace with ' + villageName(state, a === 0 ? b : a) + '.',
+        'alliance');
+    if (tributeFrom !== undefined && tributeAmt > 0)
+      payTribute(state, tributeFrom, tributeFrom === a ? b : a,
+                 tributeRes || 'food', tributeAmt);
+    return true;
+  }
+  function payTribute(state, from, to, res, amt) {
+    res = res || (stockOf(state, from).gold >= amt ? 'gold' : 'food');
+    amt = Math.min(stockOf(state, from)[res] || 0, amt);
+    if (amt <= 0) return null;
+    stockOf(state, from)[res] -= amt;
+    var party = spawnParty(state, 'caravan', from, to, {
+      count: 1, cargo: { res: res, amt: amt, tribute: true }, force: true
+    });
+    state.diplomacy.counts.tributes++;
+    if (state.stats) {
+      if (from === 0) state.stats.tributePaid = (state.stats.tributePaid || 0) + amt;
+      if (to === 0) state.stats.tributeTaken = (state.stats.tributeTaken || 0) + amt;
+    }
+    addRel(state, from, to, 6);
+    dlog(state, '🪙 ' + villageTitle(state, from) + ' pays tribute to ' +
+      villageName(state, to) + ': ' + amt + ' ' + res + '.', from, to);
+    return party;
+  }
+  function demandTribute(state, a, b, opts) {
+    opts = opts || {};
+    var amt = opts.amt || clamp(Math.round(popOf(state, b) * 4), 22, 70);
+    var res = stockOf(state, b).gold >= amt * 0.5 ? 'gold' : 'food';
+    if (res === 'gold') amt = Math.round(amt * 0.45);
+    dlog(state, '🪙 ' + villageTitle(state, a) + ' demands tribute from ' +
+      villageName(state, b) + ': ' + amt + ' ' + res + '.', a, b);
+    if (b === 0 && !opts.force) {
+      banner(state, '🪙 ' + villageName(state, a) + ' demands tribute!', 'diplomacy');
+      queuePrayer(state, 'tribute_demand',
+        { rival: a, amt: amt, res: res }, true);
+      return 'offered';
+    }
+    var t = traitsOf(state, b);
+    var payChance = 0.45 +
+      (strengthOf(state, a) > strengthOf(state, b) * 1.25 ? 0.25 : -0.15) +
+      (hasTraits(t, 'cautious') ? 0.22 : 0) +
+      (hasTraits(t, 'kind') ? 0.1 : 0) -
+      (hasTraits(t, 'warlike') ? 0.3 : 0) -
+      (hasTraits(t, 'stubborn') ? 0.28 : 0) -
+      (hasTraits(t, 'greedy') ? 0.18 : 0);
+    if (opts.forcePay || state.rng.chance(clamp(payChance, 0.03, 0.95))) {
+      payTribute(state, b, a, res, amt);
+      return 'paid';
+    }
+    addRel(state, a, b, -20);
+    dlog(state, '✊ ' + villageTitle(state, b) + ' refuses tribute to ' +
+      villageName(state, a) + '.', b, a);
+    if (state.rng.chance(0.55)) declareWar(state, a, b, 'tribute refused', opts);
+    else launchRaid(state, a, b, opts);
+    return 'refused';
+  }
+  function betray(state, a, b, opts) {
+    opts = opts || {};
+    if (!allied(state, a, b) && !opts.force) return false;
+    breakAlliance(state, a, b);
+    addRel(state, a, b, -68);
+    state.diplomacy.counts.betrayals++;
+    if (state.stats) state.stats.betrayals = (state.stats.betrayals || 0) + 1;
+    dlog(state, '🗡️ BETRAYAL: ' + villageTitle(state, a) + ' breaks its ' +
+      'alliance with ' + villageName(state, b) + ' and raids them!', a, b);
+    if (b === 0) {
+      banner(state, '🗡️ BETRAYAL — ' + villageName(state, a) +
+        ' breaks the alliance!', 'war');
+      queuePrayer(state, 'betrayal', { rival: a }, true);
+    }
+    launchRaid(state, a, b, opts);
+    return true;
+  }
+
+  // ---------- offers to the player (prayer moments) ----------
+  function offerTrade(state, a) {
+    var terms = tradeTerms(state, a, 0);
+    dlog(state, '🐴 ' + villageTitle(state, a) + ' offers trade: ' +
+      terms.giveAmt + ' ' + terms.giveRes + ' for ' + terms.getAmt + ' ' +
+      terms.getRes + '.', a, 0);
+    queuePrayer(state, 'trade_offer',
+      { rival: a, terms: terms }, false);
+  }
+  function offerAlliance(state, a) {
+    dlog(state, '🤝 ' + villageTitle(state, a) +
+      ' proposes an alliance of mutual defence.', a, 0);
+    banner(state, '🤝 ' + villageName(state, a) + ' proposes an alliance!',
+      'alliance');
+    queuePrayer(state, 'alliance_offer', { rival: a }, false);
+  }
+  function offerPeace(state, a, war) {
+    var terms = peaceTerms(state, a, 0, war);
+    dlog(state, '🕊️ ' + villageTitle(state, a) + ' sues for peace' +
+      (terms.tributeAmt ? ' (tribute: ' + terms.tributeAmt + ' ' +
+        terms.tributeRes + ' from ' + villageName(state, terms.tributeFrom) + ')'
+        : '') + '.', a, 0);
+    queuePrayer(state, 'peace_offer',
+      { rival: a, terms: terms }, true);
+  }
+  function peaceTerms(state, a, b, war) {
+    war = war || state.diplomacy.wars[warKey(a, b)];
+    var score = war ? war.score : 0; // + means war.a is winning
+    var aWinning = war && war.a === a ? score > 0 : score < 0;
+    var bWinning = war && war.b === b ? score > 0 : score < 0;
+    if (aWinning && !bWinning)
+      return { tributeFrom: b, tributeRes: 'food', tributeAmt: 42 };
+    if (bWinning && !aWinning)
+      return { tributeFrom: a, tributeRes: 'food', tributeAmt: 42 };
+    return { tributeFrom: null, tributeRes: 'food', tributeAmt: 0 };
+  }
+
+  // ---------- decision brains ----------
+  function pairReady(state, a, b) {
+    var key = warKey(a, b);
+    return state.time >= (state.diplomacy.pairCooldown[key] || 0);
+  }
+  function pairCool(state, a, b, days) {
+    state.diplomacy.pairCooldown[warKey(a, b)] =
+      state.time + days * CFG.DAY_SECONDS;
+  }
+  function decide(state, actor) {
+    var d = state.diplomacy;
+    var t = traitsOf(state, actor);
+    var targets = [];
+    for (var i = 0; i <= state.rivals.length; i++) {
+      if (i === actor) continue;
+      if (actor === 0 && !discovered(state, i)) continue;
+      targets.push(i);
+    }
+    if (!targets.length) return null;
+    // Wars first: sue for peace when exhausted / losing.
+    for (var wi = 0; wi < targets.length; wi++) {
+      var wt = targets[wi];
+      if (!atWar(state, actor, wt)) continue;
+      var war = d.wars[warKey(actor, wt)];
+      var losing = (war.a === actor && war.score < 0) ||
+                   (war.b === actor && war.score > 0);
+      if (war.exhaustion > 45 || (losing && war.exhaustion > 24) ||
+          state.time - war.sinceTime > CFG.DAY_SECONDS * 5) {
+        if (wt === 0) offerPeace(state, actor, war);
+        else {
+          var terms = peaceTerms(state, actor, wt, war);
+          var accept = 0.55 + war.exhaustion / 160 +
+            (hasTraits(traitsOf(state, wt), 'kind') ? 0.2 : 0) -
+            (hasTraits(traitsOf(state, wt), 'warlike') ? 0.25 : 0);
+          if (state.rng.chance(clamp(accept, 0.1, 0.95)))
+            makePeace(state, actor, wt, terms.tributeFrom,
+                      terms.tributeRes, terms.tributeAmt);
+          else war.exhaustion += 12;
+        }
+        return 'peace';
+      }
+    }
+    // Score candidate actions against each target.
+    var cands = [];
+    targets.forEach(function (target) {
+      if (!pairReady(state, actor, target)) return;
+      var r = rel(state, actor, target);
+      var strA = strengthOf(state, actor), strB = strengthOf(state, target);
+      var ratio = strA / Math.max(1, strB);
+      var rich = (stockOf(state, target).food + stockOf(state, target).gold * 3) >
+                 (stockOf(state, actor).food + stockOf(state, actor).gold * 3) * 1.15;
+      function add(action, score) {
+        if (score > 0) cands.push({ action: action, target: target,
+                                    score: score * state.rng.range(0.8, 1.25) });
+      }
+      if (atWar(state, actor, target)) return;
+      if (allied(state, actor, target)) {
+        add('trade', 1.5 + (hasTraits(t, 'greedy') ? 0.7 : 0));
+        add('gift', hasTraits(t, 'generous') || hasTraits(t, 'kind') ? 0.8 : 0.15);
+        // Betrayal: only the treacherous, only when it pays.
+        if ((hasTraits(t, 'greedy') || hasTraits(t, 'warlike') ||
+             hasTraits(t, 'ambitious')) && ratio > 1.12 && rich &&
+            state.day > CFG.RIVALS.GRACE_DAYS)
+          add('betray', 0.55 + (ratio - 1.1));
+        return;
+      }
+      add('trade', (r > -25 ? 1.15 : 0.25) +
+        (hasTraits(t, 'greedy') ? 0.75 : 0) +
+        (hasTraits(t, 'generous') ? 0.35 : 0) -
+        (hasTraits(t, 'paranoid') ? 0.45 : 0));
+      add('gift', (hasTraits(t, 'generous') ? 0.62 : 0) +
+        (hasTraits(t, 'kind') ? 0.45 : 0) +
+        (hasTraits(t, 'pious') ? 0.3 : 0) + (r > 0 ? 0.2 : 0));
+      if (r > 8) add('alliance', 0.95 +
+        (hasTraits(t, 'cautious') ? 0.55 : 0) +
+        (hasTraits(t, 'kind') ? 0.4 : 0) +
+        (hasTraits(t, 'paranoid') ? 0.35 : 0) -
+        (hasTraits(t, 'warlike') ? 0.3 : 0));
+      if (ratio > 1.45 && (hasTraits(t, 'greedy') || hasTraits(t, 'ambitious') ||
+          hasTraits(t, 'warlike')))
+        add('tribute', 0.55 + (ratio - 1.45) * 0.7);
+      if (state.day > CFG.RIVALS.GRACE_DAYS && r < (actor === 0 ? -42 : target === 0 ? -28 : -22) &&
+          (hasTraits(t, 'warlike') || hasTraits(t, 'cruel') ||
+           hasTraits(t, 'greedy')) && ratio > 1.0)
+        add('raid', 0.5 + (-r - 28) / 55 + (ratio - 1.0) * 0.6);
+      if (state.day > CFG.RIVALS.GRACE_DAYS + 1 && r < (actor === 0 ? -62 : -50) &&
+          ratio > 1.12 && (hasTraits(t, 'warlike') ||
+          hasTraits(t, 'ambitious') || hasTraits(t, 'cruel')))
+        add('war', 0.7 + (-r - 50) / 45);
+      // First approach to an unknown player village: a caravan finds you.
+      // No tribute/war/raid demands on a village they have not met.
+      if (target === 0 && !discovered(state, actor)) {
+        cands = cands.filter(function (c) {
+          return c.target !== 0 || c.action === 'trade';
+        });
+        if (state.day >= 5) add('trade', 1.3);
+      }
+    });
+    if (!cands.length) return null;
+    cands.sort(function (a, b) { return b.score - a.score; });
+    var pick = cands[0];
+    if (pick.score < 0.42) return null;
+    var target = pick.target;
+    pairCool(state, actor, target,
+      pick.action === 'trade' ? 2.4 : pick.action === 'gift' ? 2.2
+      : pick.action === 'alliance' ? 2.5 : 3.1);
+    switch (pick.action) {
+      case 'trade':
+        if (target === 0) offerTrade(state, actor);
+        else doTrade(state, actor, target);
+        break;
+      case 'gift': doGift(state, actor, target); break;
+      case 'alliance':
+        if (target === 0) offerAlliance(state, actor);
+        else {
+          var tt = traitsOf(state, target);
+          var acceptP = 0.35 + rel(state, actor, target) / 130 +
+            (hasTraits(tt, 'kind') || hasTraits(tt, 'cautious') ? 0.22 : 0) -
+            (hasTraits(tt, 'warlike') ? 0.18 : 0) -
+            (hasTraits(tt, 'paranoid') ? 0.12 : 0);
+          if (state.rng.chance(clamp(acceptP, 0.05, 0.92)))
+            formAlliance(state, actor, target);
+          else {
+            addRel(state, actor, target, -4);
+            dlog(state, villageTitle(state, target) +
+              ' declines an alliance with ' + villageName(state, actor) + '.',
+              target, actor);
+          }
+        }
+        break;
+      case 'tribute': demandTribute(state, actor, target); break;
+      case 'raid': launchRaid(state, actor, target); break;
+      case 'war': declareWar(state, actor, target, 'border grudges and ambition'); break;
+      case 'betray': betray(state, actor, target); break;
+    }
+    return pick.action;
+  }
+
+  // ---------- rival economy / growth ----------
+  function rivalEconomy(state, r, dtDays) {
+    var t = r.ruler.traits;
+    var farms = countBuildings(state, r.index, 'farm');
+    var housing = housingOf(state, r.index);
+    var workers = Math.max(1, r.pop * 0.82 - r.militia * 0.55);
+    var pace = hasTraits(t, 'industrious') ? 1.14
+             : hasTraits(t, 'lazy') ? 0.78
+             : hasTraits(t, 'cruel') ? 1.07 : 1;
+    var seasonMul = state.eventMods ? state.eventMods.yieldMul : 1;
+    var foodProd = (farms * 20 + workers * 2.8) * pace * seasonMul *
+      (hasTraits(t, 'kind') || hasTraits(t, 'generous') ? 1.08 : 1);
+    var eat = r.pop * CFG.EAT_PER_PERSON_DAY *
+      (state.eventMods ? state.eventMods.foodUseMul : 1);
+    r.stock.food = clamp(r.stock.food + (foodProd - eat) * dtDays, 0, 620);
+    r.stock.wood = clamp(r.stock.wood + workers * 3.1 * pace * dtDays -
+      r.pop * 0.35 * dtDays, 0, 520);
+    r.stock.stone = clamp(r.stock.stone + workers * 1.45 * pace * dtDays, 0, 420);
+    if (r.ironNear) r.stock.iron = clamp(r.stock.iron +
+      workers * 0.5 * pace * dtDays, 0, 220);
+    if (r.goldNear) r.stock.gold = clamp(r.stock.gold +
+      workers * 0.32 * pace * dtDays, 0, 220);
+    // Happiness / unrest (simplified mirror of people.js).
+    var foodDays = r.stock.food / Math.max(1, r.pop * CFG.EAT_PER_PERSON_DAY);
+    var atWarNow = Object.keys(state.diplomacy.wars).some(function (k) {
+      var w = state.diplomacy.wars[k];
+      return w.a === r.index || w.b === r.index;
+    });
+    var happyTarget = 56 +
+      (foodDays >= 2.5 ? 13 : foodDays >= 1.2 ? 4 : foodDays >= 0.5 ? -12 : -27) +
+      (r.pop <= housing ? 7 : -14) +
+      (hasTraits(t, 'kind') ? 8 : 0) + (hasTraits(t, 'generous') ? 6 : 0) -
+      (hasTraits(t, 'cruel') ? 15 : 0) - (hasTraits(t, 'greedy') ? 5 : 0) -
+      (atWarNow ? 13 : 0) + countBuildings(state, r.index, 'watchtower') * 3;
+    r.happiness += (clamp(happyTarget, 4, 97) - r.happiness) *
+      Math.min(1, dtDays * 0.55);
+    r.unrest = clamp(72 - r.happiness * 0.85 +
+      (hasTraits(t, 'cruel') ? 10 : 0), 0, 100);
+    // Population growth / decline.
+    if (r.stock.food > r.pop * 9 && r.pop < housing &&
+        r.pop < CFG.RIVALS.POP_CAP && r.happiness > 47) {
+      var birthP = 0.22 * (hasTraits(t, 'kind') ? 1.25 : 1) *
+        (hasTraits(t, 'cruel') ? 0.6 : 1);
+      if (state.rng.chance(birthP * dtDays)) r.pop += 1;
+    }
+    if (r.stock.food <= 0 && state.rng.chance(0.05 * dtDays) && r.pop > 3)
+      r.pop -= 1;
+    if (r.unrest > 78 && state.rng.chance(0.04 * dtDays) && r.pop > 4)
+      r.pop -= 1; // people drift away from a hated ruler
+    // Militia drifts toward the ruler's desired strength.
+    var threat = 0;
+    for (var i = 0; i <= state.rivals.length; i++) {
+      if (i === r.index) continue;
+      if (atWar(state, r.index, i)) threat += 0.22;
+      else if (rel(state, r.index, i) < -35) threat += 0.08;
+    }
+    var want = clamp(Math.round(r.pop * (
+      (hasTraits(t, 'warlike') ? 0.40 : hasTraits(t, 'paranoid') ? 0.36
+       : hasTraits(t, 'ambitious') ? 0.27 : hasTraits(t, 'cruel') ? 0.29
+       : hasTraits(t, 'kind') ? 0.14 : hasTraits(t, 'generous') ? 0.12
+       : hasTraits(t, 'lazy') ? 0.10 : 0.20) + threat)), 1, 14);
+    if (r.militia < want && state.rng.chance(0.5 * dtDays + 0.02)) r.militia++;
+    else if (r.militia > want + 2 && state.rng.chance(0.3 * dtDays)) r.militia--;
+    // Ruler ages; succession mirrors the player's.
+    r.ruler.age += dtDays;
+    if (r.ruler.age > 62 &&
+        state.rng.chance((r.ruler.age - 62) * 0.02 * dtDays)) {
+      var old = r.ruler;
+      r.successions++;
+      r.ruler = SC.king.generate(state.seed + ':rival' + r.index +
+        ':succ' + r.successions);
+      r.ruler.age = 24 + state.rng.int(0, 14);
+      var agent = r.agents.filter(function (a) { return a.isRuler; })[0];
+      if (agent) agent.name = r.ruler.name;
+      if (r.discovered)
+        dlog(state, '👑 ' + old.name + ' of ' + r.name + ' has died. ' +
+          r.ruler.name + ' takes that throne — ' +
+          SC.king.traitNames(r.ruler).join(', ') + '.', r.index, 0);
+    }
+    // Building: trait-flavoured priorities, real costs, visible growth.
+    r.buildT -= dtDays;
+    if (r.buildT <= 0) {
+      r.buildT = state.rng.range(0.8, 1.5) *
+        (hasTraits(t, 'industrious') ? 0.6 : hasTraits(t, 'lazy') ? 1.8 : 1);
+      var houses = countBuildings(state, r.index, 'house');
+      var towers = countBuildings(state, r.index, 'watchtower');
+      var type = null;
+      if (r.pop > housing - 2 && houses < 10) type = 'house';
+      else if (farms < Math.max(1, Math.ceil(r.pop / 7)) && farms < 4) type = 'farm';
+      else if ((hasTraits(t, 'warlike') || hasTraits(t, 'paranoid') || threat > 0.1) &&
+               towers < 2) type = 'watchtower';
+      else if (houses < 10 && (hasTraits(t, 'ambitious') || r.pop > housing - 5))
+        type = 'house';
+      else if (farms < 4) type = 'farm';
+      if (type) {
+        var cost = CFG.BUILDINGS[type].cost;
+        var afford = Object.keys(cost).every(function (k) {
+          return r.stock[k] >= cost[k];
+        });
+        if (afford) {
+          var site = findRivalSite(state, r.index, type);
+          if (site) {
+            Object.keys(cost).forEach(function (k) { r.stock[k] -= cost[k]; });
+            addRivalBuilding(state, r.index, type, site.x, site.y);
+            if (r.discovered)
+              dlog(state, '🏠 ' + r.name + ' raises a new ' + type + '.',
+                r.index, 0);
+          }
+        }
+      }
+    }
+  }
+  function tickAgents(state, r, dt) {
+    r.agents.forEach(function (a) {
+      if (a.waitT > 0) { a.waitT -= dt; a.moving = false; return; }
+      var dx = a.tx - a.x, dy = a.ty - a.y;
+      var dist = Math.hypot(dx, dy);
+      if (dist < 4) {
+        var c = tileCenter(
+          clamp(r.x + state.rng.int(-6, 6), 2, state.map.w - 3),
+          clamp(r.y + state.rng.int(-4, 6), 2, state.map.h - 3));
+        a.tx = c.x; a.ty = c.y;
+        a.waitT = state.rng.range(1.5, a.isRuler ? 7 : 4.5);
+        a.moving = false;
+        return;
+      }
+      var speed = a.isRuler ? 30 : 38;
+      a.x += dx / dist * speed * dt;
+      a.y += dy / dist * speed * dt;
+      a.facing = dx < -1 ? -1 : dx > 1 ? 1 : a.facing;
+      a.bob += dt * 9; a.moving = true;
+    });
+  }
+
+  // ---------- player militia ----------
+  function tickPlayerMilitia(state, dt) {
+    var d = state.diplomacy;
+    var adults = state.peasants.filter(function (p) {
+      return SC.people.isAdult(p) && !p.sick && !p.leaving &&
+             p.status !== 'refusing' && p.status !== 'marching';
+    });
+    var militia = adults.filter(function (p) { return p.militia; });
+    var decree = state.king.decree && state.king.decree.id;
+    var baseFrac = SC.king.has(state.king, 'warlike') ||
+                   SC.king.has(state.king, 'paranoid') ? 0.30
+                 : SC.king.has(state.king, 'kind') ||
+                   SC.king.has(state.king, 'generous') ? 0.10 : 0.18;
+    var want = Math.round(clamp(adults.length *
+      (baseFrac + d.threatLevel * 0.34 +
+       (decree === 'raise_militia' ? 0.22 : 0)), 0, 12));
+    // Peacetime: spears down, hands to work. A token guard only once
+    // the village is established; real musters need threat or decree.
+    if (d.threatLevel < 0.25 && decree !== 'raise_militia') {
+      var guard = state.day >= 5
+        ? (SC.king.has(state.king, 'warlike') ||
+           SC.king.has(state.king, 'paranoid') ? 2 : 1) : 0;
+      want = Math.min(want, guard);
+    }
+    d._militiaT = (d._militiaT || 0) - dt;
+    if (d._militiaT > 0) return;
+    d._militiaT = 2.5;
+    if (militia.length < want) {
+      var recruit = adults.filter(function (p) { return !p.militia; })
+        .sort(function (a, b) { return b.health - a.health; })[0];
+      if (recruit) {
+        recruit.militia = true;
+        recruit.job = 'Soldier';
+        recruit.task = null; recruit.carry = null; recruit.waitT = 0;
+        log(state, '⚔️ ' + recruit.name + ' takes up a spear in the ' +
+          'militia (' + (militia.length + 1) + ' strong).', 'diplomacy');
+      }
+    } else if (militia.length > want + 1 && decree !== 'raise_militia') {
+      var demob = militia[militia.length - 1];
+      demob.militia = false; demob.job = 'Idle'; demob.task = null;
+      log(state, demob.name + ' lays down the spear and returns to work.',
+        'diplomacy');
+    }
+  }
+  function computeThreat(state) {
+    var d = state.diplomacy, threat = 0;
+    state.rivals.forEach(function (r) {
+      if (atWar(state, 0, r.index)) threat += 0.55;
+      else if (rel(state, 0, r.index) < -35) threat += 0.22;
+      else if (rel(state, 0, r.index) < -15) threat += 0.08;
+    });
+    d.parties.forEach(function (p) {
+      if (p.to === 0 && p.kind !== 'caravan') threat += 0.4;
+    });
+    d.threatLevel = clamp(threat, 0, 1);
+    return d.threatLevel;
+  }
+
+  // ---------- wars tick ----------
+  function tickWars(state, dt) {
+    var d = state.diplomacy;
+    Object.keys(d.wars).forEach(function (key) {
+      var war = d.wars[key];
+      war.exhaustion += dt / CFG.DAY_SECONDS * 9;
+      if (state.time >= war.nextWaveAt) {
+        war.nextWaveAt = state.time + CFG.DAY_SECONDS *
+          state.rng.range(0.8, 1.4);
+        // The stronger / more warlike side presses the attack.
+        var aStr = strengthOf(state, war.a), bStr = strengthOf(state, war.b);
+        var attacker = aStr >= bStr ? war.a : war.b;
+        var defender = attacker === war.a ? war.b : war.a;
+        if (!(defender === 0 &&
+              (state.time < CFG.RIVALS.GRACE_DAYS * CFG.DAY_SECONDS ||
+               popOf(state, 0) < 5)))
+          launchArmy(state, attacker, defender, war);
+        else war.exhaustion += 10;
+      }
+      // Exhaustion ends wars even if nobody sues formally.
+      if (war.exhaustion > 115) {
+        var terms = peaceTerms(state, war.a, war.b, war);
+        if (war.b === 0 || war.a === 0) {
+          var other = war.a === 0 ? war.b : war.a;
+          offerPeace(state, other, war);
+          war.exhaustion = 82; // await the answer; ask again later
+        } else {
+          makePeace(state, war.a, war.b, terms.tributeFrom,
+                    terms.tributeRes, terms.tributeAmt);
+        }
+      }
+    });
+  }
+
+  // ---------- counsel (prayer integration) ----------
+  function counselOptions(state, kind, context) {
+    context = context || {};
+    var idx = context.rival;
+    var name = idx ? villageName(state, idx) : 'the neighbours';
+    var ruler = idx ? rulerOf(state, idx).name : 'their ruler';
+    switch (kind) {
+      case 'first_contact': return [
+        { leaning: 'mercy', decree: 'rest', metric: 'relations',
+          effect: 'diplo:greet_gift',
+          label: 'Greet ' + name + ' with gifts — friendship begins with generosity.' },
+        { leaning: 'wealth', decree: 'stockpile_wood', metric: 'relations',
+          effect: 'diplo:greet_trade',
+          label: 'Open trade with ' + name + ' — let caravans speak first.' },
+        { leaning: 'defence', decree: 'fortify', metric: 'safety',
+          effect: 'diplo:keep_distance',
+          label: 'Keep your distance and fortify — trust is earned, not given.' },
+        { leaning: 'war', decree: 'raise_militia', metric: 'relations',
+          effect: 'diplo:demand_tribute',
+          label: 'Demand tribute from ' + name + ' — let them know who is stronger.' }
+      ];
+      case 'trade_offer': {
+        var t = context.terms || {};
+        return [
+          { leaning: 'wealth', decree: 'stockpile_wood', metric: 'relations',
+            effect: 'diplo:accept_trade',
+            label: 'Accept the trade: ' + t.giveAmt + ' ' + t.giveRes +
+              ' for ' + t.getAmt + ' ' + t.getRes + '.' },
+          { leaning: 'mercy', decree: 'rest', metric: 'relations',
+            effect: 'diplo:accept_trade_gift',
+            label: 'Accept, and add a gift — ' + name + ' will remember kindness.' },
+          { leaning: 'defence', decree: 'stockpile_stone', metric: 'safety',
+            effect: 'diplo:reject_trade',
+            label: 'Decline politely — your stores are your own.' },
+          { leaning: 'war', decree: 'raise_militia', metric: 'relations',
+            effect: 'diplo:demand_tribute',
+            label: 'Answer with a demand: tribute, not trade, from ' + name + '.' }
+        ];
+      }
+      case 'alliance_offer': return [
+        { leaning: 'mercy', decree: 'rest', metric: 'relations',
+          effect: 'diplo:accept_alliance',
+          label: 'Swear the alliance with ' + name + ' — two banners, one shield.' },
+        { leaning: 'wealth', decree: 'stockpile_wood', metric: 'relations',
+          effect: 'diplo:accept_alliance_trade',
+          label: 'Accept, and seal it with a trade caravan at once.' },
+        { leaning: 'defence', decree: 'fortify', metric: 'safety',
+          effect: 'diplo:decline_alliance',
+          label: 'Decline and fortify — your village stands alone.' },
+        { leaning: 'exploration', decree: 'scout', metric: 'explored',
+          effect: 'diplo:delay_alliance',
+          label: 'Delay: scout their lands first, then decide.' }
+      ];
+      case 'war_declared': return [
+        { leaning: 'war', decree: 'raise_militia', metric: 'safety',
+          effect: 'diplo:meet_field',
+          label: 'Raise every spear — meet ' + name + ' in the field.' },
+        { leaning: 'defence', decree: 'fortify', metric: 'safety',
+          effect: 'diplo:defend_village',
+          label: 'Defend the village — walls, towers and patience.' },
+        { leaning: 'wealth', decree: 'mine_gold', metric: 'relations',
+          effect: 'diplo:offer_tribute_peace',
+          label: 'Offer tribute for peace — gold is cheaper than graves.' },
+        { leaning: 'mercy', decree: 'rest', metric: 'relations',
+          effect: 'diplo:call_allies',
+          label: 'Call on your allies and comfort your people.' }
+      ];
+      case 'army_sighted': return [
+        { leaning: 'war', decree: 'raise_militia', metric: 'safety',
+          effect: 'diplo:meet_field',
+          label: 'Muster the militia — spears ready when they arrive.' },
+        { leaning: 'defence', decree: 'fortify', metric: 'safety',
+          effect: 'diplo:defend_village',
+          label: 'Bar the approaches and defend the stores.' },
+        { leaning: 'wealth', decree: 'mine_gold', metric: 'food',
+          effect: 'diplo:hide_stores_diplo',
+          label: 'Hide the stores — let their army find empty barns.' },
+        { leaning: 'mercy', decree: 'rest', metric: 'happiness',
+          effect: 'diplo:call_allies',
+          label: 'Send to your allies and steady your people.' }
+      ];
+      case 'betrayal': return [
+        { leaning: 'war', decree: 'raise_militia', metric: 'relations',
+          effect: 'diplo:declare_war',
+          label: 'Answer betrayal with war — ' + name + ' will pay.' },
+        { leaning: 'defence', decree: 'fortify', metric: 'safety',
+          effect: 'diplo:defend_village',
+          label: 'Fortify and endure — revenge can wait for strength.' },
+        { leaning: 'mercy', decree: 'rest', metric: 'happiness',
+          effect: 'diplo:forgive_betrayal',
+          label: 'Forgive, publicly — mercy shames traitors better than spears.' },
+        { leaning: 'wealth', decree: 'mine_gold', metric: 'gold',
+          effect: 'diplo:demand_reparations',
+          label: 'Demand reparations from ' + ruler + ' for the broken oath.' }
+      ];
+      case 'peace_offer': {
+        var terms = context.terms || {};
+        var tributeText = terms.tributeAmt
+          ? ' (tribute ' + terms.tributeAmt + ' ' + terms.tributeRes +
+            ' from ' + villageName(state, terms.tributeFrom) + ')'
+          : ' (no tribute)';
+        return [
+          { leaning: 'mercy', decree: 'rest', metric: 'relations',
+            effect: 'diplo:accept_peace',
+            label: 'Accept peace with ' + name + tributeText + '.' },
+          { leaning: 'wealth', decree: 'mine_gold', metric: 'gold',
+            effect: 'diplo:accept_peace_hard',
+            label: 'Accept, but demand harder terms — make them pay for war.' },
+          { leaning: 'war', decree: 'raise_militia', metric: 'safety',
+            effect: 'diplo:reject_peace',
+            label: 'Reject peace — the war is not finished.' },
+          { leaning: 'defence', decree: 'fortify', metric: 'safety',
+            effect: 'diplo:reject_peace_fortify',
+            label: 'Reject for now and fortify — negotiate from strength.' }
+        ];
+      }
+      case 'tribute_demand': return [
+        { leaning: 'wealth', decree: 'mine_gold', metric: 'relations',
+          effect: 'diplo:pay_tribute',
+          label: 'Pay the tribute (' + context.amt + ' ' + context.res +
+            ') — peace is worth the price.' },
+        { leaning: 'defence', decree: 'fortify', metric: 'safety',
+          effect: 'diplo:refuse_tribute_fortify',
+          label: 'Refuse and fortify — let them come and take it.' },
+        { leaning: 'war', decree: 'raise_militia', metric: 'relations',
+          effect: 'diplo:refuse_tribute_war',
+          label: 'Refuse with spears — answer the demand with war.' },
+        { leaning: 'mercy', decree: 'rest', metric: 'relations',
+          effect: 'diplo:pay_half_gift',
+          label: 'Pay half, with gifts and kind words — pride on both sides saved.' }
+      ];
+      default: return null;
+    }
+  }
+  function applyCounselEffect(state, option, outcome, context) {
+    if (!option.effect || option.effect.indexOf('diplo:') !== 0) return '';
+    var action = option.effect.slice(6);
+    var idx = context && context.rival;
+    if (!idx) return '';
+    var full = outcome === 'follow';
+    var scale = full ? 1 : 0.55;
+    var name = villageName(state, idx);
+    switch (action) {
+      case 'greet_gift':
+        doGift(state, 0, idx, state.stock.gold >= 8 ? 'gold' : 'food',
+               Math.round((state.stock.gold >= 8 ? 8 : 30) * scale) || 5);
+        addRel(state, 0, idx, 6 * scale);
+        return 'Gifts ride to ' + name + '.';
+      case 'greet_trade':
+        doTrade(state, 0, idx);
+        addRel(state, 0, idx, 4 * scale);
+        return 'A trade caravan sets out for ' + name + '.';
+      case 'keep_distance':
+        addRel(state, 0, idx, -4);
+        return 'Distance kept; the watch is doubled.';
+      case 'demand_tribute':
+        demandTribute(state, 0, idx);
+        return 'Your demand rides to ' + name + '.';
+      case 'accept_trade': {
+        var terms = context.terms;
+        if (terms) doTrade(state, idx, 0, terms);
+        addRel(state, 0, idx, 5 * scale);
+        return 'The trade is accepted; their caravan will come.';
+      }
+      case 'accept_trade_gift': {
+        var t2 = context.terms;
+        if (t2) doTrade(state, idx, 0, t2);
+        doGift(state, 0, idx, 'food', Math.round(22 * scale) || 10);
+        addRel(state, 0, idx, 8 * scale);
+        return 'Trade accepted, with a gift besides.';
+      }
+      case 'reject_trade':
+        addRel(state, 0, idx, -5);
+        dlog(state, 'Your king declines trade with ' + name + '.', 0, idx);
+        return 'The offer is declined.';
+      case 'accept_alliance':
+        formAlliance(state, 0, idx);
+        return 'The alliance is sworn.';
+      case 'accept_alliance_trade':
+        formAlliance(state, 0, idx);
+        doTrade(state, 0, idx);
+        return 'Alliance sworn and sealed with trade.';
+      case 'decline_alliance':
+        addRel(state, 0, idx, -7);
+        dlog(state, 'Your king declines the alliance with ' + name + '.', 0, idx);
+        return 'The alliance is declined.';
+      case 'delay_alliance':
+        addRel(state, 0, idx, -2);
+        return 'Scouts ride out; the answer waits.';
+      case 'meet_field':
+        state.diplomacy._fieldBonusUntil = state.time + CFG.DAY_SECONDS;
+        return 'Every spear is mustered.';
+      case 'defend_village':
+        state.village.trauma = Math.max(0, state.village.trauma - 8);
+        return 'The village braces behind its defences.';
+      case 'offer_tribute_peace': {
+        var amt = Math.round(46 * scale);
+        if (makePeace(state, 0, idx, 0, 'food', amt))
+          return 'Tribute buys peace with ' + name + '.';
+        payTribute(state, 0, idx, 'food', amt);
+        return 'Tribute is sent to ' + name + '.';
+      }
+      case 'call_allies': {
+        var called = 0;
+        state.rivals.forEach(function (r) {
+          if (allied(state, 0, r.index) && !atWar(state, r.index, idx)) {
+            declareWar(state, r.index, idx, 'alliance honoured');
+            called++;
+          }
+        });
+        state.village.morale = clamp(state.village.morale + 6, -25, 25);
+        return called ? 'Your allies answer the call!'
+                      : 'No ally answers — your people steady themselves.';
+      }
+      case 'hide_stores_diplo':
+        state.village.trauma = Math.max(0, state.village.trauma - 7);
+        return 'Stores are hidden in pits and cellars.';
+      case 'declare_war':
+        declareWar(state, 0, idx, 'betrayal answered', { force: true });
+        return 'War is declared on ' + name + '.';
+      case 'forgive_betrayal':
+        addRel(state, 0, idx, 18 * scale);
+        state.village.morale = clamp(state.village.morale + 5, -25, 25);
+        dlog(state, 'Your king publicly forgives ' + name +
+          ' — mercy after betrayal.', 0, idx);
+        return 'Forgiveness is proclaimed.';
+      case 'demand_reparations':
+        demandTribute(state, 0, idx, { amt: 55 });
+        return 'Reparations are demanded.';
+      case 'accept_peace': {
+        var terms = context.terms || {};
+        makePeace(state, 0, idx, terms.tributeFrom, terms.tributeRes,
+                  terms.tributeAmt);
+        return 'Peace is made with ' + name + '.';
+      }
+      case 'accept_peace_hard': {
+        var t3 = context.terms || {};
+        var from = t3.tributeFrom === 0 ? 0 : idx;
+        makePeace(state, 0, idx, from, 'food',
+                  Math.round((t3.tributeAmt || 30) * (from === 0 ? 0.6 : 1.5)));
+        return 'Peace, on harder terms.';
+      }
+      case 'reject_peace':
+      case 'reject_peace_fortify': {
+        var war = state.diplomacy.wars[warKey(0, idx)];
+        if (war) war.exhaustion = Math.max(0, war.exhaustion - 25);
+        addRel(state, 0, idx, -8);
+        dlog(state, 'Your king rejects peace with ' + name + '.', 0, idx);
+        return 'Peace is rejected; the war goes on.';
+      }
+      case 'pay_tribute':
+        payTribute(state, 0, idx, context.res, Math.round(context.amt * scale));
+        return 'Tribute is paid to ' + name + '.';
+      case 'pay_half_gift':
+        payTribute(state, 0, idx, context.res,
+                   Math.max(4, Math.round(context.amt * 0.5 * scale)));
+        addRel(state, 0, idx, 6 * scale);
+        return 'Half paid, with kind words.';
+      case 'refuse_tribute_fortify':
+        addRel(state, 0, idx, -14);
+        dlog(state, 'Your king refuses tribute to ' + name + '.', 0, idx);
+        if (state.rng.chance(0.5)) launchRaid(state, idx, 0);
+        return 'Tribute refused; the village fortifies.';
+      case 'refuse_tribute_war':
+        declareWar(state, 0, idx, 'tribute refused with spears', { force: true });
+        return 'War answers the demand.';
+      default: return '';
+    }
+  }
+  // Silence / ignored counsel: the king decides by his own nature.
+  function kingDecidesDiplomacy(state, prayer) {
+    var context = prayer.context || {};
+    var idx = context.rival;
+    if (!idx) return '';
+    var t = state.king.traits;
+    var name = villageName(state, idx);
+    switch (prayer.kind) {
+      case 'first_contact':
+        if (hasTraits(t, 'kind') || hasTraits(t, 'generous') ||
+            hasTraits(t, 'pious')) {
+          doGift(state, 0, idx, 'food', 26);
+          return 'He greets ' + name + ' with gifts, as is his nature.';
+        }
+        if (hasTraits(t, 'greedy') || hasTraits(t, 'warlike')) {
+          demandTribute(state, 0, idx);
+          return 'He demands tribute from ' + name + ', as is his nature.';
+        }
+        addRel(state, 0, idx, -2);
+        return 'He keeps his distance from ' + name + '.';
+      case 'trade_offer':
+        if (rel(state, 0, idx) > -25 || hasTraits(t, 'greedy')) {
+          if (context.terms) doTrade(state, idx, 0, context.terms);
+          return 'He accepts the trade on his own judgement.';
+        }
+        addRel(state, 0, idx, -4);
+        return 'He declines the trade.';
+      case 'alliance_offer':
+        if (rel(state, 0, idx) > 12 || hasTraits(t, 'kind') ||
+            hasTraits(t, 'cautious')) {
+          formAlliance(state, 0, idx);
+          return 'He swears the alliance with ' + name + '.';
+        }
+        addRel(state, 0, idx, -6);
+        return 'He declines the alliance.';
+      case 'peace_offer': {
+        var war = state.diplomacy.wars[warKey(0, idx)];
+        var losing = war && ((war.a === 0 && war.score < 0) ||
+                             (war.b === 0 && war.score > 0));
+        if (losing || hasTraits(t, 'kind') || hasTraits(t, 'cautious') ||
+            hasTraits(t, 'lazy')) {
+          var terms = context.terms || {};
+          makePeace(state, 0, idx, terms.tributeFrom, terms.tributeRes,
+                    terms.tributeAmt);
+          return 'He makes peace with ' + name + '.';
+        }
+        if (war) war.exhaustion = Math.max(0, war.exhaustion - 20);
+        return 'He rejects peace and fights on.';
+      }
+      case 'tribute_demand':
+        if (strengthOf(state, idx) > strengthOf(state, 0) * 1.2 ||
+            hasTraits(t, 'cautious')) {
+          payTribute(state, 0, idx, context.res, context.amt);
+          return 'He pays the tribute, prudently.';
+        }
+        addRel(state, 0, idx, -14);
+        if (state.rng.chance(0.5)) launchRaid(state, idx, 0);
+        return 'He refuses the tribute.';
+      case 'war_declared':
+      case 'army_sighted':
+      case 'betrayal':
+        return 'He musters the militia and rules as he sees fit.';
+      default: return '';
+    }
+  }
+
+  // ---------- main tick ----------
+  function tick(state, dt) {
+    var d = state.diplomacy;
+    if (!d) return;
+    var dtDays = dt / CFG.DAY_SECONDS;
+    computeThreat(state);
+    tickPlayerMilitia(state, dt);
+    state.rivals.forEach(function (r) {
+      rivalEconomy(state, r, dtDays);
+      tickAgents(state, r, dt);
+      r.decisionT -= dtDays;
+      if (r.decisionT <= 0) {
+        var t = r.ruler.traits;
+        r.decisionT = state.rng.range(CFG.RIVALS.DECISION_MIN_DAYS,
+                                      CFG.RIVALS.DECISION_MAX_DAYS) *
+          (hasTraits(t, 'lazy') ? 1.7 : hasTraits(t, 'industrious') ? 0.65 : 1);
+        decide(state, r.index);
+      }
+    });
+    d.playerDecisionT -= dtDays;
+    if (d.playerDecisionT <= 0) {
+      d.playerDecisionT = state.rng.range(0.9, 1.5);
+      decide(state, 0);
+    }
+    // Relations drift toward trait baselines; shared enemies warm ties.
+    d._driftT = (d._driftT || 0) - dt;
+    if (d._driftT <= 0) {
+      d._driftT = 6;
+      for (var a = 0; a <= state.rivals.length; a++)
+        for (var b = a + 1; b <= state.rivals.length; b++) {
+          if (atWar(state, a, b)) continue;
+          var base = 0;
+          [a, b].forEach(function (v) {
+            var t = traitsOf(state, v);
+            if (hasTraits(t, 'kind') || hasTraits(t, 'generous')) base += 8;
+            if (hasTraits(t, 'warlike') || hasTraits(t, 'cruel')) base -= 8;
+            if (hasTraits(t, 'greedy')) base -= 5;
+            if (hasTraits(t, 'paranoid')) base -= 6;
+          });
+          if (allied(state, a, b)) base += 30;
+          if (distance(state, a, b) < 38) base -= 6;
+          for (var c = 0; c <= state.rivals.length; c++) {
+            if (c !== a && c !== b && atWar(state, a, c) && atWar(state, b, c))
+              base += 12; // shared enemy
+          }
+          var cur = rel(state, a, b);
+          addRel(state, a, b, clamp(base - cur, -1.2, 1.2) * 0.35);
+        }
+      checkDiscovery(state);
+    }
+    tickWars(state, dt);
+    tickParties(state, dt);
+    tickPrayerQueue(state);
+    computeThreat(state);
+  }
+
+  // ---------- snapshot + hooks ----------
+  function snapshotData(state) {
+    var d = state.diplomacy;
+    return {
+      rivals: state.rivals.map(function (r) {
+        return {
+          index: r.index, name: r.name, color: r.color,
+          colorName: r.colorName, x: r.x, y: r.y,
+          ruler: r.ruler.name, rulerTraits: r.ruler.traits.slice(),
+          pop: Math.round(r.pop), militia: Math.round(r.militia),
+          stock: { food: Math.floor(r.stock.food), wood: Math.floor(r.stock.wood),
+                   stone: Math.floor(r.stock.stone), iron: Math.floor(r.stock.iron),
+                   gold: Math.floor(r.stock.gold) },
+          buildings: buildingsOf(state, r.index).map(function (b) {
+            return b.type;
+          }),
+          strength: strengthOf(state, r.index),
+          happiness: Math.round(r.happiness), unrest: Math.round(r.unrest),
+          discovered: r.discovered,
+          relation: Math.round(rel(state, 0, r.index)),
+          relationState: relationState(state, 0, r.index),
+          lastAction: r.lastAction,
+          direction: directionHint(state, r.index),
+          distance: Math.round(distance(state, 0, r.index))
+        };
+      }),
+      relations: d.relations.map(function (row) {
+        return row.map(function (v) { return Math.round(v); });
+      }),
+      relationStates: d.relations.map(function (row, a) {
+        return row.map(function (_, b) {
+          return a === b ? '—' : relationState(state, a, b);
+        });
+      }),
+      wars: Object.keys(d.wars).map(function (k) {
+        var w = d.wars[k];
+        return { a: w.a, b: w.b, sinceDay: w.sinceDay,
+                 exhaustion: Math.round(w.exhaustion), score: w.score };
+      }),
+      parties: d.parties.map(function (p) {
+        return { kind: p.kind, from: p.from, to: p.to, phase: p.phase,
+                 units: p.units.length, x: Math.round(p.x), y: Math.round(p.y) };
+      }),
+      playerStrength: strengthOf(state, 0),
+      playerMilitia: militiaOf(state, 0),
+      threatLevel: +d.threatLevel.toFixed(2),
+      counts: d.counts,
+      diplomacyLog: d.log.slice(-12)
+    };
+  }
+  function forceDiplomacy(state, a, b, action) {
+    switch (action) {
+      case 'trade': return doTrade(state, a, b);
+      case 'gift': return doGift(state, a, b);
+      case 'alliance': return formAlliance(state, a, b);
+      case 'betrayal': case 'betray': return betray(state, a, b, { force: true });
+      case 'tribute': return demandTribute(state, a, b, { force: true });
+      case 'raid': return launchRaid(state, a, b, { force: true });
+      case 'war': return declareWar(state, a, b, 'forced by test', { force: true });
+      case 'peace': return makePeace(state, a, b);
+      default: return null;
+    }
+  }
+
+  SC.rivals = {
+    initState: initState, tick: tick,
+    counselOptions: counselOptions, applyCounselEffect: applyCounselEffect,
+    kingDecidesDiplomacy: kingDecidesDiplomacy,
+    discoverRival: discoverRival, checkDiscovery: checkDiscovery,
+    relation: rel, relationState: relationState, addRel: addRel,
+    allied: allied, atWar: atWar,
+    strengthOf: strengthOf, militiaOf: militiaOf, popOf: popOf,
+    villageName: villageName, villageTitle: villageTitle,
+    directionHint: directionHint, distance: distance,
+    doTrade: doTrade, doGift: doGift, formAlliance: formAlliance,
+    betray: betray, demandTribute: demandTribute, payTribute: payTribute,
+    declareWar: declareWar, makePeace: makePeace, launchRaid: launchRaid,
+    forceDiplomacy: forceDiplomacy, snapshotData: snapshotData,
+    queuePrayer: queuePrayer
+  };
+})();
+
+
 /* ===== src/economy.js ===== */
 /* SHRINE & CROWN — economy.js
    Game state creation, stockpiles, buildings, eating, day cycle, event log.
@@ -3490,6 +5596,13 @@ SC.SPRITES = {
       if (b.type === 'farm') return; // farmers walk the furrows
       for (var y = b.y; y < b.y + b.h; y++)
         for (var x = b.x; x < b.x + b.w; x++) blocked[y * m.w + x] = 1;
+    });
+    // Stage 5: rival buildings block too (farms walkable like ours).
+    (state.rivalBuildings || []).forEach(function (b) {
+      if (b.type === 'farm') return;
+      for (var y = b.y; y < b.y + b.h; y++)
+        for (var x = b.x; x < b.x + b.w; x++)
+          if (x >= 0 && y >= 0 && x < m.w && y < m.h) blocked[y * m.w + x] = 1;
     });
     state.blocked = blocked;
   }
@@ -3532,10 +5645,12 @@ SC.SPRITES = {
       visible: new Uint8Array(map.w * map.h),
       wear: new Float32Array(map.w * map.h),
       blocked: null, nextId: 1,
-      stats: { gathered: { food: 0, wood: 0, stone: 0 }, built: 0, trips: 0,
+      stats: { gathered: { food: 0, wood: 0, stone: 0, iron: 0, gold: 0 }, built: 0, trips: 0,
                decrees: 0, restDecrees: 0, rests: 0, births: 0, deaths: 0,
                left: 0, complaints: 0, refusals: 0, rebellions: 0,
-               events: 0, joined: 0 },
+               events: 0, joined: 0, trades: 0, gifts: 0, alliances: 0,
+               betrayals: 0, raids: 0, wars: 0, battles: 0,
+               tributePaid: 0, tributeTaken: 0 },
       celebrateUntil: 0,
       plannerT: 0.6, fogT: 0, eatAcc: 0, warnT: {}, discovered: {},
       jobLogT: 0
@@ -3577,6 +5692,7 @@ SC.SPRITES = {
     if (SC.people) SC.people.initState(state);
     if (SC.prayer) SC.prayer.initState(state);
     if (SC.events) SC.events.initState(state);
+    if (SC.rivals) SC.rivals.initState(state); // Stage 5 neighbours
     log(state, 'You watch. You do not command — but when he prays at ' +
       'your shrine, you may answer… or stay silent.', 'god');
     if (SC.ai && SC.ai.updateFog) SC.ai.updateFog(state, true);
@@ -3765,11 +5881,11 @@ SC.SPRITES = {
         var nd = m.node[i];
         if (nd === N.IRON && !state.discovered.iron) {
           state.discovered.iron = true;
-          log(state, 'Scouts have spotted iron ore in the wilds. (Mining it comes in a later stage.)', 'discover');
+          log(state, '⛏️ Scouts have spotted iron ore in the wilds. The king can decree it mined — iron makes spears bite.', 'discover');
         }
         if (nd === N.GOLD && !state.discovered.gold) {
           state.discovered.gold = true;
-          log(state, 'Scouts have spotted gold glinting in a rock face! (Mining it comes in a later stage.)', 'discover');
+          log(state, '🪙 Scouts have spotted gold glinting in a rock face! The king can decree it mined — gold buys peace and trade.', 'discover');
         }
       });
     }
@@ -3903,7 +6019,7 @@ SC.SPRITES = {
   }
 
   // ---------- peasant decisions ----------
-  var JOB_FOR = { wood: 'Woodcutter', stone: 'Stone miner', food: 'Forager', farm: 'Farmer' };
+  var JOB_FOR = { wood: 'Woodcutter', stone: 'Stone miner', food: 'Forager', farm: 'Farmer', iron: 'Iron miner', gold: 'Gold miner' };
   function needScore(state, res) {
     // Targets are the KING's: a greedy king is never satisfied, a
     // generous one stops hoarding early (king.js computeMods).
@@ -3912,7 +6028,7 @@ SC.SPRITES = {
   }
   // How hard the current decree pushes each gathering job.
   function decreeJobWeights(state) {
-    var w = { wood: 1, stone: 1, food: 1, farm: 1, scout: 0 };
+    var w = { wood: 1, stone: 1, food: 1, farm: 1, scout: 0, iron: 0.7, gold: 0.7 };
     var d = state.king.decree && state.king.decree.id;
     if (d === 'stockpile_food') { w.food = 2.3; w.farm = 2.3; w.wood = 0.55; w.stone = 0.45; }
     else if (d === 'stockpile_wood') { w.wood = 2.4; w.stone = 0.5; w.food = 0.7; }
@@ -3921,6 +6037,9 @@ SC.SPRITES = {
     else if (d === 'build_house') { w.wood = 2.0; w.stone = 1.5; w.food = 0.7; }
     else if (d === 'fortify') { w.stone = 2.4; w.wood = 1.8; w.food = 0.65; }
     else if (d === 'scout') { w.scout = 1; w.food = 0.8; }
+    else if (d === 'mine_iron') { w.iron = 2.8; w.wood = 0.6; w.food = 0.7; }
+    else if (d === 'mine_gold') { w.gold = 2.8; w.wood = 0.6; w.food = 0.7; }
+    else if (d === 'raise_militia') { w.food = 1.15; w.iron = 1.5; }
     return w;
   }
   function restTask(state, p, label) {
@@ -3995,6 +6114,27 @@ SC.SPRITES = {
       goHome(state, p, 'Fleeing to safety', 'Fleeing');
       return;
     }
+    // Stage 5: militia guard and patrol instead of gathering. They still
+    // eat, count in the population, and can fall in battle (rivals.js).
+    if (p.militia) {
+      p.job = 'Soldier';
+      var towerB = state.buildings.filter(function (b) {
+        return b.type === 'watchtower' && b.done;
+      })[0];
+      var guardB = towerB && state.rng.chance(0.45) ? towerB : townHall(state);
+      p.task = { type: 'guard', phase: 'wait',
+                 label: '⚔️ Guarding the village' };
+      p.idleReason = 'on militia duty';
+      p.waitT = state.rng.range(3, 7);
+      if (guardB && state.rng.chance(0.75))
+        setPath(state, p, findPathToBuilding(state, t.x, t.y, guardB));
+      else {
+        var gx = clampTile(state, state.map.start.x + state.rng.int(-8, 8));
+        var gy = clampTileY(state, state.map.start.y + state.rng.int(-6, 8));
+        if (walkable(state, gx, gy)) setPath(state, p, findPath(state, t.x, t.y, gx, gy));
+      }
+      return;
+    }
     // 1) Construction needs a builder (one per site, able adults only).
     state.buildings.forEach(function (b) {
       if (!b.done && b.builderId !== null && b.builderId !== p.id) {
@@ -4032,7 +6172,7 @@ SC.SPRITES = {
       if (scouts < wantScouts && scout(state, p)) return;
     }
     // 2) Score gathering jobs by need x the king's decree, shared out.
-    var counts = { wood: 0, stone: 0, food: 0, farm: 0 };
+    var counts = { wood: 0, stone: 0, food: 0, farm: 0, iron: 0, gold: 0 };
     state.peasants.forEach(function (q) {
       if (q !== p && q.task && counts[q.task.res] !== undefined) counts[q.task.res]++;
       if (q !== p && q.task && q.task.type === 'farm') counts.farm++;
@@ -4043,6 +6183,10 @@ SC.SPRITES = {
       { res: 'stone', score: needScore(state, 'stone') * 0.8 * weights.stone },
       { res: 'food', score: needScore(state, 'food') * 1.15 * weights.food }
     ];
+    if (state.discovered.iron)
+      options.push({ res: 'iron', score: needScore(state, 'iron') * 0.9 * weights.iron });
+    if (state.discovered.gold)
+      options.push({ res: 'gold', score: needScore(state, 'gold') * 0.85 * weights.gold });
     options.forEach(function (o) { o.score = o.score / (1 + counts[o.res] * 0.9); });
     options.sort(function (a, b) { return b.score - a.score; });
 
@@ -4065,12 +6209,17 @@ SC.SPRITES = {
       var target = null;
       if (res === 'wood') target = nearestNode(state, t, [N.TREE, N.PINE]);
       else if (res === 'stone') target = nearestNode(state, t, [N.STONE]);
+      else if (res === 'iron') target = nearestNode(state, t, [N.IRON]);
+      else if (res === 'gold') target = nearestNode(state, t, [N.GOLD]);
       else target = nearestFertile(state, t);
       if (!target) continue;
       p.job = JOB_FOR[res];
       p.task = { type: 'gather', phase: 'go', res: res, tx: target.x, ty: target.y,
                  label: res === 'wood' ? 'Heading to the trees'
-                      : res === 'stone' ? 'Heading to the stone' : 'Foraging for food' };
+                      : res === 'stone' ? 'Heading to the stone'
+                      : res === 'iron' ? 'Heading to the iron seam'
+                      : res === 'gold' ? 'Heading to the gold seam'
+                      : 'Foraging for food' };
       var path = res === 'food'
         ? findPath(state, t.x, t.y, target.x, target.y)
         : findPathAdjacent(state, t.x, t.y, target.x, target.y);
@@ -4094,7 +6243,8 @@ SC.SPRITES = {
     state.jobLogT = state.time;
     if (needScore(state, res) > 0.35) {
       var why = { wood: 'Wood is running low', stone: 'Stone is running low',
-                  food: 'Food is running low' }[res];
+                  food: 'Food is running low', iron: 'The militia needs iron',
+                  gold: 'The treasury wants gold' }[res];
       log(state, why + ', so ' + p.name + ' switched to ' +
         JOB_FOR[res].toLowerCase() + ' work.', 'work');
     }
@@ -4166,7 +6316,9 @@ SC.SPRITES = {
              (state.eventMods ? state.eventMods.paceMul : 1));
           task.label = task.type === 'farm' ? 'Tending the crops'
             : task.res === 'wood' ? 'Chopping wood'
-            : task.res === 'stone' ? 'Mining stone' : 'Gathering food';
+            : task.res === 'stone' ? 'Mining stone'
+            : task.res === 'iron' ? '⛏️ Mining iron'
+            : task.res === 'gold' ? '🪙 Mining gold' : 'Gathering food';
         } else if (task.type === 'build') {
           task.phase = 'work'; task.label = 'Building the ' +
             (buildingOf(state, task.buildingId) || {}).name;
@@ -4368,6 +6520,7 @@ SC.SPRITES = {
     if (SC.people) SC.people.tick(state, dt);
     if (SC.prayer) SC.prayer.tick(state, dt);
     SC.king.tickFaith(state, dt);
+    if (SC.rivals) SC.rivals.tick(state, dt);
     state.plannerT -= dt;
     if (state.plannerT <= 0) { state.plannerT = CFG.PLANNER.tickSeconds; planner(state); }
     state.peasants.slice().forEach(function (p) {
@@ -4508,6 +6661,28 @@ SC.SPRITES = {
     state.buildings.forEach(function (b) {
       drawables.push({ kind: 'building', b: b, baseY: (b.y + b.h) * TILE });
     });
+    // Stage 5: rival villages (only where the fog has lifted), their
+    // villagers, and marching caravans / raiders / armies.
+    (state.rivalBuildings || []).forEach(function (b) {
+      var ci = (b.y + 1) * m.w + (b.x + 1);
+      if (!state.explored[ci]) return;
+      drawables.push({ kind: 'building', b: b, baseY: (b.y + b.h) * TILE });
+    });
+    (state.rivals || []).forEach(function (r) {
+      if (!r.discovered) return;
+      r.agents.forEach(function (a) {
+        var ai = Math.floor(a.y / TILE) * m.w + Math.floor(a.x / TILE);
+        if (!state.explored[ai]) return;
+        drawables.push({ kind: 'person', p: a, baseY: a.y + 6, rivalAgent: r });
+      });
+    });
+    if (state.diplomacy) state.diplomacy.parties.forEach(function (party) {
+      party.units.forEach(function (u) {
+        var ui = Math.floor(u.y / TILE) * m.w + Math.floor(u.x / TILE);
+        if (!state.explored[ui] && party.phase !== 'battling') return;
+        drawables.push({ kind: 'person', p: u, baseY: u.y + 6, party: party });
+      });
+    });
     (state.graves || []).forEach(function (g) {
       drawables.push({ kind: 'grave', g: g, baseY: (g.y + 0.85) * TILE });
     });
@@ -4591,6 +6766,35 @@ SC.SPRITES = {
             ctx.fillText('💔', bcx + tilePx * 0.55, bbase - tilePx * 1.3);
           }
         }
+        if (b.owner) {
+          // Banner pole in the village colour — neighbours read at a glance.
+          var poleX = bcx + tilePx * b.w * 0.34;
+          var poleTop = bbase - tilePx * (b.type === 'townhall' ? 2.5 : 1.9);
+          ctx.strokeStyle = '#5a4028'; ctx.lineWidth = Math.max(2, tilePx * 0.06);
+          ctx.beginPath(); ctx.moveTo(poleX, bbase - tilePx * 0.1);
+          ctx.lineTo(poleX, poleTop); ctx.stroke();
+          ctx.fillStyle = b.color || '#c9403d';
+          ctx.beginPath();
+          ctx.moveTo(poleX, poleTop);
+          ctx.lineTo(poleX + tilePx * 0.72, poleTop + tilePx * 0.17);
+          ctx.lineTo(poleX, poleTop + tilePx * 0.36);
+          ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 1; ctx.stroke();
+          if (b.type === 'townhall' && tilePx >= 15) {
+            var rv = (state.rivals || [])[b.owner - 1];
+            if (rv && rv.discovered) {
+              ctx.font = 'bold 12px system-ui, sans-serif';
+              ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+              var tw2 = ctx.measureText(rv.name).width;
+              ctx.fillStyle = 'rgba(0,0,0,0.6)';
+              ctx.fillRect(bcx - tw2 / 2 - 5, poleTop - 19, tw2 + 10, 16);
+              ctx.fillStyle = rv.color;
+              ctx.fillRect(bcx - tw2 / 2 - 5, poleTop - 19, 4, 16);
+              ctx.fillStyle = '#ffffff';
+              ctx.fillText(rv.name, bcx + 2, poleTop - 3);
+            }
+          }
+        }
         if (selected && selected.kind === 'building' && selected.id === b.id) {
           ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 2.5;
           ctx.strokeRect(sx(b.x * TILE) + 1, sy(b.y * TILE) + 1,
@@ -4616,7 +6820,10 @@ SC.SPRITES = {
         ctx.restore();
         var topY = pbase - bobY - personTile * (p.isKing ? 1.32 : 1.18);
         // Stage 2 state icons: praying king, resting/celebrating peasants.
-        var stateIcon = p.isKing && p.action === 'shrine' && p.actionPhase === 'wait' ? '🙏'
+        var stateIcon = d.party ? (d.party.kind === 'caravan' ? '🐴' : '⚔️')
+          : d.rivalAgent && p.isRuler ? '👑'
+          : p.militia ? '⚔️'
+          : p.isKing && p.action === 'shrine' && p.actionPhase === 'wait' ? '🙏'
           : !p.isKing && p.sick ? '🤒'
           : !p.isKing && (p.status === 'refusing' || p.status === 'marching') ? '✊'
           : !p.isKing && p.status === 'plotting' ? '🤫'
@@ -4630,9 +6837,25 @@ SC.SPRITES = {
           ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
           ctx.fillText(stateIcon, pcx + tilePx * 0.42, topY + 4);
         }
+        if (d.party || d.rivalAgent) {
+          // Coloured pennant so banners read in a crowd/battle.
+          ctx.fillStyle = d.party ? d.party.color : d.rivalAgent.color;
+          ctx.beginPath();
+          ctx.moveTo(pcx + tilePx * 0.18, topY - 2);
+          ctx.lineTo(pcx + tilePx * 0.52, topY + 3);
+          ctx.lineTo(pcx + tilePx * 0.18, topY + 9);
+          ctx.closePath(); ctx.fill();
+          if (d.party && d.party.phase === 'battling') {
+            ctx.fillStyle = 'rgba(0,0,0,0.6)';
+            ctx.fillRect(pcx - 13, topY - 9, 26, 5);
+            ctx.fillStyle = p.hp > 35 ? '#7dd87d' : '#e05a4e';
+            ctx.fillRect(pcx - 12, topY - 8, 24 * Math.max(0, p.hp) / 100, 3);
+          }
+        }
         if (p.carry) {
-          var colors = { food: '#e8a33d', wood: '#8a5a2b', stone: '#9aa0a8' };
-          var letters = { food: 'F', wood: 'W', stone: 'S' };
+          var colors = { food: '#e8a33d', wood: '#8a5a2b', stone: '#9aa0a8',
+                         iron: '#6b7c8c', gold: '#e8c33d' };
+          var letters = { food: 'F', wood: 'W', stone: 'S', iron: 'Fe', gold: 'Au' };
           ctx.fillStyle = colors[p.carry.res];
           ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 1.5;
           ctx.beginPath(); ctx.arc(pcx + tilePx * 0.34, topY + 8, 9, 0, Math.PI * 2);
@@ -4642,12 +6865,15 @@ SC.SPRITES = {
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           ctx.fillText(letters[p.carry.res], pcx + tilePx * 0.34, topY + 8.5);
         }
-        if ((tilePx >= 26 && !isChild) || tilePx >= 40 || p.isKing ||
-            (selected && selected.kind === 'person' && selected.id === p.id)) {
+        if (p.name && !d.party &&
+            ((tilePx >= 26 && !isChild) || tilePx >= 40 || p.isKing ||
+             (d.rivalAgent && p.isRuler) ||
+             (selected && selected.kind === 'person' && selected.id === p.id))) {
           ctx.font = (p.isKing ? 'bold ' : '') + '11px system-ui, sans-serif';
           ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
           ctx.fillStyle = 'rgba(0,0,0,0.55)';
-          var label = p.isKing ? '👑 ' + p.name.replace(/^King /, '') : p.name;
+          var label = p.isKing || (d.rivalAgent && p.isRuler)
+            ? '👑 ' + p.name.replace(/^King /, '') : p.name;
           var tw = ctx.measureText(label).width;
           ctx.fillRect(pcx - tw / 2 - 4, topY - 15, tw + 8, 15);
           ctx.fillStyle = p.isKing ? '#ffd34d' : '#ffffff';
@@ -4718,6 +6944,21 @@ SC.SPRITES = {
     ctx.fillStyle = '#ffd34d';
     ctx.beginPath(); ctx.arc((s.x + 0.5) * cell, (s.y + 0.5) * cell, 3.2, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 1; ctx.stroke();
+    (state.rivals || []).forEach(function (r) {
+      if (!r.discovered) return;
+      ctx.fillStyle = r.color;
+      ctx.beginPath();
+      ctx.arc((r.x + 0.5) * cell, (r.y + 0.5) * cell, 3.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 1; ctx.stroke();
+    });
+    if (state.diplomacy) state.diplomacy.parties.forEach(function (party) {
+      ctx.fillStyle = party.kind === 'caravan' ? '#ffffff' : '#ff5a4e';
+      ctx.beginPath();
+      ctx.arc(party.x / CFG.TILE * cell, party.y / CFG.TILE * cell,
+              party.kind === 'caravan' ? 1.8 : 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    });
     ctx.fillStyle = '#ffffff';
     state.peasants.concat([state.king]).forEach(function (p) {
       ctx.fillRect(p.x / CFG.TILE * cell - 1, p.y / CFG.TILE * cell - 1, 2, 2);
@@ -4749,6 +6990,7 @@ SC.SPRITES = {
   var SC = window.SC = window.SC || {};
   function $(id) { return document.getElementById(id); }
   var lastPeopleSig = '', lastLogLen = -1, toastTimer = null, lastKingSig = '';
+  var lastRivalsSig = '';
   var renderedPrayerId = null, outcomeTimer = null, uiHooks = null;
 
   var DOT = { peasant1: '#c94f42', peasant2: '#4a7fc9', peasant3: '#4fae62', king: '#ffd34d' };
@@ -4767,7 +7009,7 @@ SC.SPRITES = {
       btn.addEventListener('click', function () {
         document.querySelectorAll('.tab').forEach(function (b) { b.classList.remove('active'); });
         btn.classList.add('active');
-        ['king', 'people', 'log', 'help'].forEach(function (name) {
+        ['king', 'people', 'rivals', 'log', 'help'].forEach(function (name) {
           $('panel-' + name).classList.toggle('hidden', name !== btn.dataset.tab);
         });
         $('sheet').classList.remove('collapsed');
@@ -4883,6 +7125,8 @@ SC.SPRITES = {
     setRes('res-food', Math.floor(s.food), s.food < 30);
     setRes('res-wood', Math.floor(s.wood), s.wood < 25);
     setRes('res-stone', Math.floor(s.stone), s.stone < 15);
+    setRes('res-iron', Math.floor(s.iron || 0), false);
+    setRes('res-gold', Math.floor(s.gold || 0), false);
     setRes('res-pop', SC.economy.population(state) + '/' + SC.economy.housingCap(state), false);
     var clock = state.dayFrac < 0.22 ? '🌙 night' : state.dayFrac < 0.5 ? '☀️ morning'
               : state.dayFrac < 0.75 ? '☀️ afternoon' : '🌇 dusk';
@@ -4927,7 +7171,9 @@ SC.SPRITES = {
       vil ? Math.round(vil.unrest) + ',' + Math.round(vil.avgHappiness) +
             ',' + Math.round(vil.avgLoyalty) : '',
       state.chronicle ? state.chronicle.length : 0,
-      Math.floor(k.age || 0)].join('|');
+      Math.floor(k.age || 0),
+      SC.rivals ? SC.rivals.militiaOf(state, 0) + ',' +
+                  SC.rivals.strengthOf(state, 0) : ''].join('|');
     if (kingSig !== lastKingSig) {
       lastKingSig = kingSig;
       var chips = k.traits.map(function (id) {
@@ -4988,7 +7234,13 @@ SC.SPRITES = {
                 ' · ' + esc(r.end) + '</div>';
             }).join('')
           : '') +
-        '<p class="dim">Rival villages, research and trade do not exist yet.</p>';
+        (SC.rivals ? '<p>⚔️ Militia <b>' + SC.rivals.militiaOf(state, 0) +
+          '</b> · village strength <b>' + SC.rivals.strengthOf(state, 0) +
+          '</b> · ⛏️ iron ' + Math.floor(state.stock.iron || 0) +
+          ' · 🪙 gold ' + Math.floor(state.stock.gold || 0) +
+          '<br><span class="dim">Neighbours, trade and war live in the ' +
+          '🏳️ Rivals tab. You cannot influence them — only your king ' +
+          'hears you.</span></p>' : '');
     }
     var nextEl = $('king-next');
     if (nextEl) {
@@ -5000,7 +7252,7 @@ SC.SPRITES = {
     var sig = state.peasants.map(function (p) {
       return [p.id, p.name, Math.floor(p.age), p.job, taskLabel(p),
               Math.round(p.happiness / 4), Math.round(p.loyalty / 4),
-              p.status, p.sick ? 1 : 0, p.partnerId || 0,
+              p.status, p.sick ? 1 : 0, p.partnerId || 0, p.militia ? 1 : 0,
               p.carry ? p.carry.res + p.carry.amt : ''].join('|');
     }).join(';') + '#' + (vil ? Math.round(vil.unrest) : 0);
     if (sig !== lastPeopleSig) {
@@ -5015,7 +7267,7 @@ SC.SPRITES = {
         return (b.age - a.age);
       });
       sorted.forEach(function (p) {
-        var icons = (p.sick ? '🤒' : '') +
+        var icons = (p.militia ? '⚔️' : '') + (p.sick ? '🤒' : '') +
           (p.status === 'complaining' ? '💬' : '') +
           (p.status === 'refusing' || p.status === 'marching' ? '✊' : '') +
           (p.status === 'plotting' ? '🤫' : '') +
@@ -5044,6 +7296,92 @@ SC.SPRITES = {
           hooks.select({ kind: 'person', id: parseInt(row.dataset.id, 10) }, true);
         });
       });
+    }
+
+    // Rivals panel (Stage 5): neighbours, relations, strength.
+    if (SC.rivals && state.rivals) {
+      var rsig = state.rivals.map(function (r) {
+        return [r.discovered ? 1 : 0, Math.round(r.pop),
+                SC.rivals.strengthOf(state, r.index),
+                Math.round(SC.rivals.relation(state, 0, r.index)),
+                SC.rivals.relationState(state, 0, r.index),
+                r.lastAction, r.ruler.name].join('|');
+      }).join(';') + '#' + state.diplomacy.parties.length + '#' +
+        Object.keys(state.diplomacy.wars).length + '#' +
+        state.diplomacy.log.length;
+      if (rsig !== lastRivalsSig) {
+        lastRivalsSig = rsig;
+        var rhtml = '<p class="dim" style="margin-top:2px">Three ' +
+          'neighbouring villages share this world. <b>You cannot ' +
+          'influence them. Only your king hears you.</b> Inspect only — ' +
+          'diplomacy is your king\'s to make, swayed by your counsel ' +
+          'when he prays.</p>' +
+          '<p>⚔️ Your strength <b>' + SC.rivals.strengthOf(state, 0) +
+          '</b> (' + SC.rivals.militiaOf(state, 0) + ' militia) · ' +
+          '⛏️ iron ' + Math.floor(state.stock.iron || 0) +
+          ' · 🪙 gold ' + Math.floor(state.stock.gold || 0) + '</p>';
+        state.rivals.forEach(function (r) {
+          if (!r.discovered) {
+            rhtml += '<div class="rival-card unknown">' +
+              '<div class="rival-head"><span class="banner-dot" ' +
+              'style="background:#5a6472"></span><b>Unknown village</b></div>' +
+              '<p class="dim">Smoke rises to the ' +
+              SC.rivals.directionHint(state, r.index) +
+              '. Send scouts — or wait for their caravan.</p></div>';
+            return;
+          }
+          var rel = Math.round(SC.rivals.relation(state, 0, r.index));
+          var rstate = SC.rivals.relationState(state, 0, r.index);
+          var stateIcon = rstate === 'War' ? '⚔️' : rstate === 'Allied' ? '🤝'
+            : rstate === 'Trade partners' ? '🐴'
+            : rstate === 'Hostile' ? '😠' : '😐';
+          var traits = r.ruler.traits.map(function (id) {
+            var t = SC.king.TRAITS[id];
+            return t.icon + ' ' + t.name;
+          }).join(' · ');
+          rhtml += '<div class="rival-card">' +
+            '<div class="rival-head"><span class="banner-dot" style="background:' +
+            r.color + '"></span><b>' + esc(r.name) + '</b> ' +
+            '<span class="dim">(' + esc(r.colorName) + ' banners · ' +
+            SC.rivals.distance(state, 0, r.index).toFixed(0) +
+            ' tiles ' + SC.rivals.directionHint(state, r.index) + ')</span>' +
+            '<span class="rel-state">' + stateIcon + ' ' + rstate + '</span></div>' +
+            '<p style="margin:3px 0">👑 ' + esc(r.ruler.name) + '<br>' +
+            '<span class="dim">' + traits + '</span></p>' +
+            bar('Relations', (rel + 100) / 2,
+                rel >= 28 ? '#7ed957' : rel <= -35 ? '#ff6b5c' : '#a8c8ff',
+                rel) +
+            '<p style="margin:3px 0">👥 ' + Math.round(r.pop) +
+            ' · ⚔️ strength <b>' + SC.rivals.strengthOf(state, r.index) +
+            '</b> (' + Math.round(r.militia) + ' militia) · 😊 ' +
+            Math.round(r.happiness) + '<br>' +
+            '<span class="dim">Stores ≈ 🍞' + Math.floor(r.stock.food) +
+            ' 🪵' + Math.floor(r.stock.wood) + ' 🪨' + Math.floor(r.stock.stone) +
+            ' ⛏️' + Math.floor(r.stock.iron) + ' 🪙' + Math.floor(r.stock.gold) +
+            '</span><br><span class="dim">Last: ' + esc(r.lastAction) +
+            '</span></p></div>';
+        });
+        var parties = state.diplomacy.parties;
+        if (parties.length) {
+          rhtml += '<p style="margin:7px 0 2px"><b>On the roads</b></p>' +
+            parties.map(function (party) {
+              var icon = party.kind === 'caravan' ? '🐴' : '⚔️';
+              return '<div class="counsel-line">' + icon + ' ' +
+                esc(SC.rivals.villageTitle(state, party.from)) + ' → ' +
+                esc(SC.rivals.villageName(state, party.to)) + ' · ' +
+                party.kind + ' (' + party.units.length + ', ' +
+                party.phase + ')</div>';
+            }).join('');
+        }
+        if (state.diplomacy.log.length) {
+          rhtml += '<p style="margin:7px 0 2px"><b>Diplomacy &amp; rumours</b></p>' +
+            state.diplomacy.log.slice(-6).reverse().map(function (e) {
+              return '<div class="counsel-line">Day ' + e.day + ' · ' +
+                esc(e.text) + '</div>';
+            }).join('');
+        }
+        $('panel-rivals').innerHTML = rhtml;
+      }
     }
 
     // Event log, newest first
@@ -5132,6 +7470,56 @@ SC.SPRITES = {
           ' · safety ' + Math.round(p.needs.safety) + '</span>' +
           familyLine(state, p) +
           '<br><span class="dim">Inspect only — you cannot give orders.</span>';
+    } else if (selected.kind === 'rivalBuilding') {
+      var rb = (state.rivalBuildings || []).filter(function (q) {
+        return q.id === selected.id;
+      })[0];
+      if (!rb) { box.classList.add('hidden'); return; }
+      var rv = state.rivals[rb.owner - 1];
+      title = rb.name + ' of ' + (rv ? rv.name : 'a rival village');
+      body = rv && rv.discovered
+        ? '👑 ' + esc(rv.ruler.name) + ' rules here — ' +
+          rv.ruler.traits.map(function (id) {
+            return SC.king.TRAITS[id].icon + ' ' + SC.king.TRAITS[id].name;
+          }).join(' · ') +
+          '<br>👥 ' + Math.round(rv.pop) + ' · ⚔️ strength ' +
+          SC.rivals.strengthOf(state, rb.owner) + ' · relations ' +
+          Math.round(SC.rivals.relation(state, 0, rb.owner)) + ' (' +
+          SC.rivals.relationState(state, 0, rb.owner) + ')' +
+          (rb.hp !== undefined && rb.hp < 90
+            ? '<br>Condition: ' + Math.round(rb.hp) + '%' : '') +
+          '<br><span class="dim">You cannot influence them. Only your ' +
+          'king hears you.</span>'
+        : 'An unknown village. Send scouts.';
+    } else if (selected.kind === 'rivalAgent') {
+      var agent = null, agentVillage = null;
+      (state.rivals || []).forEach(function (r) {
+        r.agents.forEach(function (a) {
+          if (a.id === selected.id) { agent = a; agentVillage = r; }
+        });
+      });
+      if (!agent) { box.classList.add('hidden'); return; }
+      title = (agent.isRuler ? '👑 ' : '') + agent.name;
+      body = (agent.isRuler ? 'Ruler' : 'Villager') + ' of ' +
+        esc(agentVillage.name) + '.' +
+        (agent.isRuler ? '<br>' + agentVillage.ruler.traits.map(function (id) {
+            return SC.king.TRAITS[id].icon + ' ' + SC.king.TRAITS[id].name;
+          }).join(' · ') : '') +
+        '<br><span class="dim">You cannot influence them. Only your ' +
+        'king hears you.</span>';
+    } else if (selected.kind === 'party') {
+      var party = state.diplomacy.parties.filter(function (q) {
+        return q.id === selected.id;
+      })[0];
+      if (!party) { box.classList.add('hidden'); return; }
+      title = (party.kind === 'caravan' ? '🐴 Trade caravan'
+              : party.kind === 'raid' ? '⚔️ Raiding party' : '⚔️ War army');
+      body = esc(SC.rivals.villageTitle(state, party.from)) + ' → ' +
+        esc(SC.rivals.villageName(state, party.to)) + ' · ' +
+        party.units.length + ' travellers · ' + party.phase +
+        (party.cargo ? '<br>Carrying ' + party.cargo.amt + ' ' +
+          party.cargo.res + '.' : '') +
+        '<br><span class="dim">Inspect only — nobody here takes your orders.</span>';
     } else if (selected.kind === 'building') {
       var b = state.buildings.filter(function (q) { return q.id === selected.id; })[0];
       if (!b) { box.classList.add('hidden'); return; }
@@ -5351,12 +7739,37 @@ SC.SPRITES = {
       var d = Math.hypot(p.x - w.x, p.y - 14 - w.y);
       if (d < bestD) { bestD = d; best = { kind: 'person', id: p.id }; }
     });
+    // Stage 5: rival villagers and marching parties are inspectable.
+    if (!best && state.rivals) {
+      state.rivals.forEach(function (r) {
+        if (!r.discovered) return;
+        r.agents.forEach(function (a) {
+          var d = Math.hypot(a.x - w.x, a.y - 14 - w.y);
+          if (d < bestD) { bestD = d; best = { kind: 'rivalAgent', id: a.id }; }
+        });
+      });
+    }
+    if (!best && state.diplomacy) {
+      state.diplomacy.parties.forEach(function (party) {
+        party.units.forEach(function (u) {
+          var d = Math.hypot(u.x - w.x, u.y - 14 - w.y);
+          if (d < bestD) { bestD = d; best = { kind: 'party', id: party.id }; }
+        });
+      });
+    }
     if (!best) {
       var tx = Math.floor(w.x / CFG.TILE), ty = Math.floor(w.y / CFG.TILE);
       state.buildings.forEach(function (b) {
         if (tx >= b.x && tx < b.x + b.w && ty >= b.y - 1 && ty < b.y + b.h)
           best = { kind: 'building', id: b.id };
       });
+      if (!best && state.rivalBuildings) {
+        state.rivalBuildings.forEach(function (b) {
+          if (tx >= b.x && tx < b.x + b.w && ty >= b.y - 1 && ty < b.y + b.h &&
+              state.explored[ty * state.map.w + tx])
+            best = { kind: 'rivalBuilding', id: b.id };
+        });
+      }
     }
     hooks.select(best, false);
   }
@@ -5429,8 +7842,8 @@ SC.SPRITES = {
     },
     // Stage 3 hooks: force a prayer now, auto-answer mode for tests
     // ('first' | 'silent' | index | fn), answer programmatically.
-    forcePrayer: function (kind) {
-      var ok = SC.prayer.forcePrayer(state, kind);
+    forcePrayer: function (kind, context) {
+      var ok = SC.prayer.forcePrayer(state, kind, context);
       SC.ui.update(state, selected, hooks);
       return ok;
     },
@@ -5458,6 +7871,29 @@ SC.SPRITES = {
       SC.ui.update(state, selected, hooks);
       return snapshot();
     },
+    // Stage 5 hooks (harmless in production): rivals + diplomacy.
+    discoverRival: function (i) {
+      var ok = SC.rivals.discoverRival(state, i, 'test hook');
+      SC.ui.update(state, selected, hooks);
+      return ok;
+    },
+    forceDiplomacy: function (a, b, action) {
+      var r = SC.rivals.forceDiplomacy(state, a, b, action);
+      SC.ui.update(state, selected, hooks);
+      return !!r;
+    },
+    forceTrade: function (a, b) { return this.forceDiplomacy(a, b, 'trade'); },
+    forceWar: function (a, b) { return this.forceDiplomacy(a, b, 'war'); },
+    forceRaid: function (a, b) { return this.forceDiplomacy(a, b, 'raid'); },
+    forceBetrayal: function (a, b) {
+      if (!SC.rivals.allied(state, a, b)) SC.rivals.formAlliance(state, a, b);
+      return this.forceDiplomacy(a, b, 'betrayal');
+    },
+    centerOn: function (tx, ty) {
+      cam.x = (tx + 0.5) * CFG.TILE; cam.y = (ty + 0.5) * CFG.TILE;
+      followId = null; clampCam();
+      return { x: cam.x, y: cam.y };
+    },
     get autoPray() { return autoPraySetting; },
     set autoPray(v) {
       autoPraySetting = v;
@@ -5471,7 +7907,9 @@ SC.SPRITES = {
     return {
       version: SC.VERSION, seed: state.seed, day: state.day,
       stock: { food: Math.floor(state.stock.food), wood: Math.floor(state.stock.wood),
-               stone: Math.floor(state.stock.stone) },
+               stone: Math.floor(state.stock.stone),
+               iron: Math.floor(state.stock.iron || 0),
+               gold: Math.floor(state.stock.gold || 0) },
       population: SC.economy.population(state),
       housing: SC.economy.housingCap(state),
       king: {
@@ -5526,6 +7964,7 @@ SC.SPRITES = {
                    safety: Math.round(p.needs.safety) },
           happiness: Math.round(p.happiness), loyalty: Math.round(p.loyalty),
           health: Math.round(p.health), sick: !!p.sick, status: p.status,
+          militia: !!p.militia,
           happinessReason: p.happinessReason,
           task: p.task ? p.task.label : 'Idle: ' + p.idleReason
         };
@@ -5555,6 +7994,9 @@ SC.SPRITES = {
         return { type: b.type, done: b.done,
                  progress: b.done ? 1 : +(b.progress / b.buildSeconds).toFixed(2) };
       }),
+      // Stage 5 snapshot sections.
+      rivals: SC.rivals ? SC.rivals.snapshotData(state).rivals : [],
+      diplomacy: SC.rivals ? SC.rivals.snapshotData(state) : null,
       stats: state.stats, exploredTiles: explored,
       logTail: state.log.slice(-5).map(function (e) { return e.msg; })
     };

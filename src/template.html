@@ -3,18 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>SHRINE &amp; CROWN — Stage 4 v1</title>
+<title>SHRINE &amp; CROWN — Stage 5 v1</title>
 <style>/*__CSS__*/</style>
 </head>
 <body>
 <canvas id="game"></canvas>
 
 <div id="topbar">
-  <div id="title">SHRINE &amp; CROWN <span id="version">Stage 4 v1</span></div>
+  <div id="title">SHRINE &amp; CROWN <span id="version">Stage 5 v1</span></div>
   <div id="resources">
     <span class="res" id="res-food" title="Food">🍞 <b>–</b></span>
     <span class="res" id="res-wood" title="Wood">🪵 <b>–</b></span>
     <span class="res" id="res-stone" title="Stone">🪨 <b>–</b></span>
+    <span class="res" id="res-iron" title="Iron — militia strength">⛏️ <b>0</b></span>
+    <span class="res" id="res-gold" title="Gold — trade and tribute wealth">🪙 <b>0</b></span>
     <span class="res" id="res-pop" title="Population / housing">👥 <b>–</b></span>
     <span class="res" id="res-day" title="Day">☀️ <b>Day 1</b></span>
     <span class="res" id="res-happy" title="Village happiness">😊 <b>–</b></span>
@@ -47,6 +49,7 @@
   <div id="sheet-head">
     <button class="tab active" data-tab="king">👑 King</button>
     <button class="tab" data-tab="people">👥 People</button>
+    <button class="tab" data-tab="rivals">🏳️ Rivals</button>
     <button class="tab" data-tab="log">📜 Log</button>
     <button class="tab" data-tab="help">❓ Help</button>
     <button id="sheet-toggle" aria-label="Collapse panel">▾</button>
@@ -54,6 +57,7 @@
   <div id="sheet-body">
     <div class="panel" id="panel-king"></div>
     <div class="panel hidden" id="panel-people"></div>
+    <div class="panel hidden" id="panel-rivals"></div>
     <div class="panel hidden" id="panel-log"></div>
     <div class="panel hidden" id="panel-help">
       <p><b>You are the god. You watch — you do not command.</b> Nobody here
@@ -90,9 +94,31 @@
       and bandits — but also good harvests, travelers who join, and
       discoveries in the fog. Major events send the king to pray, with
       counsel that truly matters. Seasons turn every 4 days.</p>
-      <p>Iron and gold exist out in the wilds, but nobody mines them yet.</p>
-      <p class="dim">Stage 4 of 6: happiness, rebellion &amp; events.
-      Coming later — rival villages (5), saving &amp; polish (6).</p>
+      <p>🏳️ <b>You are not alone.</b> Three rival villages share the map,
+      each ruled by its own king or queen with their own traits, under
+      their own banner colours. They grow, build, hoard, trade and make
+      war — with you and with each other. <b>You cannot influence them.
+      Only your king hears you.</b> Scout toward the smoke to discover
+      them; until then the Rivals tab shows only rumours of direction.</p>
+      <p>🐴 <b>Diplomacy is real:</b> caravans carry actual goods between
+      villages, gifts warm relations, alliances promise mutual defence,
+      tribute can buy peace — and a greedy ally may betray you when you
+      look weak and rich. Your king makes these calls himself; at the
+      great moments (first contact, an offer, war declared, betrayal,
+      peace terms) he prays, and your counsel can sway him.</p>
+      <p>⚔️ <b>Raids and war:</b> villages raise militia from their
+      adults — your king decrees it, iron makes them stronger. Raiders
+      steal and flee; armies march and battle at the village, with real
+      casualties and loot. A village can be badly mauled, but in this
+      stage no village is ever wiped off the map: the town hall stands
+      and a remnant always survives. The first 4 days are a grace —
+      neighbours may threaten, but none will raid or war on your young
+      village. Strength is shown in the Rivals tab before it hurts you.</p>
+      <p>⛏️🪙 <b>Iron and gold can be mined</b> once scouts find a seam
+      and the king decrees it. Iron strengthens the militia; gold is
+      trade and tribute wealth.</p>
+      <p class="dim">Stage 5 of 6: rival villages, trade, alliances &amp;
+      war. Coming later — saving, balancing &amp; polish (6).</p>
     </div>
   </div>
 </div>

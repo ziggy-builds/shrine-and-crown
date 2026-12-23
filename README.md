@@ -1,19 +1,20 @@
-# SHRINE & CROWN — Stage 4 v1
+# SHRINE & CROWN — Stage 5 v1
 
 A 2D top-down god simulation for the web browser. You are the god. You
 watch over a small civilization — **you never control anyone directly.**
 The king and his people run their own lives; when the king prays at
 your shrine, you may offer counsel — or stay silent.
 
-**Stage 4 of 6 is built: happiness, rebellion and events** (on top of
-Stage 1's map/village, Stage 2's king AI and traits, and Stage 3's
-shrine prayers). Stages 5–6 are *not* built yet (see roadmap below);
+**Stage 5 of 6 is built: rival villages, trade, alliances and war**
+(on top of Stage 1's map/village, Stage 2's king AI and traits,
+Stage 3's shrine prayers, and Stage 4's happiness/rebellion/events).
+Stage 6 is *not* built yet (see roadmap below);
 the code leaves clean module seams for them and the in-game panels say
 so honestly.
 
 ## Play it
 
-Open `index.html` (or `~/workspace/Shrine-and-Crown-Stage4-v1.html`) in any
+Open `index.html` (or `~/workspace/Shrine-and-Crown-Stage5-v1.html`) in any
 browser — phone or desktop. It is one self-contained file: no server, no
 CDN, no dependencies, works from `file://`.
 
@@ -23,7 +24,7 @@ CDN, no dependencies, works from `file://`.
 - **⏸ / 1× / 2× / 4×** speed controls · **🌍 New** generates a new world
 - `?seed=12345` in the URL reproduces a specific world (seed is shown in-game)
 
-### What happens in Stage 4
+### What happens in Stage 5
 
 - A 96×96-tile random map per seed: grass, fertile land, lakes + a river,
   sand shores, forests, stone / iron / gold deposits. The start is
@@ -141,12 +142,41 @@ CDN, no dependencies, works from `file://`.
 1. ✅ **Map, village, peasants gathering and building**
 2. ✅ **King AI and traits** (3–5 random traits that visibly change behaviour)
 3. ✅ **Shrine prayers and divine influence** (advice, faith, being ignored)
-4. ✅ **Happiness, rebellion and events** (families, growth, succession) ← this build
-5. ⬜ Rival villages, trade, alliances and war
+4. ✅ **Happiness, rebellion and events** (families, growth, succession)
+5. ✅ **Rival villages, trade, alliances and war** ← this build
 6. ⬜ Balancing, saving/loading and polish
 
-Not in Stage 4, by design: rival villages, research/trade/war decrees
-(no systems behind them yet), save/load, iron/gold mining.
+Not in Stage 5, by design: save/load, research, permanent conquest
+(no village is ever wiped off the map in Stage 5 — town halls stand
+and a remnant always survives).
+
+### Stage 5 systems
+
+- **Three rival villages** placed far from the player and each other
+  (test-proven ≥34 / ≥28 tiles over 30 seeds) on survivable sites,
+  each with a name, banner colour, ruler with 3–5 traits (same trait
+  system, no opposites), pop ~6, town hall/houses/farm/shrine, visible
+  villagers and ruler. Their economy is lighter but real: food/wood/
+  stone/iron/gold production vs consumption, building houses/farms/
+  towers, population growth, happiness/unrest, militia, succession —
+  trait-flavoured (warlike builds strength: 11.8 vs a kind ruler's 3.6
+  on the same seed over 10 days). Unknown until scouted or a caravan/
+  raid arrives; first contact is a banner, log entry and a prayer.
+- **Diplomacy over all four villages**: relations −100..100, states
+  War/Hostile/Neutral/Trade partners/Allied. Trait-weighted ruler
+  decisions: trade (visible caravans, real goods both ways, greedy
+  rulers skew rates), gifts, alliances (mutual defence, trade bonus),
+  betrayal, tribute demands (pay/refuse), war, peace by exhaustion.
+  The player king decides himself; the god is counselled only at
+  first contact / offers / war / betrayal / peace prayers, judged by
+  the Stage 3 track record. **You cannot influence rivals. Only your
+  king hears you.**
+- **Raids & war**: militia raised from adults (iron strengthens them),
+  raiding parties steal and flee, war armies battle at the village
+  with visible units/health bars, casualties and loot in the log.
+  Early grace: no raid/war on the player in the first 4 days.
+- **Iron/gold mining**: king decrees + miner jobs once a seam is
+  scouted; iron/gold in the top bar.
 
 ## Project layout
 
@@ -163,6 +193,7 @@ shrine-and-crown/
     people.js    ages/traits/families, happiness/loyalty, unrest, succession
     prayer.js    prayer triggers, counsel options, compliance, trust, shaping
     events.js    random events, seasons, event counsel + effects
+    rivals.js    rival villages, diplomacy, caravans, raids, war, militia
     economy.js   game state, stockpiles, buildings, eating, day cycle, log
     ai.js        decree execution, peasant task AI, king movement, fog, BFS
     render.js    Canvas2D: tiles, water, sprites, fog, minimap (browser only)
@@ -176,6 +207,7 @@ shrine-and-crown/
     test_stage2.js  Node tests: 1000 kings, trait divergence, decree log
     test_stage3.js  Node tests: prayer triggers, compliance rates, shaping
     test_stage4.js  Node tests: growth, kind-vs-cruel, ladder, rebellion, events
+    test_stage5.js  Node tests: placement, growth, diplomacy, war, long sims
     cdp_shots.js    headless-Chrome screenshots + console-error check
     cdp_interact.js headless pause/speed/new-world/tap-select checks
   shots/         verification screenshots
@@ -183,9 +215,9 @@ shrine-and-crown/
 
 Modules are plain scripts on a `window.SC` namespace (no ES modules), so
 bundling is simple concatenation and the pure-logic modules
-(config/rng/mapgen/king/people/prayer/events/economy/ai) also load under Node.
-Stage seams are marked in comments: rival villages (Stage 5) will
-reuse the king brain + ai + people model.
+(config/rng/mapgen/king/people/prayer/events/rivals/economy/ai) also load under Node.
+Rival villages reuse the king trait system; their lighter economy and
+the diplomacy/war layer live in rivals.js.
 
 ## Rebuild
 
@@ -194,7 +226,7 @@ reuse the king brain + ai + people model.
 ~/workspace/blender/blender-4.5.2-linux-x64/blender -b --python blender/make_sprites.py
 #    then trim transparent borders + optimise (PIL), e.g. crop to getbbox()
 
-# 2) Bundle the single-file game (also writes ~/workspace/Shrine-and-Crown-Stage4-v1.html)
+# 2) Bundle the single-file game (also writes ~/workspace/Shrine-and-Crown-Stage5-v1.html)
 python3 build.py
 
 # 3) Verify
@@ -202,8 +234,9 @@ node tests/test_stage1.js     # 44 checks: map guarantee x60 seeds, village, sim
 node tests/test_stage2.js     # 21 checks: 1000 kings, divergence, decree why-log
 node tests/test_stage3.js     # 29 checks: prayers, compliance, trust, shaping
 node tests/test_stage4.js     # 58 checks: growth, divergence, ladder, events
+node tests/test_stage5.js     # 61 checks: placement, diplomacy, war, 20-day sims
 node tests/cdp_shots.js 777   # headless Chrome: errors + phone/desktop shots
-node tests/cdp_interact.js    # 19 checks: pause/speed/tap/prayer/Stage 4 hooks
+node tests/cdp_interact.js    # 26 checks: pause/speed/tap/prayer/Stage 5 hooks
 ```
 
 Sprites are simple low-poly models built in code (town hall, house, shrine,

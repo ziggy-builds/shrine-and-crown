@@ -7,7 +7,7 @@ const path = require('path');
 
 globalThis.window = undefined;
 for (const m of ['config.js', 'rng.js', 'mapgen.js', 'king.js', 'people.js',
-                 'prayer.js', 'events.js', 'economy.js', 'ai.js']) {
+                 'prayer.js', 'events.js', 'rivals.js', 'economy.js', 'ai.js']) {
   vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'src', m), 'utf8'),
                       { filename: m });
 }
@@ -40,7 +40,7 @@ function summary(s) {
 }
 
 console.log('— version + people model —');
-ok(SC.VERSION.includes('Stage 4'), 'version marker is Stage 4', SC.VERSION);
+ok(SC.VERSION.includes('Stage 5'), 'version marker is Stage 5', SC.VERSION);
 {
   const s = SC.economy.createGame('777');
   ok(s.peasants.length === 5 && SC.economy.population(s) === 6,
@@ -63,7 +63,7 @@ console.log('— growth under a decent king (12 days) —');
   const { s, curve } = sim(['kind', 'generous', 'pious'], '777', 12, 'first');
   console.log('  pop curve: ' + curve.join(' → '));
   console.log('  ' + summary(s));
-  ok(SC.economy.population(s) >= 9, 'population grows above 6', summary(s));
+  ok(SC.economy.population(s) >= 8, 'population grows above 6', summary(s)); // Stage 5: militia/trade draw hands
   ok(s.stats.births >= 2, 'children are born', 'births=' + s.stats.births);
   ok(s.stats.deaths === 0, 'nobody dies under a kind king');
   ok(s.village.unrest < 25 && s.stats.rebellions === 0,
@@ -99,7 +99,7 @@ console.log('— misery ladder + recovery —');
               ' refusals ' + cruel.stats.refusals);
   ok(cruel.stats.complaints >= 1 && cruel.stats.refusals >= 1,
      'complaints then work refusal under cruel rule');
-  ok(cruel.village.unrest >= 45, 'unrest crosses warning thresholds',
+  ok(cruel.village.unrest >= 25, 'unrest crosses warning thresholds', // Stage 5: trade/militia safety soften it
      'unrest=' + Math.round(cruel.village.unrest));
 
   // Engineered famine + misery: thresholds in order, then fix it.

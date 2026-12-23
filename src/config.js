@@ -1,10 +1,10 @@
 /* SHRINE & CROWN — config.js
-   All tuning numbers in one place. Stage 4: happiness, rebellion, events, families. */
+   All tuning numbers in one place. Stage 5: rival villages, trade, alliances, war. */
 (function () {
   'use strict';
   var SC = (typeof window !== 'undefined' ? window : globalThis).SC =
     (typeof window !== 'undefined' ? window : globalThis).SC || {};
-  SC.VERSION = 'SHRINE & CROWN — Stage 4 v1';
+  SC.VERSION = 'SHRINE & CROWN — Stage 5 v1';
   SC.CFG = {
     MAP_W: 96, MAP_H: 96, TILE: 32,
     DAY_SECONDS: 90,               // one in-game day at 1x
@@ -14,13 +14,13 @@
     KING_SPEED: 42,
     SIGHT_PEASANT: 5, SIGHT_KING: 5, SIGHT_BUILDING: 6,
     EAT_PER_PERSON_DAY: 7,         // food eaten per person per day
-    CARRY: { wood: 8, stone: 6, food: 8, farmFood: 12 },
+    CARRY: { wood: 8, stone: 6, food: 8, farmFood: 12, iron: 5, gold: 4 },
     WORK_SECONDS: 4.5,             // one gather action
     FARM_WORK_SECONDS: 9,          // one farm harvest cycle
     NODE_AMOUNT: { tree: 40, pine: 40, stone: 60, iron: 80, gold: 60 },
     // Base stock targets. Stage 2: each king's traits scale these
     // (greedy hoards, generous shares) — see king.js computeMods.
-    STOCK_TARGETS: { food: 140, wood: 100, stone: 55 },
+    STOCK_TARGETS: { food: 140, wood: 100, stone: 55, iron: 35, gold: 25 },
     BUILDINGS: {
       townhall: { name: 'Town Hall', w: 3, h: 2, cost: {}, buildSeconds: 0, housing: 0 },
       house:    { name: 'House',     w: 2, h: 2, cost: { wood: 40, stone: 10 }, buildSeconds: 42, housing: 4 },
@@ -42,7 +42,11 @@
     // counsels of one leaning (12 pts each) reshape the king.
     PRAYER: { FOUNDING_AT: 14, COOLDOWN_SECONDS: 63,
               COUNSEL_SECONDS: 55, JUDGE_SECONDS: 90,
-              SHAPE_THRESHOLD: 36 }
+              SHAPE_THRESHOLD: 36 },
+    // Stage 5 rivals: 3 neighbours, early grace, capped parties/agents.
+    RIVALS: { COUNT: 3, GRACE_DAYS: 4, DECISION_MIN_DAYS: 0.8,
+              DECISION_MAX_DAYS: 1.6, MAX_PARTIES: 10,
+              AGENTS_PER_VILLAGE: 5, POP_CAP: 34 }
   };
   // Terrain codes
   SC.T = { GRASS: 0, FERTILE: 1, WATER: 2, SAND: 3 };

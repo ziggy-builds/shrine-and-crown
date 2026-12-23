@@ -137,11 +137,11 @@
         var nd = m.node[i];
         if (nd === N.IRON && !state.discovered.iron) {
           state.discovered.iron = true;
-          log(state, 'Scouts have spotted iron ore in the wilds. (Mining it comes in a later stage.)', 'discover');
+          log(state, '⛏️ Scouts have spotted iron ore in the wilds. The king can decree it mined — iron makes spears bite.', 'discover');
         }
         if (nd === N.GOLD && !state.discovered.gold) {
           state.discovered.gold = true;
-          log(state, 'Scouts have spotted gold glinting in a rock face! (Mining it comes in a later stage.)', 'discover');
+          log(state, '🪙 Scouts have spotted gold glinting in a rock face! The king can decree it mined — gold buys peace and trade.', 'discover');
         }
       });
     }
@@ -275,7 +275,7 @@
   }
 
   // ---------- peasant decisions ----------
-  var JOB_FOR = { wood: 'Woodcutter', stone: 'Stone miner', food: 'Forager', farm: 'Farmer' };
+  var JOB_FOR = { wood: 'Woodcutter', stone: 'Stone miner', food: 'Forager', farm: 'Farmer', iron: 'Iron miner', gold: 'Gold miner' };
   function needScore(state, res) {
     // Targets are the KING's: a greedy king is never satisfied, a
     // generous one stops hoarding early (king.js computeMods).
@@ -284,7 +284,7 @@
   }
   // How hard the current decree pushes each gathering job.
   function decreeJobWeights(state) {
-    var w = { wood: 1, stone: 1, food: 1, farm: 1, scout: 0 };
+    var w = { wood: 1, stone: 1, food: 1, farm: 1, scout: 0, iron: 0.7, gold: 0.7 };
     var d = state.king.decree && state.king.decree.id;
     if (d === 'stockpile_food') { w.food = 2.3; w.farm = 2.3; w.wood = 0.55; w.stone = 0.45; }
     else if (d === 'stockpile_wood') { w.wood = 2.4; w.stone = 0.5; w.food = 0.7; }
@@ -293,6 +293,9 @@
     else if (d === 'build_house') { w.wood = 2.0; w.stone = 1.5; w.food = 0.7; }
     else if (d === 'fortify') { w.stone = 2.4; w.wood = 1.8; w.food = 0.65; }
     else if (d === 'scout') { w.scout = 1; w.food = 0.8; }
+    else if (d === 'mine_iron') { w.iron = 2.8; w.wood = 0.6; w.food = 0.7; }
+    else if (d === 'mine_gold') { w.gold = 2.8; w.wood = 0.6; w.food = 0.7; }
+    else if (d === 'raise_militia') { w.food = 1.15; w.iron = 1.5; }
     return w;
   }
   function restTask(state, p, label) {
@@ -367,6 +370,27 @@
       goHome(state, p, 'Fleeing to safety', 'Fleeing');
       return;
     }
+    // Stage 5: militia guard and patrol instead of gathering. They still
+    // eat, count in the population, and can fall in battle (rivals.js).
+    if (p.militia) {
+      p.job = 'Soldier';
+      var towerB = state.buildings.filter(function (b) {
+        return b.type === 'watchtower' && b.done;
+      })[0];
+      var guardB = towerB && state.rng.chance(0.45) ? towerB : townHall(state);
+      p.task = { type: 'guard', phase: 'wait',
+                 label: '⚔️ Guarding the village' };
+      p.idleReason = 'on militia duty';
+      p.waitT = state.rng.range(3, 7);
+      if (guardB && state.rng.chance(0.75))
+        setPath(state, p, findPathToBuilding(state, t.x, t.y, guardB));
+      else {
+        var gx = clampTile(state, state.map.start.x + state.rng.int(-8, 8));
+        var gy = clampTileY(state, state.map.start.y + state.rng.int(-6, 8));
+        if (walkable(state, gx, gy)) setPath(state, p, findPath(state, t.x, t.y, gx, gy));
+      }
+      return;
+    }
     // 1) Construction needs a builder (one per site, able adults only).
     state.buildings.forEach(function (b) {
       if (!b.done && b.builderId !== null && b.builderId !== p.id) {
@@ -404,7 +428,7 @@
       if (scouts < wantScouts && scout(state, p)) return;
     }
     // 2) Score gathering jobs by need x the king's decree, shared out.
-    var counts = { wood: 0, stone: 0, food: 0, farm: 0 };
+    var counts = { wood: 0, stone: 0, food: 0, farm: 0, iron: 0, gold: 0 };
     state.peasants.forEach(function (q) {
       if (q !== p && q.task && counts[q.task.res] !== undefined) counts[q.task.res]++;
       if (q !== p && q.task && q.task.type === 'farm') counts.farm++;
@@ -415,6 +439,10 @@
       { res: 'stone', score: needScore(state, 'stone') * 0.8 * weights.stone },
       { res: 'food', score: needScore(state, 'food') * 1.15 * weights.food }
     ];
+    if (state.discovered.iron)
+      options.push({ res: 'iron', score: needScore(state, 'iron') * 0.9 * weights.iron });
+    if (state.discovered.gold)
+      options.push({ res: 'gold', score: needScore(state, 'gold') * 0.85 * weights.gold });
     options.forEach(function (o) { o.score = o.score / (1 + counts[o.res] * 0.9); });
     options.sort(function (a, b) { return b.score - a.score; });
 
@@ -437,12 +465,17 @@
       var target = null;
       if (res === 'wood') target = nearestNode(state, t, [N.TREE, N.PINE]);
       else if (res === 'stone') target = nearestNode(state, t, [N.STONE]);
+      else if (res === 'iron') target = nearestNode(state, t, [N.IRON]);
+      else if (res === 'gold') target = nearestNode(state, t, [N.GOLD]);
       else target = nearestFertile(state, t);
       if (!target) continue;
       p.job = JOB_FOR[res];
       p.task = { type: 'gather', phase: 'go', res: res, tx: target.x, ty: target.y,
                  label: res === 'wood' ? 'Heading to the trees'
-                      : res === 'stone' ? 'Heading to the stone' : 'Foraging for food' };
+                      : res === 'stone' ? 'Heading to the stone'
+                      : res === 'iron' ? 'Heading to the iron seam'
+                      : res === 'gold' ? 'Heading to the gold seam'
+                      : 'Foraging for food' };
       var path = res === 'food'
         ? findPath(state, t.x, t.y, target.x, target.y)
         : findPathAdjacent(state, t.x, t.y, target.x, target.y);
@@ -466,7 +499,8 @@
     state.jobLogT = state.time;
     if (needScore(state, res) > 0.35) {
       var why = { wood: 'Wood is running low', stone: 'Stone is running low',
-                  food: 'Food is running low' }[res];
+                  food: 'Food is running low', iron: 'The militia needs iron',
+                  gold: 'The treasury wants gold' }[res];
       log(state, why + ', so ' + p.name + ' switched to ' +
         JOB_FOR[res].toLowerCase() + ' work.', 'work');
     }
@@ -538,7 +572,9 @@
              (state.eventMods ? state.eventMods.paceMul : 1));
           task.label = task.type === 'farm' ? 'Tending the crops'
             : task.res === 'wood' ? 'Chopping wood'
-            : task.res === 'stone' ? 'Mining stone' : 'Gathering food';
+            : task.res === 'stone' ? 'Mining stone'
+            : task.res === 'iron' ? '⛏️ Mining iron'
+            : task.res === 'gold' ? '🪙 Mining gold' : 'Gathering food';
         } else if (task.type === 'build') {
           task.phase = 'work'; task.label = 'Building the ' +
             (buildingOf(state, task.buildingId) || {}).name;
@@ -740,6 +776,7 @@
     if (SC.people) SC.people.tick(state, dt);
     if (SC.prayer) SC.prayer.tick(state, dt);
     SC.king.tickFaith(state, dt);
+    if (SC.rivals) SC.rivals.tick(state, dt);
     state.plannerT -= dt;
     if (state.plannerT <= 0) { state.plannerT = CFG.PLANNER.tickSeconds; planner(state); }
     state.peasants.slice().forEach(function (p) {

@@ -173,12 +173,37 @@
       var d = Math.hypot(p.x - w.x, p.y - 14 - w.y);
       if (d < bestD) { bestD = d; best = { kind: 'person', id: p.id }; }
     });
+    // Stage 5: rival villagers and marching parties are inspectable.
+    if (!best && state.rivals) {
+      state.rivals.forEach(function (r) {
+        if (!r.discovered) return;
+        r.agents.forEach(function (a) {
+          var d = Math.hypot(a.x - w.x, a.y - 14 - w.y);
+          if (d < bestD) { bestD = d; best = { kind: 'rivalAgent', id: a.id }; }
+        });
+      });
+    }
+    if (!best && state.diplomacy) {
+      state.diplomacy.parties.forEach(function (party) {
+        party.units.forEach(function (u) {
+          var d = Math.hypot(u.x - w.x, u.y - 14 - w.y);
+          if (d < bestD) { bestD = d; best = { kind: 'party', id: party.id }; }
+        });
+      });
+    }
     if (!best) {
       var tx = Math.floor(w.x / CFG.TILE), ty = Math.floor(w.y / CFG.TILE);
       state.buildings.forEach(function (b) {
         if (tx >= b.x && tx < b.x + b.w && ty >= b.y - 1 && ty < b.y + b.h)
           best = { kind: 'building', id: b.id };
       });
+      if (!best && state.rivalBuildings) {
+        state.rivalBuildings.forEach(function (b) {
+          if (tx >= b.x && tx < b.x + b.w && ty >= b.y - 1 && ty < b.y + b.h &&
+              state.explored[ty * state.map.w + tx])
+            best = { kind: 'rivalBuilding', id: b.id };
+        });
+      }
     }
     hooks.select(best, false);
   }
@@ -251,8 +276,8 @@
     },
     // Stage 3 hooks: force a prayer now, auto-answer mode for tests
     // ('first' | 'silent' | index | fn), answer programmatically.
-    forcePrayer: function (kind) {
-      var ok = SC.prayer.forcePrayer(state, kind);
+    forcePrayer: function (kind, context) {
+      var ok = SC.prayer.forcePrayer(state, kind, context);
       SC.ui.update(state, selected, hooks);
       return ok;
     },
@@ -280,6 +305,29 @@
       SC.ui.update(state, selected, hooks);
       return snapshot();
     },
+    // Stage 5 hooks (harmless in production): rivals + diplomacy.
+    discoverRival: function (i) {
+      var ok = SC.rivals.discoverRival(state, i, 'test hook');
+      SC.ui.update(state, selected, hooks);
+      return ok;
+    },
+    forceDiplomacy: function (a, b, action) {
+      var r = SC.rivals.forceDiplomacy(state, a, b, action);
+      SC.ui.update(state, selected, hooks);
+      return !!r;
+    },
+    forceTrade: function (a, b) { return this.forceDiplomacy(a, b, 'trade'); },
+    forceWar: function (a, b) { return this.forceDiplomacy(a, b, 'war'); },
+    forceRaid: function (a, b) { return this.forceDiplomacy(a, b, 'raid'); },
+    forceBetrayal: function (a, b) {
+      if (!SC.rivals.allied(state, a, b)) SC.rivals.formAlliance(state, a, b);
+      return this.forceDiplomacy(a, b, 'betrayal');
+    },
+    centerOn: function (tx, ty) {
+      cam.x = (tx + 0.5) * CFG.TILE; cam.y = (ty + 0.5) * CFG.TILE;
+      followId = null; clampCam();
+      return { x: cam.x, y: cam.y };
+    },
     get autoPray() { return autoPraySetting; },
     set autoPray(v) {
       autoPraySetting = v;
@@ -293,7 +341,9 @@
     return {
       version: SC.VERSION, seed: state.seed, day: state.day,
       stock: { food: Math.floor(state.stock.food), wood: Math.floor(state.stock.wood),
-               stone: Math.floor(state.stock.stone) },
+               stone: Math.floor(state.stock.stone),
+               iron: Math.floor(state.stock.iron || 0),
+               gold: Math.floor(state.stock.gold || 0) },
       population: SC.economy.population(state),
       housing: SC.economy.housingCap(state),
       king: {
@@ -348,6 +398,7 @@
                    safety: Math.round(p.needs.safety) },
           happiness: Math.round(p.happiness), loyalty: Math.round(p.loyalty),
           health: Math.round(p.health), sick: !!p.sick, status: p.status,
+          militia: !!p.militia,
           happinessReason: p.happinessReason,
           task: p.task ? p.task.label : 'Idle: ' + p.idleReason
         };
@@ -377,6 +428,9 @@
         return { type: b.type, done: b.done,
                  progress: b.done ? 1 : +(b.progress / b.buildSeconds).toFixed(2) };
       }),
+      // Stage 5 snapshot sections.
+      rivals: SC.rivals ? SC.rivals.snapshotData(state).rivals : [],
+      diplomacy: SC.rivals ? SC.rivals.snapshotData(state) : null,
       stats: state.stats, exploredTiles: explored,
       logTail: state.log.slice(-5).map(function (e) { return e.msg; })
     };
