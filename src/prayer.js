@@ -102,8 +102,7 @@
   // ---------- facts & prayer text ----------
   function facts(state) {
     var s = state.stock;
-    var explored = 0;
-    for (var i = 0; i < state.explored.length; i++) explored += state.explored[i];
+    var explored = state.exploredCount || 0;
     return {
       food: Math.floor(s.food), wood: Math.floor(s.wood),
       stone: Math.floor(s.stone), iron: Math.floor(s.iron || 0),

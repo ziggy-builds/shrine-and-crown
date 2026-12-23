@@ -1,4 +1,4 @@
-/* SHRINE & CROWN — v1.2 Buildings tests: 8 new buildings, village
+/* SHRINE & CROWN — v1.3 Scale tests: 8 new buildings, village
    planner zoning, effects measured, rivals, saves, sprites, balance.
    Run: node tests/test_buildings.js */
 'use strict';
@@ -48,8 +48,8 @@ function addAt(s, type, idx) {
 }
 
 console.log('— catalogue —');
-ok(SC.VERSION === 'SHRINE & CROWN — Stage 6 · v1.2 Buildings',
-   'version marker v1.2 Buildings', SC.VERSION);
+ok(SC.VERSION === 'SHRINE & CROWN — Stage 6 · v1.3 Scale',
+   'version marker v1.3 Scale', SC.VERSION);
 ok(NEW.length === 8, 'eight new buildings');
 for (const t of NEW) {
   const d = CFG.BUILDINGS[t];
@@ -166,7 +166,7 @@ console.log('— village planner: zoned, street-fronting, no scatter —');
   const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
   const treesNear = (s, cx, cy) => {
     let n = 0;
-    for (let y = cy - 5; y <= cy + 5; y++) for (let x = cx - 5; x <= cx + 5; x++) {
+    for (let y = cy - 10; y <= cy + 10; y++) for (let x = cx - 10; x <= cx + 10; x++) {
       if (x < 0 || y < 0 || x >= s.map.w || y >= s.map.h) continue;
       const nd = s.map.node[y * s.map.w + x];
       if (nd === SC.N.TREE || nd === SC.N.PINE) n++;
@@ -192,8 +192,8 @@ console.log('— village planner: zoned, street-fronting, no scatter —');
       if (s.map.terrain[dy * s.map.w + dx] === SC.T.WATER ||
           s.map.node[dy * s.map.w + dx] !== SC.N.NONE) doorBad++;
       if (type === 'market')
-        marketDist.push(Math.hypot(b.x + 1.5 - layout.cx, b.y + 1 - layout.cy));
-      if (type === 'sawmill') sawTrees.push(treesNear(s, b.x + 1, b.y + 1));
+        marketDist.push(Math.hypot(b.x + b.w / 2 - layout.cx, b.y + b.h / 2 - layout.cy));
+      if (type === 'sawmill') sawTrees.push(treesNear(s, b.x + 3, b.y + 2));
       if (type === 'farm') {
         let f = 0;
         for (let y = b.y; y < b.y + b.h; y++)
@@ -216,7 +216,7 @@ console.log('— village planner: zoned, street-fronting, no scatter —');
         if (o !== h) nd = Math.min(nd, Math.hypot(h.x - o.x, h.y - o.y));
       });
       houseNN.push(nd);
-      houseTrees.push(treesNear(s, h.x + 1, h.y + 1));
+      houseTrees.push(treesNear(s, h.x + 2, h.y + 1));
     });
   }
   ok(placed === 12 * seq.length, 'planner sites every building (' + placed + ')');
@@ -224,12 +224,12 @@ console.log('— village planner: zoned, street-fronting, no scatter —');
   ok(overlaps === 0 && doorBad === 0, 'no overlaps, every door walkable');
   ok(front / placed >= 0.35,
      'street/plaza frontage ' + Math.round(100 * front / placed) + '% of new buildings');
-  ok(avg(houseNN) <= 4.2,
+  ok(avg(houseNN) <= 8.4, // v1.3: doubled tiles
      'houses cluster: avg nearest house ' + avg(houseNN).toFixed(2) + ' tiles');
-  ok(avg(marketDist) <= 5,
+  ok(avg(marketDist) <= 10, // v1.3 scale
      'market near centre: avg ' + avg(marketDist).toFixed(2) + ' tiles');
-  ok(avg(farmFertile) >= 3.5,
-     'farms on fertile land: avg ' + avg(farmFertile).toFixed(2) + '/6 tiles');
+  ok(avg(farmFertile) >= 16, // of 28 farm tiles
+     'farms on fertile land: avg ' + avg(farmFertile).toFixed(2) + '/28 tiles');
   ok(avg(sawTrees) > avg(houseTrees) * 1.8,
      'sawmill at forest edge: ' + avg(sawTrees).toFixed(1) + ' trees near vs ' +
      avg(houseTrees).toFixed(1) + ' near houses');
@@ -318,7 +318,7 @@ console.log('— sprites: base-pad audit + bundle —');
        t + '.png present (' + buf.length + ' B)');
   }
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  ok(html.includes('v1.2 Buildings'), 'bundle carries v1.2 marker');
+  ok(html.includes('v1.3 Scale'), 'bundle carries v1.3 marker');
   ok(html.length <= 1.38 * 1024 * 1024,
      'bundle ≤ ~1.35MB (' + (html.length / 1048576).toFixed(2) + ' MiB)');
 }

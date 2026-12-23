@@ -47,15 +47,15 @@ console.log('— placement: 30 seeds —');
     s.rivals.forEach(r => {
       minPlayer = Math.min(minPlayer, Math.hypot(r.x - start.x, r.y - start.y));
       let water = 0, forest = 0, fertile = 0;
-      for (let y = r.y - 14; y <= r.y + 14; y++)
-        for (let x = r.x - 14; x <= r.x + 14; x++) {
+      for (let y = r.y - 28; y <= r.y + 28; y++)
+        for (let x = r.x - 28; x <= r.x + 28; x++) {
           if (x < 0 || y < 0 || x >= s.map.w || y >= s.map.h) continue;
           const i = y * s.map.w + x;
           if (s.map.terrain[i] === SC.T.WATER) water++;
           if (s.map.terrain[i] === SC.T.FERTILE) fertile++;
           if (s.map.node[i] === SC.N.TREE || s.map.node[i] === SC.N.PINE) forest++;
         }
-      if (water < 3 || forest < 6 || fertile < 5) weak++;
+      if (water < 12 || forest < 24 || fertile < 20) weak++;
       const t = r.ruler.traits;
       if (t.length < 3 || t.length > 5) badTraits++;
       OPPOSITES.forEach(([a, b]) => {
@@ -71,8 +71,8 @@ console.log('— placement: 30 seeds —');
   console.log('  min player↔rival ' + minPlayer.toFixed(1) +
               ' tiles, min rival↔rival ' + minRival.toFixed(1) + ' tiles');
   ok(wrongCount === 0, 'exactly 3 rival villages on every seed');
-  ok(minPlayer >= 30, 'rivals far from player start', minPlayer.toFixed(1));
-  ok(minRival >= 24, 'rivals far from each other', minRival.toFixed(1));
+  ok(minPlayer >= 90, 'rivals far from player start', minPlayer.toFixed(1));
+  ok(minRival >= 72, 'rivals far from each other', minRival.toFixed(1));
   ok(weak === 0, 'every rival site survivable (water/forest/fertile)');
   ok(badTraits === 0, 'rulers: 3–5 traits, no opposites, pop ~6');
   const a = game('repeat'), b = game('repeat');
@@ -135,7 +135,9 @@ console.log('— diplomacy: trade, alliance, betrayal, tribute —');
   ok(s.rivals[0].stock.food === 260, 'goods deducted from sender at departure');
   // Stage 6 balance (trade size/cooldowns) means the receiver may
   // trade/eat the delivery away by day 3 — check on arrival instead.
-  SC.ai.fastForward(s, 1.2 * DAY);
+  // v1.3: rival villages are ~3x farther apart; this caravan's
+  // measured march is ~1.4 days, so arrival is checked at day 2.
+  SC.ai.fastForward(s, 2 * DAY);
   ok(s.rivals[1].stock.food > 20, 'receiver got the food (' +
      Math.floor(s.rivals[1].stock.food) + ')');
   SC.ai.fastForward(s, 1.8 * DAY);
@@ -344,7 +346,7 @@ console.log('— long sanity: 3 seeds × 20 days —');
      Array.isArray(snap.wars) && Array.isArray(snap.parties) &&
      Array.isArray(snap.diplomacyLog),
      'snapshot: rivals/relations/wars/parties/diplomacy log');
-  ok(SC.VERSION === 'SHRINE & CROWN — Stage 6 · v1.2 Buildings', 'version marker v1.2 Buildings');
+  ok(SC.VERSION === 'SHRINE & CROWN — Stage 6 · v1.3 Scale', 'version marker v1.3 Scale');
 }
 
 console.log('\nStage 5: ' + passed + ' passed, ' + failed + ' failed');

@@ -1,4 +1,4 @@
-# SHRINE & CROWN — Stage 6 · v1.2 Buildings (complete)
+# SHRINE & CROWN — Stage 6 · v1.3 Scale (complete)
 
 A 2D top-down god simulation for the web browser. You are the god. You
 watch over a small civilization — **you never control anyone directly.**
@@ -12,7 +12,7 @@ rebellion, and rival villages with trade, alliances and war.
 
 ## Play it
 
-Open `index.html` (or `~/workspace/Shrine-and-Crown-v1.2.html`) in
+Open `index.html` (or `~/workspace/Shrine-and-Crown-v1.3.html`) in
 any browser — phone or desktop. It is one self-contained file: no
 server, no CDN, no dependencies, works from `file://`.
 
@@ -35,11 +35,15 @@ starts that specific world directly.
 
 ## How the game works
 
-- **Map & village.** A 96×96-tile random map per seed: grass, fertile
-  land, lakes + a river, sand shores, forests, stone/iron/gold
-  deposits. The start is guaranteed survivable (forest, stone, fertile
-  land and water near the clearing). Fog of war; scouts push it back;
-  minimap shows the known world. Starting village: **1 king, 5 named
+- **Map & village.** A **288×288-tile** random map per seed (v1.3:
+  3× each dimension, 9× the area of the old 96×96): grass, fertile
+  land, lakes + a river with sandy fords, sand shores, forests,
+  stone/iron/gold deposits. People stand at true proportion to
+  buildings (a person ≈ a house door; town hall ~4.6× a person).
+  The start is guaranteed survivable (forest, stone, fertile
+  land and water within ~28 tiles of the clearing). Fog of war;
+  scouts push it back; minimap shows the known world. Old 96×96
+  saves still load and play with their original geometry. Starting village: **1 king, 5 named
   peasants, 1 town hall, 3 houses, 1 shrine**, 120 food / 80 wood /
   40 stone.
 - **The king rules by decree.** Born with **3–5 random traits** from 12
@@ -222,7 +226,10 @@ arts by day 25 (lazy kings may know none; that is who they are).
    jobs (chop/mine/harvest/build/carry/fight/pray), toon+outline world
    restyle, work particles
 8. ✅ **v1.2 Buildings** — 8 new buildable buildings + zoned village
-   planner (plaza, main street, neighbourhoods) ← this build
+   planner (plaza, main street, neighbourhoods)
+9. ✅ **v1.3 Scale** — realistic proportions (person ≈ door, doubled
+   building footprints), 288×288 map, A* pathfinding + spatial
+   search, RLE-compressed saves, old saves still load ← this build
 
 ## Project layout
 
@@ -245,7 +252,7 @@ shrine-and-crown/
     events.js    random events, seasons, event counsel + effects
     rivals.js    rival villages, diplomacy, caravans, raids, war, militia
     economy.js   game state, stockpiles, buildings, eating, day cycle, log
-    ai.js        decree execution, peasant task AI, king movement, fog, BFS
+    ai.js        decree execution, peasant task AI, king movement, fog, A*
     save.js      versioned save schema, slots/autosave, export/import
     sound.js     WebAudio synth (prayer/decree/event/battle/birth/death)
     render.js    Canvas2D: animated sheets, particles, fog, minimap
@@ -263,6 +270,8 @@ shrine-and-crown/
     test_stage6.js  save round-trip, research effects, balance harness
     test_visual.js  animation mapping, frame clock, sheets, v1.0 saves
     test_buildings.js 8 buildings, planner zoning, effects, balance
+    test_scale.js   288 map, proportions, perf bounds, old-save fixture
+    cdp_scale.js    default/grown/region/world screenshots + fps
     cdp_buildings.js  grown-village + King-panel screenshots
     cdp_visual.js   staged job/battle/rival scenes at phone size
     cdp_shots.js    headless-Chrome screenshots + console-error check
@@ -278,7 +287,7 @@ Android file viewer.
 ## Rebuild & verify
 
 ```bash
-python3 build.py   # also writes ~/workspace/Shrine-and-Crown-v1.2.html
+python3 build.py   # also writes ~/workspace/Shrine-and-Crown-v1.3.html
 node tests/test_stage1.js   # 44 checks
 node tests/test_stage2.js   # 21 checks
 node tests/test_stage3.js   # 29 checks

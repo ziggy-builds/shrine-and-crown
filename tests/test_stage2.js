@@ -165,7 +165,7 @@ for (const seed of ['11', '222', '3333', '44444', '555555']) {
         s.king.traits.every(t =>
           s.log[0].msg.includes(SC.king.TRAITS[t].name.toLowerCase())),
         s.log[0].msg);
-  check('version marker is v1.2 Buildings', SC.VERSION === 'SHRINE & CROWN — Stage 6 · v1.2 Buildings',
+  check('version marker is v1.3 Scale', SC.VERSION === 'SHRINE & CROWN — Stage 6 · v1.3 Scale',
         SC.VERSION);
 }
 

@@ -42,9 +42,10 @@
 
   function addBuilding(state, type, x, y, done) {
     var def = CFG.BUILDINGS[type];
+    var fp = SC.footprint ? SC.footprint(state, type) : def;
     var b = {
       id: state.nextId++, type: type, name: def.name, x: x, y: y,
-      w: def.w, h: def.h, done: !!done,
+      w: fp.w, h: fp.h, done: !!done,
       hp: (SC.research && SC.research.has(state, 'masonry')) ? 130 : 100,
       burningUntil: 0,
       progress: done ? def.buildSeconds : 0,
@@ -76,7 +77,7 @@
       stock: { food: CFG.START_STOCK.food, wood: CFG.START_STOCK.wood,
                stone: CFG.START_STOCK.stone, iron: 0, gold: 0 },
       buildings: [], peasants: [], king: null, log: [], logDirty: true,
-      explored: new Uint8Array(map.w * map.h),
+      explored: new Uint8Array(map.w * map.h), exploredCount: 0,
       visible: new Uint8Array(map.w * map.h),
       wear: new Float32Array(map.w * map.h),
       blocked: null, nextId: 1,
@@ -92,16 +93,18 @@
       plannerT: 0.6, fogT: 0, eatAcc: 0, warnT: {}, discovered: {},
       jobLogT: 0
     };
-    // Starting village layout around the clearing centre.
-    addBuilding(state, 'townhall', s.x - 1, s.y - 3, true);
-    addBuilding(state, 'shrine', s.x + 3, s.y - 3, true);
-    addBuilding(state, 'house', s.x - 5, s.y - 1, true);
-    addBuilding(state, 'house', s.x + 4, s.y + 1, true);
-    addBuilding(state, 'house', s.x - 4, s.y + 3, true);
+    // Starting village layout around the clearing centre (v1.3:
+    // doubled footprints, plaza south of the town hall, main street
+    // running through the centre — see ai.villageLayout).
+    addBuilding(state, 'townhall', s.x - 3, s.y - 6, true);
+    addBuilding(state, 'shrine', s.x + 4, s.y - 6, true);
+    addBuilding(state, 'house', s.x - 8, s.y - 2, true);
+    addBuilding(state, 'house', s.x + 6, s.y + 3, true);
+    addBuilding(state, 'house', s.x - 7, s.y + 5, true);
 
     var king = SC.king.generate(seed);
     var used = [king.firstName]; // no peasant shares the king's name
-    var spots = [[-2, 0], [0, 0], [2, 0], [-1, 2], [1, 2], [0, -1]];
+    var spots = [[-4, 0], [0, 0], [4, 0], [-2, 4], [2, 4], [0, -2]];
     for (var i = 0; i < CFG.START_PEASANTS; i++) {
       var name = SC.names.peasant(rng, used); used.push(name);
       var c = tileCenter(s.x + spots[i][0], s.y + spots[i][1]);
@@ -114,7 +117,7 @@
         // Stage 4 person fields are filled by people.initState below.
       });
     }
-    var kc = tileCenter(s.x + 1, s.y - 1);
+    var kc = tileCenter(s.x + 2, s.y - 2);
     // Stage 2: a real king — 3-5 traits, goal drives, faith, decree brain
     // (king.js). Same seed -> same king. Stage 3 seam: prayer state.
     king.id = state.nextId++; king.isKing = true; king.sprite = 'king';

@@ -584,8 +584,8 @@
       .concat([state.king.firstName]);
     var s = state.map.start;
     var edge = SC.economy.tileCenter(
-      clamp(s.x + rng.int(-13, 13), 2, state.map.w - 3),
-      clamp(s.y + rng.int(9, 13), 2, state.map.h - 3));
+      clamp(s.x + rng.int(-26, 26), 2, state.map.w - 3),
+      clamp(s.y + rng.int(18, 26), 2, state.map.h - 3));
     var p = {
       id: state.nextId++, name: opts.name || SC.names.peasant(rng, used),
       isKing: false, sprite: 'peasant' + (1 + rng.int(0, 2)),

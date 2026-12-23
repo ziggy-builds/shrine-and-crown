@@ -40,15 +40,16 @@
     var s = state.map.start;
     cam.x = (s.x + 0.5) * CFG.TILE;
     cam.y = (s.y + 0.5) * CFG.TILE;
-    // Frame ~15 tiles across on a phone, more on desktop.
-    cam.zoom = Math.max(0.85, Math.min(1.9, view.w / (15.5 * CFG.TILE)));
-    if (view.w > 700) cam.zoom = Math.min(1.7, view.w / (24 * CFG.TILE));
+    // v1.3: frame ~15 tiles across on a phone (person ~28px,
+    // tools readable), ~30 on desktop.
+    cam.zoom = Math.max(0.6, Math.min(2.2, view.w / (15 * CFG.TILE)));
+    if (view.w > 700) cam.zoom = Math.min(1.9, view.w / (30 * CFG.TILE));
   }
   function clampCam() {
     var m = state.map;
     cam.x = Math.max(0, Math.min(m.w * CFG.TILE, cam.x));
     cam.y = Math.max(0, Math.min(m.h * CFG.TILE, cam.y));
-    cam.zoom = Math.max(0.32, Math.min(3.2, cam.zoom));
+    cam.zoom = Math.max(0.04, Math.min(4.0, cam.zoom)); // whole 288 world .. village detail
   }
 
   function newWorld(seed) {
@@ -374,7 +375,7 @@
     var w = screenToWorld(px, py);
     var best = null, bestD = 1.1 * CFG.TILE;
     state.peasants.concat([state.king]).forEach(function (p) {
-      var d = Math.hypot(p.x - w.x, p.y - 14 - w.y);
+      var d = Math.hypot(p.x - w.x, p.y - 12 - w.y);
       if (d < bestD) { bestD = d; best = { kind: 'person', id: p.id }; }
     });
     // Stage 5: rival villagers and marching parties are inspectable.
@@ -586,8 +587,7 @@
     snapshot: snapshot
   };
   function snapshot() {
-    var explored = 0;
-    for (var i = 0; i < state.explored.length; i++) explored += state.explored[i];
+    var explored = state.exploredCount || 0;
     return {
       version: SC.VERSION, seed: state.seed, day: state.day,
       stock: { food: Math.floor(state.stock.food), wood: Math.floor(state.stock.wood),

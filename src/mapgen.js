@@ -2,7 +2,10 @@
    Random tile map from a seed: grass, fertile land, water, sand shores,
    forests, and stone / iron / gold deposits. The starting area is
    guaranteed survivable: a village clearing plus forest, stone, fertile
-   land and water within ~14 tiles. Stage 5 also sites 3 rival villages far away on survivable land.
+   land and water within ~28 tiles. v1.3: 288x288 map (3x each
+   dimension, 9x area of the old 96x96); biomes, lakes, river,
+   forests and rival spacing all scaled. Rival villages sit far
+   away on survivable land.
    Pure logic: browser + Node. */
 (function () {
   'use strict';
@@ -36,9 +39,9 @@
   function generate(seed) {
     var cfg = SC.CFG, W = cfg.MAP_W, H = cfg.MAP_H;
     var rng = SC.rng.make('map:' + seed);
-    var elev = blend(noiseField(rng, W, H, 22), noiseField(rng, W, H, 9), 0.35);
-    var moist = blend(noiseField(rng, W, H, 18), noiseField(rng, W, H, 7), 0.4);
-    var fert = noiseField(rng, W, H, 13);
+    var elev = blend(noiseField(rng, W, H, 66), noiseField(rng, W, H, 27), 0.35);
+    var moist = blend(noiseField(rng, W, H, 54), noiseField(rng, W, H, 21), 0.4);
+    var fert = noiseField(rng, W, H, 39);
 
     var terrain = new Uint8Array(W * H);
     var node = new Uint8Array(W * H);
@@ -60,17 +63,27 @@
           if (d < r) terrain[y * W + x] = T.WATER;
         }
     }
-    lake(rng.int(12, W - 13), rng.int(12, H - 13), rng.int(5, 8));
-    lake(rng.int(12, W - 13), rng.int(12, H - 13), rng.int(4, 7));
+    for (var lk = 0; lk < 7; lk++)
+      lake(rng.int(30, W - 31), rng.int(30, H - 31), rng.int(11, 24));
     // A wandering river from one edge.
-    var rx = rng.int(10, W - 11), ry = 0, rdir = rng.pick([-1, 1]);
+    var rx = rng.int(30, W - 31), ry = 0, rdir = rng.pick([-1, 1]);
+    var riverX = [];
     while (ry < H - 1) {
-      for (var dx = -1; dx <= 1; dx++) {
+      riverX[ry] = rx;
+      for (var dx = -2; dx <= 1; dx++) {
         var px = rx + dx;
         if (px > 0 && px < W - 1) terrain[ry * W + px] = T.WATER;
       }
       ry++; rx += rng.int(-1, 1) + (rng.chance(0.12) ? rdir : 0);
-      rx = Math.max(3, Math.min(W - 4, rx));
+      rx = Math.max(8, Math.min(W - 9, rx));
+    }
+    // Fords: shallow sandy crossings every ~45 tiles, so the river
+    // is a landmark, not an uncrossable wall splitting the world
+    // (v1.3: at 288 wide a sealed river forced 500-tile detours).
+    for (var fordY = rng.int(24, 48); fordY < H - 8; fordY += rng.int(38, 56)) {
+      for (var fy = fordY; fy < fordY + 3; fy++)
+        for (var fx = riverX[fy] - 3; fx <= riverX[fy] + 2; fx++)
+          if (fx > 0 && fx < W - 1) terrain[fy * W + fx] = T.SAND;
     }
     // Fertile land in moist lowland patches.
     for (i = 0; i < W * H; i++) {
@@ -90,7 +103,7 @@
     for (y = 1; y < H - 1; y++) for (x = 1; x < W - 1; x++) {
       i = y * W + x;
       if (terrain[i] !== T.GRASS && terrain[i] !== T.FERTILE) continue;
-      var density = moist[i] > 0.66 ? 0.55 : moist[i] > 0.58 ? 0.22 : moist[i] > 0.52 ? 0.06 : 0.012;
+      var density = moist[i] > 0.66 ? 0.20 : moist[i] > 0.58 ? 0.085 : moist[i] > 0.52 ? 0.028 : 0.006;
       if (rng.chance(density)) {
         var pine = y < H * 0.35 || elev[i] > 0.72;
         node[i] = pine && rng.chance(0.75) ? N.PINE : N.TREE;
@@ -104,7 +117,7 @@
       for (var c = 0; c < clusters; c++) {
         var cx = rng.int(4, W - 5), cy = rng.int(4, H - 5), size = rng.int(sizeLo, sizeHi);
         for (var s = 0; s < size; s++) {
-          var px = cx + rng.int(-2, 2), py = cy + rng.int(-2, 2);
+          var px = cx + rng.int(-5, 5), py = cy + rng.int(-5, 5);
           if (px < 1 || py < 1 || px >= W - 1 || py >= H - 1) continue;
           var j = py * W + px;
           if (terrain[j] === T.WATER || terrain[j] === T.SAND) continue;
@@ -115,18 +128,18 @@
         }
       }
     }
-    deposit(N.STONE, 14, 3, 7);
-    deposit(N.IRON, 7, 2, 5);
-    deposit(N.GOLD, 4, 2, 4);
+    deposit(N.STONE, 42, 6, 12);
+    deposit(N.IRON, 21, 4, 9);
+    deposit(N.GOLD, 12, 3, 7);
 
     // ---- Starting village clearing + survival guarantee ----
     // Pick a start on open land (not an island / lakeshore trap): score
     // candidates by dry land nearby + flood-fill reachability.
     function landScore(cx, cy) {
       var land = 0, total = 0;
-      for (var yy = cy - 15; yy <= cy + 15; yy++)
-        for (var xx = cx - 15; xx <= cx + 15; xx++) {
-          if (Math.hypot(xx - cx, yy - cy) > 15) continue;
+      for (var yy = cy - 30; yy <= cy + 30; yy += 2)
+        for (var xx = cx - 30; xx <= cx + 30; xx += 2) {
+          if (Math.hypot(xx - cx, yy - cy) > 30) continue;
           total++;
           if (terrain[yy * W + xx] !== T.WATER) land++;
         }
@@ -134,15 +147,15 @@
     }
     var sx = Math.floor(W / 2), sy = Math.floor(H / 2), bestScore = -1;
     for (var cand = 0; cand < 60; cand++) {
-      var cx2 = Math.max(20, Math.min(W - 21, Math.floor(W / 2) + rng.int(-16, 16)));
-      var cy2 = Math.max(20, Math.min(H - 21, Math.floor(H / 2) + rng.int(-16, 16)));
+      var cx2 = Math.max(44, Math.min(W - 45, Math.floor(W / 2) + rng.int(-48, 48)));
+      var cy2 = Math.max(44, Math.min(H - 45, Math.floor(H / 2) + rng.int(-48, 48)));
       var sc2 = landScore(cx2, cy2) - Math.hypot(cx2 - W / 2, cy2 - H / 2) * 0.002;
       if (sc2 > bestScore) { bestScore = sc2; sx = cx2; sy = cy2; }
     }
-    for (y = sy - 8; y <= sy + 8; y++) for (x = sx - 8; x <= sx + 8; x++) {
+    for (y = sy - 32; y <= sy + 32; y++) for (x = sx - 32; x <= sx + 32; x++) {
       i = y * W + x;
       var d = Math.hypot(x - sx, y - sy);
-      if (d <= 7 || Math.max(Math.abs(x - sx), Math.abs(y - sy)) <= 6) {
+      if (d <= 14 || Math.max(Math.abs(x - sx), Math.abs(y - sy)) <= 12) {
         terrain[i] = T.GRASS; node[i] = N.NONE; nodeAmt[i] = 0;
       }
     }
@@ -162,8 +175,8 @@
       for (var yy = cy - r; yy <= cy + r; yy++)
         for (var xx = cx - r; xx <= cx + r; xx++) {
           if (xx < 1 || yy < 1 || xx >= W - 1 || yy >= H - 1) continue;
-          if (Math.hypot(xx - sx, yy - sy) <= 7 ||
-              Math.max(Math.abs(xx - sx), Math.abs(yy - sy)) <= 6) continue; // keep clearing clear
+          if (Math.hypot(xx - sx, yy - sy) <= 14 ||
+              Math.max(Math.abs(xx - sx), Math.abs(yy - sy)) <= 12) continue; // keep clearing clear
           if (Math.hypot(xx - cx, yy - cy) <= r + ((variant[yy * W + xx] % 3) - 1) * 0.4)
             fn(xx, yy, yy * W + xx);
         }
@@ -171,12 +184,12 @@
     var baseAngle = rng.range(0, Math.PI * 2);
     function ensure(minCount, countFn, placeFn) {
       for (var attempt = 0; attempt < 8 && countFn() < minCount; attempt++) {
-        placeFn(baseAngle + attempt * 0.9, 10 + (attempt % 3));
+        placeFn(baseAngle + attempt * 0.9, 20 + (attempt % 3) * 2);
       }
     }
-    ensure(6, function () { return countNear(T.WATER, false, 14); },
+    ensure(24, function () { return countNear(T.WATER, false, 28); },
       function (angle, dist) {
-        placeBlob(angle, dist, 3, function (xx, yy, j) {
+        placeBlob(angle, dist, 6, function (xx, yy, j) {
           terrain[j] = T.WATER; node[j] = N.NONE; nodeAmt[j] = 0;
         });
       });
@@ -187,29 +200,29 @@
           (terrain[i - 1] === T.WATER || terrain[i + 1] === T.WATER ||
            terrain[i - W] === T.WATER || terrain[i + W] === T.WATER)) terrain[i] = T.SAND;
     }
-    ensure(10, function () { return countNear(N.TREE, true, 14) + countNear(N.PINE, true, 14); },
+    ensure(36, function () { return countNear(N.TREE, true, 28) + countNear(N.PINE, true, 28); },
       function (angle, dist) {
-        placeBlob(angle + 2.1, dist, 3, function (xx, yy, j) {
+        placeBlob(angle + 2.1, dist, 6, function (xx, yy, j) {
           if (terrain[j] === T.WATER) terrain[j] = T.GRASS;
           terrain[j] = T.GRASS; node[j] = rng.chance(0.8) ? N.TREE : N.PINE;
           nodeAmt[j] = cfg.NODE_AMOUNT.tree;
         });
       });
-    ensure(8, function () { return countNear(T.FERTILE, false, 14); },
+    ensure(32, function () { return countNear(T.FERTILE, false, 28); },
       function (angle, dist) {
-        placeBlob(angle + 4.2, dist - 1, 3, function (xx, yy, j) {
+        placeBlob(angle + 4.2, dist - 2, 6, function (xx, yy, j) {
           terrain[j] = T.FERTILE; node[j] = N.NONE; nodeAmt[j] = 0;
         });
       });
-    ensure(4, function () { return countNear(N.STONE, true, 14); },
+    ensure(12, function () { return countNear(N.STONE, true, 28); },
       function (angle, dist) {
-        placeBlob(angle + 5.3, dist, 2, function (xx, yy, j) {
+        placeBlob(angle + 5.3, dist, 4, function (xx, yy, j) {
           terrain[j] = T.GRASS; node[j] = N.STONE; nodeAmt[j] = cfg.NODE_AMOUNT.stone;
         });
       });
     // A few decorative trees just outside the clearing, always.
-    for (var k = 0; k < 26; k++) {
-      var a = rng.range(0, Math.PI * 2), dd = rng.range(8.5, 11.5);
+    for (var k = 0; k < 60; k++) {
+      var a = rng.range(0, Math.PI * 2), dd = rng.range(17, 23);
       var tx2 = Math.round(sx + Math.cos(a) * dd), ty2 = Math.round(sy + Math.sin(a) * dd);
       var j2 = ty2 * W + tx2;
       if (terrain[j2] === T.GRASS && node[j2] === N.NONE && rng.chance(0.55)) {
@@ -234,17 +247,17 @@
       return total ? land / total : 0;
     }
     var rivalSites = [];
-    var thresholds = [[34, 28], [31, 25], [27, 22], [23, 19]];
+    var thresholds = [[102, 84], [93, 75], [81, 66], [69, 57]];
     for (var ti = 0; ti < thresholds.length && rivalSites.length < 3; ti++) {
       var cands = [];
-      for (var cy3 = 13; cy3 <= H - 14; cy3 += 2)
-        for (var cx3 = 13; cx3 <= W - 14; cx3 += 2) {
+      for (var cy3 = 27; cy3 <= H - 28; cy3 += 3)
+        for (var cx3 = 27; cx3 <= W - 28; cx3 += 3) {
           if (Math.hypot(cx3 - sx, cy3 - sy) < thresholds[ti][0]) continue;
-          var lf = landFrac(cx3, cy3, 13);
+          var lf = landFrac(cx3, cy3, 26);
           if (lf < 0.70) continue;
           cands.push({ x: cx3, y: cy3,
                        score: lf * 10 + rng.next() * 2.2 -
-                              Math.abs(Math.hypot(cx3 - sx, cy3 - sy) - 46) * 0.012 });
+                              Math.abs(Math.hypot(cx3 - sx, cy3 - sy) - 138) * 0.004 });
         }
       cands.sort(function (a, b) { return b.score - a.score; });
       rivalSites = [];
@@ -257,12 +270,12 @@
       }
     }
     // Last-resort corners (still cleared + guaranteed below).
-    var corners = [[15, 15], [W - 16, 15], [15, H - 16], [W - 16, H - 16]];
+    var corners = [[31, 31], [W - 32, 31], [31, H - 32], [W - 32, H - 32]];
     for (var qi = 0; rivalSites.length < 3 && qi < corners.length; qi++) {
       var q = { x: corners[qi][0], y: corners[qi][1] };
-      if (Math.hypot(q.x - sx, q.y - sy) > 20 &&
+      if (Math.hypot(q.x - sx, q.y - sy) > 60 &&
           rivalSites.every(function (r) {
-            return Math.hypot(q.x - r.x, q.y - r.y) > 18;
+            return Math.hypot(q.x - r.x, q.y - r.y) > 54;
           })) rivalSites.push(q);
     }
     function countNearSite(site, kind, isNode, radius) {
@@ -282,9 +295,9 @@
         for (var xx = cx - r; xx <= cx + r; xx++) {
           if (xx < 1 || yy < 1 || xx >= W - 1 || yy >= H - 1) continue;
           // Never eat into any village clearing (player or rival).
-          if (Math.max(Math.abs(xx - sx), Math.abs(yy - sy)) <= 6) continue;
+          if (Math.max(Math.abs(xx - sx), Math.abs(yy - sy)) <= 12) continue;
           var inClearing = rivalSites.some(function (r2) {
-            return Math.max(Math.abs(xx - r2.x), Math.abs(yy - r2.y)) <= 6;
+            return Math.max(Math.abs(xx - r2.x), Math.abs(yy - r2.y)) <= 10;
           });
           if (inClearing) continue;
           if (Math.hypot(xx - cx, yy - cy) <= r + ((variant[yy * W + xx] % 3) - 1) * 0.4)
@@ -292,44 +305,44 @@
         }
     }
     rivalSites.forEach(function (site, siteI) {
-      for (var y2 = site.y - 7; y2 <= site.y + 7; y2++)
-        for (var x2 = site.x - 7; x2 <= site.x + 7; x2++) {
+      for (var y2 = site.y - 14; y2 <= site.y + 14; y2++)
+        for (var x2 = site.x - 14; x2 <= site.x + 14; x2++) {
           var j = y2 * W + x2;
-          if (Math.hypot(x2 - site.x, y2 - site.y) <= 6.5 ||
-              Math.max(Math.abs(x2 - site.x), Math.abs(y2 - site.y)) <= 5) {
+          if (Math.hypot(x2 - site.x, y2 - site.y) <= 13 ||
+              Math.max(Math.abs(x2 - site.x), Math.abs(y2 - site.y)) <= 10) {
             terrain[j] = T.GRASS; node[j] = N.NONE; nodeAmt[j] = 0;
           }
         }
       var a0 = rng.range(0, Math.PI * 2) + siteI * 2.1;
       function ensureSite(minCount, countFn, placeFn) {
         for (var attempt = 0; attempt < 8 && countFn() < minCount; attempt++)
-          placeFn(a0 + attempt * 0.95, 9 + (attempt % 3));
+          placeFn(a0 + attempt * 0.95, 18 + (attempt % 3) * 2);
       }
-      ensureSite(5, function () { return countNearSite(site, T.WATER, false, 14); },
+      ensureSite(20, function () { return countNearSite(site, T.WATER, false, 28); },
         function (angle, dist) {
-          siteBlob(site, angle, dist, 3, function (xx, yy, j) {
+          siteBlob(site, angle, dist, 6, function (xx, yy, j) {
             terrain[j] = T.WATER; node[j] = N.NONE; nodeAmt[j] = 0;
           });
         });
-      ensureSite(9, function () {
-        return countNearSite(site, N.TREE, true, 14) +
-               countNearSite(site, N.PINE, true, 14);
+      ensureSite(32, function () {
+        return countNearSite(site, N.TREE, true, 28) +
+               countNearSite(site, N.PINE, true, 28);
       }, function (angle, dist) {
-        siteBlob(site, angle + 2.0, dist, 3, function (xx, yy, j) {
+        siteBlob(site, angle + 2.0, dist, 6, function (xx, yy, j) {
           terrain[j] = T.GRASS;
           node[j] = rng.chance(0.8) ? N.TREE : N.PINE;
           nodeAmt[j] = cfg.NODE_AMOUNT.tree;
         });
       });
-      ensureSite(7, function () { return countNearSite(site, T.FERTILE, false, 14); },
+      ensureSite(28, function () { return countNearSite(site, T.FERTILE, false, 28); },
         function (angle, dist) {
-          siteBlob(site, angle + 4.1, dist - 1, 3, function (xx, yy, j) {
+          siteBlob(site, angle + 4.1, dist - 2, 6, function (xx, yy, j) {
             terrain[j] = T.FERTILE; node[j] = N.NONE; nodeAmt[j] = 0;
           });
         });
-      ensureSite(3, function () { return countNearSite(site, N.STONE, true, 14); },
+      ensureSite(10, function () { return countNearSite(site, N.STONE, true, 28); },
         function (angle, dist) {
-          siteBlob(site, angle + 5.2, dist, 2, function (xx, yy, j) {
+          siteBlob(site, angle + 5.2, dist, 4, function (xx, yy, j) {
             terrain[j] = T.GRASS; node[j] = N.STONE;
             nodeAmt[j] = cfg.NODE_AMOUNT.stone;
           });

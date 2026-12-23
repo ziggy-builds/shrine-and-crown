@@ -307,8 +307,8 @@ for (const seed of ['11', '222', '3333', '44444', '555555']) {
         // Stage 4: event prayers make 'going' at the boundary normal;
         // only a card stuck open would be a deadlock. s.day >= 4,
         'resolved ' + s.prayer.resolved + ', day ' + s.day);
-  check('version marker is v1.2 Buildings',
-        SC.VERSION === 'SHRINE & CROWN — Stage 6 · v1.2 Buildings', SC.VERSION);
+  check('version marker is v1.3 Scale',
+        SC.VERSION === 'SHRINE & CROWN — Stage 6 · v1.3 Scale', SC.VERSION);
 }
 
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);

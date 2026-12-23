@@ -428,9 +428,8 @@
     var cap = caps(state);
     var underConstruction = state.buildings.some(function (b) { return !b.done; });
     var foodFrac = stockFrac(state, 'food');
-    var exploredFrac = 0;
-    for (var i = 0; i < state.explored.length; i++) exploredFrac += state.explored[i];
-    exploredFrac /= state.explored.length;
+    var exploredFrac = Math.min(1, (state.exploredCount || 0) /
+      (state.explored.length / (SC.scaleOf(state) === 2 ? 9 : 1)));
 
     var need = {};
     var unrest = state.village ? state.village.unrest : 0;

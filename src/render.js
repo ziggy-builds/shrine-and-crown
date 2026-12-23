@@ -8,14 +8,22 @@
   var CFG = SC.CFG, T = SC.T, N = SC.N;
 
   var images = {};
+  // v1.3 realistic proportions, width in tiles (height follows
+  // image aspect); anchor = bottom centre. Measured: a person is
+  // ~1.08 tiles tall (68px of the 96px frame at 1.52-tile draw),
+  // a house ~3.66 tiles with its door ~1.0 tile (person ≈ door),
+  // town hall ~5.0, trees 2.8-3.2 (taller than houses' eaves,
+  // shorter than the town hall). Legacy 96x96 saves draw at 0.55x
+  // so old villages keep their geometry.
   var SPRITE_DRAW = {
-    // width in tiles (height follows image aspect); anchor = bottom centre
-    townhall: 3.6, house: 2.5, house2: 2.5, shrine: 2.45, farm: 3.3,
-    watchtower: 2.0, granary: 2.3, sawmill: 3.1, smithy: 2.5,
-    market: 3.2, tavern: 3.1, barracks: 3.1, well: 1.9, library: 2.4,
-    tree: 1.7, tree2: 1.65, pine: 1.45,
-    rock: 1.35, iron: 1.35, gold: 1.35
+    townhall: 5.4, house: 3.55, house2: 3.55, shrine: 3.8, farm: 6.4,
+    watchtower: 2.6, granary: 3.5, sawmill: 5.2, smithy: 3.2,
+    market: 5.4, tavern: 5.2, barracks: 5.2, well: 2.2, library: 3.6,
+    tree: 2.35, tree2: 2.2, pine: 2.0,
+    rock: 2.2, iron: 2.2, gold: 2.2
   };
+  var PERSON_DRAW = 1.52, KING_DRAW = 1.62;
+  var drawScale = 1; // set per render() from the world's scale
   // v1.1 animated character sheets (KayKit, CC0 — see CREDITS.md).
   // 8 frames per row; row order fixed by blender/make_characters.py.
   var SHEETS = {
@@ -204,7 +212,7 @@
   function drawSprite(ctx, name, cx, baseY, tilePx) {
     var img = images[name];
     if (!img || !img.naturalWidth) return;
-    var w = (SPRITE_DRAW[name] || 1) * tilePx;
+    var w = (SPRITE_DRAW[name] || 1) * tilePx * drawScale;
     var h = w * img.naturalHeight / img.naturalWidth;
     ctx.drawImage(img, cx - w / 2, baseY - h, w, h);
   }
@@ -216,7 +224,7 @@
     var rows = Object.keys(SHEETS[a.sheet]).length;
     var fh = (img.naturalHeight || img.height) / rows;
     var frame = frameIndex(a.anim, clock, ((p.id || 0) % 13) / 13);
-    var w = tilePx * (p.isKing || p.isRuler ? 1.92 : 1.72);
+    var w = tilePx * (p.isKing || p.isRuler ? KING_DRAW : PERSON_DRAW);
     // baseY is the ground point: the measured feet row lands
     // exactly on it, at any zoom or child scale.
     var destY = baseY - baselineFor(a.sheet, a.anim) / 96 * w;
@@ -278,6 +286,43 @@
     ctx.fill();
   }
 
+  // Cached 1px-per-tile base map (terrain+nodes+fog) for the
+  // whole-region zoom and the minimap: drawing 83k tiles per
+  // frame at tilePx<6 would crawl. Rebuilt when fog lifts or
+  // every 2s (node depletion).
+  var baseCache = { canvas: null, explored: -1, at: 0, map: null };
+  var BASE_RGB = [[93,162,68],[76,138,56],[53,116,184],[217,194,132]];
+  function baseMap(state, nowMs) {
+    var m = state.map;
+    if (baseCache.map === m && baseCache.canvas &&
+        baseCache.explored === state.exploredCount &&
+        nowMs - baseCache.at < 2000) return baseCache.canvas;
+    var cv = baseCache.canvas;
+    if (!cv || cv.width !== m.w || cv.height !== m.h) {
+      cv = document.createElement('canvas');
+      cv.width = m.w; cv.height = m.h;
+      baseCache.canvas = cv;
+    }
+    var bctx = cv.getContext('2d');
+    var img = bctx.createImageData(m.w, m.h), px = img.data;
+    for (var i = 0; i < m.w * m.h; i++) {
+      var o = i * 4;
+      if (!state.explored[i]) { px[o] = 13; px[o+1] = 20; px[o+2] = 32; }
+      else if (m.node[i] === N.TREE || m.node[i] === N.PINE) {
+        px[o] = 46; px[o+1] = 107; px[o+2] = 38;
+      } else if (m.node[i] !== N.NONE) {
+        px[o] = 139; px[o+1] = 144; px[o+2] = 150;
+      } else {
+        var c = BASE_RGB[m.terrain[i]] || BASE_RGB[0];
+        px[o] = c[0]; px[o+1] = c[1]; px[o+2] = c[2];
+      }
+      px[o+3] = 255;
+    }
+    bctx.putImageData(img, 0, 0);
+    baseCache.explored = state.exploredCount;
+    baseCache.at = nowMs; baseCache.map = m;
+    return cv;
+  }
   var animClock = 0, lastSimTime = null, lastNowMs = null;
   function render(ctx, view, state, cam, selected, nowMs) {
     // Animation clock: follows sim time (pause freezes frames) but is
@@ -291,6 +336,8 @@
     lastSimTime = state.time; lastNowMs = nowMs;
     var m = state.map, TILE = CFG.TILE;
     var zoom = cam.zoom, tilePx = TILE * zoom;
+    drawScale = SC.scaleOf(state) === 1 ? 0.55 : 1;
+    var lowZoom = tilePx < 6;
     ctx.fillStyle = '#0d1420';
     ctx.fillRect(0, 0, view.w, view.h);
     var x0 = Math.max(0, Math.floor((cam.x - view.w / 2 / zoom) / TILE) - 1);
@@ -302,7 +349,14 @@
     var time = nowMs / 1000;
 
     // ---- terrain ----
-    for (var ty = y0; ty <= y1; ty++) for (var tx = x0; tx <= x1; tx++) {
+    if (lowZoom) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(baseMap(state, nowMs), sx(0), sy(0),
+                    m.w * tilePx, m.h * tilePx);
+      ctx.imageSmoothingEnabled = true;
+    }
+    for (var ty = y0; !lowZoom && ty <= y1; ty++)
+    for (var tx = x0; tx <= x1; tx++) {
       var i = ty * m.w + tx;
       if (!state.explored[i]) continue;
       var px = sx(tx * TILE), py = sy(ty * TILE);
@@ -395,7 +449,7 @@
     // Dirt streets the planner sites buildings against: plaza in front
     // of each town hall, main street south, cross street, plus a worn
     // door path from every building toward its street.
-    if (SC.ai && SC.ai.villageLayout && tilePx > 10) {
+    if (SC.ai && SC.ai.villageLayout && tilePx > 10 && !lowZoom) {
       for (var vi = 0; vi <= (state.rivals || []).length; vi++) {
         var layout = SC.ai.villageLayout(state, vi);
         var drawStreetTile = function (tx2, ty2, plazaTile) {
@@ -424,7 +478,7 @@
         SC.buildings.list(state, vi).forEach(function (b) {
           if (b.type === 'farm') return;
           var doorX = b.x + Math.floor(b.w / 2);
-          for (var step = 0; step < 2; step++) {
+          for (var step = 0; step < 2 * (SC.scaleOf(state)); step++) {
             var dty = b.y + b.h + step;
             if (doorX < x0 || doorX > x1 || dty < y0 || dty > y1) continue;
             var di2 = dty * m.w + doorX;
@@ -448,7 +502,8 @@
 
     // ---- world objects, sorted by base Y (painter's algorithm) ----
     var drawables = [];
-    for (var ny = y0; ny <= y1; ny++) for (var nx = x0; nx <= x1; nx++) {
+    for (var ny = y0; !lowZoom && ny <= y1; ny++)
+    for (var nx = x0; nx <= x1; nx++) {
       var ni = ny * m.w + nx;
       if (!state.explored[ni] || m.node[ni] === N.NONE) continue;
       var name = m.node[ni] === N.TREE ? (m.variant[ni] % 3 === 0 ? 'tree2' : 'tree')
@@ -495,14 +550,14 @@
         var cx = sx((d.tx + 0.5) * TILE), baseY = sy(d.baseY);
         if (workedNodes[d.tx + ',' + d.ty] && animDt > 0)
           cx += Math.sin(animClock * 26 + d.tx) * tilePx * 0.022;
-        shadow(ctx, cx, baseY - tilePx * 0.06, tilePx * 0.34);
+        shadow(ctx, cx, baseY - tilePx * 0.06, tilePx * 0.55 * drawScale);
         drawSprite(ctx, d.name, cx, baseY, tilePx);
       } else if (d.kind === 'grave') {
         var gx = sx((d.g.x + 0.5) * TILE), gy = sy((d.g.y + 0.85) * TILE);
         shadow(ctx, gx, gy, tilePx * 0.18);
         ctx.fillStyle = '#aeb6c2';
-        ctx.fillRect(gx - 2, gy - tilePx * 0.42, 4, tilePx * 0.42);
-        ctx.fillRect(gx - tilePx * 0.14, gy - tilePx * 0.34, tilePx * 0.28, 3.5);
+        ctx.fillRect(gx - 3, gy - tilePx * 0.62, 6, tilePx * 0.62);
+        ctx.fillRect(gx - tilePx * 0.2, gy - tilePx * 0.5, tilePx * 0.4, 5);
         ctx.fillStyle = 'rgba(90,70,50,0.8)';
         ctx.beginPath();
         ctx.ellipse(gx, gy - 1, tilePx * 0.2, tilePx * 0.07, 0, 0, Math.PI * 2);
@@ -535,14 +590,14 @@
           if (b.type === 'shrine' && state.prayer &&
               state.prayer.phase !== 'none') {
             var pulse = 0.55 + 0.25 * Math.sin((nowMs || 0) / 280);
-            var grad = ctx.createRadialGradient(bcx, bbase - tilePx * 0.8, 4,
-                                                bcx, bbase - tilePx * 0.8,
-                                                tilePx * 2.1);
+            var grad = ctx.createRadialGradient(bcx, bbase - tilePx * 1.6, 4,
+                                                bcx, bbase - tilePx * 1.6,
+                                                tilePx * 3.2);
             grad.addColorStop(0, 'rgba(255,220,120,' + pulse.toFixed(2) + ')');
             grad.addColorStop(1, 'rgba(255,220,120,0)');
             ctx.fillStyle = grad;
             ctx.beginPath();
-            ctx.arc(bcx, bbase - tilePx * 0.8, tilePx * 2.1, 0, Math.PI * 2);
+            ctx.arc(bcx, bbase - tilePx * 1.6, tilePx * 3.2, 0, Math.PI * 2);
             ctx.fill();
           }
           var bSprite = b.type === 'house' && ((b.x * 3 + b.y) % 2 === 0)
@@ -554,9 +609,9 @@
             ctx.lineWidth = Math.max(1, tilePx * 0.04);
             ctx.beginPath();
             for (var cr = 0; cr < 7; cr++) {
-              var crx = bcx + (cr - 3) * tilePx * 0.38 +
+              var crx = bcx + (cr - 3) * tilePx * 0.75 +
                         Math.sin(animClock * 2.2 + cr * 1.3 + b.x) * tilePx * 0.03;
-              var cry = bbase - tilePx * (0.25 + (cr % 3) * 0.16);
+              var cry = bbase - tilePx * (0.4 + (cr % 3) * 0.3);
               ctx.moveTo(crx, cry);
               ctx.lineTo(crx + Math.sin(animClock * 2.2 + cr) * 2,
                          cry - tilePx * 0.2);
@@ -566,36 +621,36 @@
           if (b.burningUntil && state.time < b.burningUntil) {
             // Stage 4 fire: glow + flames.
             var flick = 0.6 + 0.4 * Math.sin((nowMs || 0) / 90);
-            var fgrad = ctx.createRadialGradient(bcx, bbase - tilePx * 0.7, 4,
-                                                 bcx, bbase - tilePx * 0.7,
-                                                 tilePx * 1.9);
+            var fgrad = ctx.createRadialGradient(bcx, bbase - tilePx * 1.4, 4,
+                                                 bcx, bbase - tilePx * 1.4,
+                                                 tilePx * 2.8);
             fgrad.addColorStop(0, 'rgba(255,150,50,' + (0.55 * flick).toFixed(2) + ')');
             fgrad.addColorStop(1, 'rgba(255,80,20,0)');
             ctx.fillStyle = fgrad;
             ctx.beginPath();
-            ctx.arc(bcx, bbase - tilePx * 0.7, tilePx * 1.9, 0, Math.PI * 2);
+            ctx.arc(bcx, bbase - tilePx * 1.4, tilePx * 2.8, 0, Math.PI * 2);
             ctx.fill();
             ctx.font = Math.round(tilePx * 0.8) + 'px system-ui, sans-serif';
             ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-            ctx.fillText('🔥', bcx, bbase - tilePx * 1.15);
+            ctx.fillText('🔥', bcx, bbase - tilePx * 2.2);
           } else if (b.hp !== undefined && b.hp < 70) {
             ctx.font = '14px system-ui, sans-serif';
             ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-            ctx.fillText('💔', bcx + tilePx * 0.55, bbase - tilePx * 1.3);
+            ctx.fillText('💔', bcx + tilePx * 0.8, bbase - tilePx * 2.4);
           }
         }
         if (b.owner) {
           // Banner pole in the village colour — neighbours read at a glance.
           var poleX = bcx + tilePx * b.w * 0.34;
-          var poleTop = bbase - tilePx * (b.type === 'townhall' ? 2.5 : 1.9);
+          var poleTop = bbase - tilePx * (b.type === 'townhall' ? 5.1 : 3.7) * drawScale;
           ctx.strokeStyle = '#5a4028'; ctx.lineWidth = Math.max(2, tilePx * 0.06);
           ctx.beginPath(); ctx.moveTo(poleX, bbase - tilePx * 0.1);
           ctx.lineTo(poleX, poleTop); ctx.stroke();
           ctx.fillStyle = b.color || '#c9403d';
           ctx.beginPath();
           ctx.moveTo(poleX, poleTop);
-          ctx.lineTo(poleX + tilePx * 0.72, poleTop + tilePx * 0.17);
-          ctx.lineTo(poleX, poleTop + tilePx * 0.36);
+          ctx.lineTo(poleX + tilePx * 1.0, poleTop + tilePx * 0.24);
+          ctx.lineTo(poleX, poleTop + tilePx * 0.5);
           ctx.closePath(); ctx.fill();
           ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 1; ctx.stroke();
           if (b.type === 'townhall' && tilePx >= 10) { // village names survive zoom-out
@@ -613,14 +668,14 @@
             }
           }
         }
-        if (!b.owner && b.type === 'townhall' && tilePx < 30) {
+        if (!b.owner && b.type === 'townhall' && tilePx < 26) {
           ctx.font = 'bold 12px system-ui, sans-serif';
           ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
           var tw3 = ctx.measureText('Your village').width;
           ctx.fillStyle = 'rgba(0,0,0,0.6)';
-          ctx.fillRect(bcx - tw3 / 2 - 5, bbase - tilePx * 2.2 - 16, tw3 + 10, 16);
+          ctx.fillRect(bcx - tw3 / 2 - 5, bbase - tilePx * 5.2 * drawScale - 16, tw3 + 10, 16);
           ctx.fillStyle = '#ffd34d';
-          ctx.fillText('Your village', bcx, bbase - tilePx * 2.2);
+          ctx.fillText('Your village', bcx, bbase - tilePx * 5.2 * drawScale);
         }
         if (CFG.NEW_BUILDINGS.indexOf(b.type) >= 0 && tilePx >= 20) {
           // v1.2 buildings carry a small name chip so their purpose
@@ -629,7 +684,7 @@
           ctx.font = 'bold 11px system-ui, sans-serif';
           ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
           var btw = ctx.measureText(blabel).width;
-          var bly = bbase - tilePx * (b.type === 'well' ? 1.55 : 2.05);
+          var bly = bbase - tilePx * (b.type === 'well' ? 2.6 : 4.1) * drawScale;
           ctx.fillStyle = 'rgba(0,0,0,0.62)';
           ctx.fillRect(bcx - btw / 2 - 5, bly - 15, btw + 10, 16);
           ctx.fillStyle = '#ffe9a8';
@@ -678,11 +733,11 @@
           if (played.anim === 'chop' || played.anim === 'mine' ||
               played.anim === 'harvest' || played.anim === 'build' ||
               played.anim === 'fight')
-            spawnParticles(played.anim, p.x + flip * 13, p.y - 6, animDt, rateMul);
+            spawnParticles(played.anim, p.x + flip * 18, p.y - 8, animDt, rateMul);
           else if ((played.anim === 'walk' || played.anim === 'carry') && p.moving)
-            spawnParticles(played.anim, p.x, p.y + 7, animDt, rateMul);
+            spawnParticles(played.anim, p.x, p.y + 8, animDt, rateMul);
         }
-        var topY = pbase - personTile * (p.isKing || p.isRuler ? 1.46 : 1.30);
+        var topY = pbase - personTile * (p.isKing || p.isRuler ? 1.30 : 1.16);
         // Stage 2 state icons: praying king, resting/celebrating peasants.
         var stateIcon = d.party ? (d.party.kind === 'caravan' ? '🐴' : '⚔️')
           : d.rivalAgent && p.isRuler ? '👑'
@@ -696,7 +751,7 @@
           : !p.isKing && p.job === 'Celebrating' ? '🎉'
           : !p.isKing && p.job === 'Resting' ? '💤'
           : p.isKing && p.job === 'Napping' ? '💤' : null;
-        if (stateIcon && tilePx >= 22) {
+        if (stateIcon && tilePx >= 20) {
           ctx.font = '15px system-ui, sans-serif';
           ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
           ctx.fillText(stateIcon, pcx + tilePx * 0.42, topY + 4);
@@ -729,8 +784,8 @@
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           ctx.fillText(letters[p.carry.res], pcx + tilePx * 0.34, topY + 8.5);
         }
-        if (p.name && !d.party &&
-            ((tilePx >= 26 && !isChild) || tilePx >= 40 || p.isKing ||
+        if (p.name && !d.party && tilePx >= 10 &&
+            ((tilePx >= 24 && !isChild) || tilePx >= 36 || p.isKing ||
              (d.rivalAgent && p.isRuler) ||
              (selected && selected.kind === 'person' && selected.id === p.id))) {
           ctx.font = (p.isKing ? 'bold ' : '') + '11px system-ui, sans-serif';
@@ -749,6 +804,7 @@
     stepParticles(ctx, sx, sy, zoom, animDt);
 
     // ---- fog (single-path fills so overlapping edges don't stack alpha) ----
+    if (!lowZoom) {
     ctx.fillStyle = 'rgba(8,14,26,0.40)';
     ctx.beginPath();
     for (var fy = y0; fy <= y1; fy++) for (var fx = x0; fx <= x1; fx++) {
@@ -769,6 +825,7 @@
       var fi3 = fy3 * m.w + fx3;
       if (!state.explored[fi3] && m.variant[fi3] % 11 === 0)
         ctx.fillRect(sx(fx3 * TILE) + tilePx * 0.4, sy(fy3 * TILE) + tilePx * 0.35, 1.6, 1.6);
+    }
     }
 
     // ---- day / night tint (subtle) ----
@@ -798,13 +855,9 @@
     var m = state.map, cell = size / m.w;
     ctx.fillStyle = '#0d1420';
     ctx.fillRect(0, 0, size, size);
-    for (var y = 0; y < m.h; y++) for (var x = 0; x < m.w; x++) {
-      var i = y * m.w + x;
-      if (!state.explored[i]) continue;
-      ctx.fillStyle = m.node[i] === N.TREE || m.node[i] === N.PINE ? '#2e6b26'
-                    : m.node[i] !== N.NONE ? '#8b9096' : MM_COLORS[m.terrain[i]];
-      ctx.fillRect(x * cell, y * cell, cell + 0.5, cell + 0.5);
-    }
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(baseMap(state, Date.now()), 0, 0, size, size);
+    ctx.imageSmoothingEnabled = true;
     // village + people
     var s = m.start;
     ctx.fillStyle = '#ffd34d';
@@ -848,5 +901,7 @@
                 frameIndex: frameIndex, SHEETS: SHEETS, ANIM_FPS: ANIM_FPS,
                 BASELINES: BASELINES, baselineFor: baselineFor,
                 PERSON_SHADOW: PERSON_SHADOW,
-                personShadow: personShadow };
+                personShadow: personShadow,
+                SPRITE_DRAW: SPRITE_DRAW, PERSON_DRAW: PERSON_DRAW,
+                KING_DRAW: KING_DRAW };
 })();

@@ -37,13 +37,13 @@ for (let seed = 1; seed <= 60; seed++) {
     }
     return n;
   };
-  const water = count(T.WATER, false, 14);
-  const forest = count(N.TREE, true, 14) + count(N.PINE, true, 14);
-  const fertile = count(T.FERTILE, false, 14);
-  const stone = count(N.STONE, true, 14);
+  const water = count(T.WATER, false, 28);
+  const forest = count(N.TREE, true, 28) + count(N.PINE, true, 28);
+  const fertile = count(T.FERTILE, false, 28);
+  const stone = count(N.STONE, true, 28);
   // clearing must be buildable grass
   let clearingOk = true;
-  for (let y = sy - 5; y <= sy + 5; y++) for (let x = sx - 5; x <= sx + 5; x++) {
+  for (let y = sy - 10; y <= sy + 10; y++) for (let x = sx - 10; x <= sx + 10; x++) {
     const i = y * map.w + x;
     if (map.terrain[i] === T.WATER) clearingOk = false;
   }
@@ -53,11 +53,11 @@ for (let seed = 1; seed <= 60; seed++) {
     if (map.node[i] === N.IRON) iron++;
     if (map.node[i] === N.GOLD) gold++;
   }
-  const ok = water >= 4 && forest >= 8 && fertile >= 6 && stone >= 3 &&
+  const ok = water >= 16 && forest >= 24 && fertile >= 20 && stone >= 8 &&
              clearingOk && iron >= 3 && gold >= 2;
   if (!ok) badSeeds.push({ seed, water, forest, fertile, stone, iron, gold, clearingOk });
 }
-check('all 60 seeds: water+forest+fertile+stone within 14 tiles, iron/gold on map',
+check('all 60 seeds: water+forest+fertile+stone within 28 tiles (v1.3 scale), iron/gold on map',
       badSeeds.length === 0, JSON.stringify(badSeeds.slice(0, 3)));
 
 // Same seed -> same map (reproducible worlds)
@@ -116,7 +116,7 @@ for (const seed of ['11', '222', '3333', '44444', '555555']) {
   check(`seed ${seed}: no NaN / taskless peasants`, stuck.length === 0,
         JSON.stringify(stuck.map(p => p.name)));
   const explored = s.explored.reduce((a, b) => a + b, 0);
-  check(`seed ${seed}: fog pushed back (${explored} tiles explored)`, explored > 400);
+  check(`seed ${seed}: fog pushed back (${explored} tiles explored)`, explored > 1600);
   console.log(`  seed ${seed}: day ${s.day}, stock f${Math.floor(s.stock.food)} ` +
     `w${Math.floor(s.stock.wood)} s${Math.floor(s.stock.stone)} ` +
     `(started f${startStock.food} w${startStock.wood} s${startStock.stone}), ` +

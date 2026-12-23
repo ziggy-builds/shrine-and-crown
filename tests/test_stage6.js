@@ -49,7 +49,7 @@ function metrics(s) {
 }
 
 console.log('— version + research catalogue —');
-ok(SC.VERSION === 'SHRINE & CROWN — Stage 6 · v1.2 Buildings', 'version marker v1.2 Buildings', SC.VERSION);
+ok(SC.VERSION === 'SHRINE & CROWN — Stage 6 · v1.3 Scale', 'version marker v1.3 Scale', SC.VERSION);
 ok(SC.research.TECH_IDS.length === 8, 'eight technologies');
 ok(SC.king.DECREES.research, 'research decree exists');
 

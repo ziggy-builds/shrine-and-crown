@@ -141,8 +141,9 @@
   function addRivalBuilding(state, idx, type, x, y) {
     var def = CFG.BUILDINGS[type];
     var r = rival(state, idx);
+    var fp = SC.footprint(state, type);
     var b = { id: state.nextId++, type: type, name: def.name, x: x, y: y,
-              w: def.w, h: def.h, done: true,
+              w: fp.w, h: fp.h, done: true,
               hp: (SC.research && SC.research.has(state, 'masonry', idx)) ? 130 : 100,
               burningUntil: 0,
               progress: def.buildSeconds, buildSeconds: def.buildSeconds,
@@ -171,9 +172,9 @@
       var planned = SC.ai.planSite(state, idx, type);
       if (planned) return planned;
     }
-    var def = CFG.BUILDINGS[type], c = centerOf(state, idx);
+    var def = SC.footprint(state, type), c = centerOf(state, idx);
     var best = null, bestScore = -1e9;
-    for (var r = 3; r <= 11; r++)
+    for (var r = 6; r <= 22; r++)
       for (var y = c.y - r; y <= c.y + r; y++)
         for (var x = c.x - r; x <= c.x + r; x++) {
           if (Math.max(Math.abs(x - c.x), Math.abs(y - c.y)) !== r) continue;
@@ -184,7 +185,7 @@
               if (state.map.terrain[yy * state.map.w + xx] === SC.T.FERTILE) fertile++;
           var score = -r * 3 + state.rng.next() * 3 +
             (type === 'farm' ? fertile * 6 : 0);
-          if (type === 'farm' && fertile < 2) score -= 40;
+          if (type === 'farm' && fertile < 8) score -= 40;
           if (score > bestScore) { bestScore = score; best = { x: x, y: y }; }
         }
     return best;
@@ -209,8 +210,8 @@
       ruler.age = 25 + rng.int(0, 18);
       // Local deposits shape what they can mine/trade.
       var ironNear = 0, goldNear = 0, m = state.map;
-      for (var y = site.y - 16; y <= site.y + 16; y++)
-        for (var x = site.x - 16; x <= site.x + 16; x++) {
+      for (var y = site.y - 32; y <= site.y + 32; y++)
+        for (var x = site.x - 32; x <= site.x + 32; x++) {
           if (x < 0 || y < 0 || x >= m.w || y >= m.h) continue;
           var nd = m.node[y * m.w + x];
           if (nd === SC.N.IRON) ironNear++;
@@ -231,22 +232,22 @@
       };
       state.rivals.push(r);
       // Starting village, mirroring the player's shape.
-      addRivalBuilding(state, idx, 'townhall', site.x - 1, site.y - 3);
-      addRivalBuilding(state, idx, 'shrine', site.x + 3, site.y - 3);
-      addRivalBuilding(state, idx, 'house', site.x - 5, site.y - 1);
-      addRivalBuilding(state, idx, 'house', site.x + 4, site.y + 1);
-      addRivalBuilding(state, idx, 'house', site.x - 4, site.y + 3);
+      addRivalBuilding(state, idx, 'townhall', site.x - 3, site.y - 6);
+      addRivalBuilding(state, idx, 'shrine', site.x + 4, site.y - 6);
+      addRivalBuilding(state, idx, 'house', site.x - 8, site.y - 2);
+      addRivalBuilding(state, idx, 'house', site.x + 6, site.y + 3);
+      addRivalBuilding(state, idx, 'house', site.x - 7, site.y + 5);
       var farmSite = findRivalSite(state, idx, 'farm');
       if (farmSite) addRivalBuilding(state, idx, 'farm', farmSite.x, farmSite.y);
       // Visible villagers + the ruler at the town hall.
       for (var a = 0; a < CFG.RIVALS.AGENTS_PER_VILLAGE; a++) {
-        var c = tileCenter(site.x + rng.int(-4, 4), site.y + rng.int(-2, 4));
+        var c = tileCenter(site.x + rng.int(-8, 8), site.y + rng.int(-4, 8));
         r.agents.push({ id: state.nextId++, name: SC.names.peasant(rng, []),
           owner: idx, color: r.color, sprite: 'peasant' + (1 + (a % 3)),
           x: c.x, y: c.y, tx: c.x, ty: c.y, waitT: rng.range(0, 4),
           bob: rng.range(0, 6.28), facing: 1, moving: false, isRuler: false });
       }
-      var rc = tileCenter(site.x + 1, site.y - 1);
+      var rc = tileCenter(site.x + 2, site.y - 2);
       r.agents.push({ id: state.nextId++, name: ruler.name, owner: idx,
         color: r.color, sprite: 'king', x: rc.x, y: rc.y, tx: rc.x, ty: rc.y,
         waitT: 2, bob: 0, facing: 1, moving: false, isRuler: true });
@@ -278,7 +279,7 @@
           if (hasTraits(t, 'greedy')) base -= 4;
           if (hasTraits(t, 'paranoid')) base -= 5;
         });
-        if (distance(state, i, j) < 38) base -= 5; // close borders rub
+        if (distance(state, i, j) < 76) base -= 5; // close borders rub
         relations[i][j] = relations[j][i] = clamp(base, -45, 45);
       }
     SC.economy.rebuildBlocked(state);
@@ -289,8 +290,8 @@
   function directionHint(state, idx) {
     var c = centerOf(state, idx), s = state.map.start;
     var dx = c.x - s.x, dy = c.y - s.y;
-    var ns = dy < -6 ? 'north' : dy > 6 ? 'south' : '';
-    var ew = dx < -6 ? 'west' : dx > 6 ? 'east' : '';
+    var ns = dy < -12 ? 'north' : dy > 12 ? 'south' : '';
+    var ew = dx < -12 ? 'west' : dx > 12 ? 'east' : '';
     return (ns + ew) || 'nearby';
   }
   function discoverRival(state, rivalIndex, how) {
@@ -300,11 +301,16 @@
     r.discoveredDay = state.day;
     // Scouts/caravans report the village: lift fog around it.
     var m = state.map;
-    for (var yy = r.y - 9; yy <= r.y + 9; yy++)
-      for (var xx = r.x - 9; xx <= r.x + 9; xx++) {
+    for (var yy = r.y - 18; yy <= r.y + 18; yy++)
+      for (var xx = r.x - 18; xx <= r.x + 18; xx++) {
         if (xx < 0 || yy < 0 || xx >= m.w || yy >= m.h) continue;
-        if (Math.hypot(xx - r.x, yy - r.y) <= 9.5)
-          state.explored[yy * m.w + xx] = 1;
+        if (Math.hypot(xx - r.x, yy - r.y) <= 19) {
+          var ei = yy * m.w + xx;
+          if (!state.explored[ei]) {
+            state.explored[ei] = 1;
+            state.exploredCount = (state.exploredCount || 0) + 1;
+          }
+        }
       }
     r.lastAction = 'First contact with your village.';
     var msg = '🧭 First contact: ' + r.name + ' (' + r.colorName +
@@ -321,15 +327,15 @@
     state.rivals.forEach(function (r, i) {
       if (r.discovered) return;
       var m = state.map, seen = false;
-      for (var y = r.y - 7; y <= r.y + 7 && !seen; y++)
-        for (var x = r.x - 7; x <= r.x + 7; x++) {
+      for (var y = r.y - 14; y <= r.y + 14 && !seen; y++)
+        for (var x = r.x - 14; x <= r.x + 14; x++) {
           if (x < 0 || y < 0 || x >= m.w || y >= m.h) continue;
-          if (Math.hypot(x - r.x, y - r.y) <= 7.5 &&
+          if (Math.hypot(x - r.x, y - r.y) <= 15 &&
               state.explored[y * m.w + x]) { seen = true; break; }
         }
       if (!seen) {
         seen = state.peasants.some(function (p) {
-          return Math.hypot(p.x / CFG.TILE - r.x, p.y / CFG.TILE - r.y) < 9;
+          return Math.hypot(p.x / CFG.TILE - r.x, p.y / CFG.TILE - r.y) < 18;
         });
       }
       if (seen) discoverRival(state, i, 'scouts');
@@ -369,7 +375,7 @@
       return b.type === 'townhall';
     })[0];
     var c = centerOf(state, idx);
-    return th ? { x: th.x + 1, y: th.y + th.h } : { x: c.x, y: c.y + 2 };
+    return th ? { x: th.x + Math.floor(th.w / 2), y: th.y + th.h } : { x: c.x, y: c.y + 4 };
   }
   function partyPath(state, from, to) {
     var a = townhallTile(state, from), b = townhallTile(state, to);
@@ -402,7 +408,7 @@
     var count = opts.count || (kind === 'caravan' ? 2 : 4);
     var units = [];
     for (var i = 0; i < count; i++) {
-      units.push({ x: start.x + (i % 3 - 1) * 13, y: start.y + Math.floor(i / 3) * 13,
+      units.push({ x: start.x + (i % 3 - 1) * 22, y: start.y + Math.floor(i / 3) * 22,
                    hp: 100, sprite: 'peasant' + (1 + (i % 3)),
                    bob: state.rng.range(0, 6.28), facing: 1, moving: true });
     }
@@ -410,7 +416,7 @@
       id: ++d.partySeq, kind: kind, from: from, to: to,
       phase: 'marching', path: path, pathI: 0, dist: 0,
       x: start.x, y: start.y, units: units,
-      speed: kind === 'caravan' ? 34 : 40, // world px/s
+      speed: kind === 'caravan' ? 96 : 84, // world px/s (v1.3: horse cart / marching)
       cargo: opts.cargo || null, payment: opts.payment || null,
       loot: {}, battleT: 0, rounds: 0,
       pool: 0, poolMax: 0, defPool: 0, defPoolMax: 0,
@@ -433,9 +439,9 @@
       party.x += dx / dist * step; party.y += dy / dist * step;
     }
     party.units.forEach(function (u, i) {
-      var back = i * 15;
-      var ux = party.x - (dist ? dx / dist * back : 0) + (i % 2 ? 8 : -8);
-      var uy = party.y - (dist ? dy / dist * back : 0) + (i % 3) * 5;
+      var back = i * 26;
+      var ux = party.x - (dist ? dx / dist * back : 0) + (i % 2 ? 14 : -14);
+      var uy = party.y - (dist ? dy / dist * back : 0) + (i % 3) * 9;
       u.facing = ux < u.x - 1 ? -1 : ux > u.x + 1 ? 1 : u.facing;
       u.x += (ux - u.x) * Math.min(1, dt * 3.2);
       u.y += (uy - u.y) * Math.min(1, dt * 3.2);
@@ -1306,14 +1312,14 @@
       var dist = Math.hypot(dx, dy);
       if (dist < 4) {
         var c = tileCenter(
-          clamp(r.x + state.rng.int(-6, 6), 2, state.map.w - 3),
-          clamp(r.y + state.rng.int(-4, 6), 2, state.map.h - 3));
+          clamp(r.x + state.rng.int(-12, 12), 2, state.map.w - 3),
+          clamp(r.y + state.rng.int(-8, 12), 2, state.map.h - 3));
         a.tx = c.x; a.ty = c.y;
         a.waitT = state.rng.range(1.5, a.isRuler ? 7 : 4.5);
         a.moving = false;
         return;
       }
-      var speed = a.isRuler ? 30 : 38;
+      var speed = a.isRuler ? 60 : 76;
       a.x += dx / dist * speed * dt;
       a.y += dy / dist * speed * dt;
       a.facing = dx < -1 ? -1 : dx > 1 ? 1 : a.facing;
@@ -1791,7 +1797,7 @@
             if (hasTraits(t, 'paranoid')) base -= 6;
           });
           if (allied(state, a, b)) base += 30;
-          if (distance(state, a, b) < 38) base -= 6;
+          if (distance(state, a, b) < 76) base -= 6;
           for (var c = 0; c <= state.rivals.length; c++) {
             if (c !== a && c !== b && atWar(state, a, c) && atWar(state, b, c))
               base += 12; // shared enemy

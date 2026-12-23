@@ -22,66 +22,118 @@
     return x >= 0 && y >= 0 && x < m.w && y < m.h && !state.blocked[y * m.w + x];
   }
 
-  // Breadth-first search over the tile grid (4-directional, uniform cost).
-  // Returns array of {x,y} tiles excluding the start, including the goal.
-  function findPath(state, sx, sy, tx, ty) {
-    var m = state.map, W = m.w, H = m.h;
-    if (sx === tx && sy === ty) return [];
-    if (!walkable(state, tx, ty)) return null;
-    var parent = new Int32Array(W * H).fill(-2);
-    var queue = [sy * W + sx];
-    parent[sy * W + sx] = -1;
-    var head = 0, goal = ty * W + tx;
-    var dirs = [1, -1, W, -W];
-    while (head < queue.length) {
-      var cur = queue[head++];
-      if (cur === goal) break;
-      var cx = cur % W, cy = (cur / W) | 0;
+  // A* over the tile grid (4-directional, uniform cost), v1.3:
+  // the 288x288 map makes full-map BFS per peasant untenable, so
+  // search is heuristic-guided toward the goal set and reuses
+  // stamped typed arrays (no per-call allocation of 83k grids).
+  // Goal is a Set of tile indices; returns path tiles excluding
+  // the start, including a goal tile, or null.
+  var astar = null;
+  function findPathTo(state, sx, sy, goals) {
+    var m = state.map, W = m.w, H = m.h, n = W * H;
+    if (!astar || astar.n !== n)
+      astar = { n: n, parent: new Int32Array(n), g: new Int32Array(n),
+                stamp: new Int32Array(n), cur: 0,
+                heap: new Int32Array(n), heapF: new Int32Array(n) };
+    var A = astar; A.cur++;
+    if (A.cur >= 2000000000) { A.stamp.fill(0); A.cur = 1; }
+    var start = sy * W + sx;
+    if (goals.has(start)) return [];
+    // Heuristic: Manhattan distance to the nearest goal tile.
+    var goalList = [];
+    goals.forEach(function (g) { goalList.push(g); });
+    function heur(x, y) {
+      var best = 1e9;
+      for (var i = 0; i < goalList.length; i++) {
+        var gx = goalList[i] % W, gy = (goalList[i] / W) | 0;
+        var d = Math.abs(gx - x) + Math.abs(gy - y);
+        if (d < best) best = d;
+      }
+      return best;
+    }
+    var heapLen = 0;
+    function push(node, f) {
+      var i = heapLen++;
+      A.heap[i] = node; A.heapF[i] = f;
+      while (i > 0) {
+        var par = (i - 1) >> 1;
+        if (A.heapF[par] <= A.heapF[i]) break;
+        var tn = A.heap[par]; A.heap[par] = A.heap[i]; A.heap[i] = tn;
+        var tf = A.heapF[par]; A.heapF[par] = A.heapF[i]; A.heapF[i] = tf;
+        i = par;
+      }
+    }
+    function pop() {
+      var top = A.heap[0];
+      heapLen--;
+      if (heapLen > 0) {
+        A.heap[0] = A.heap[heapLen]; A.heapF[0] = A.heapF[heapLen];
+        var i = 0;
+        for (;;) {
+          var l = i * 2 + 1, r = l + 1, smallest = i;
+          if (l < heapLen && A.heapF[l] < A.heapF[smallest]) smallest = l;
+          if (r < heapLen && A.heapF[r] < A.heapF[smallest]) smallest = r;
+          if (smallest === i) break;
+          var tn = A.heap[smallest]; A.heap[smallest] = A.heap[i];
+          A.heap[i] = tn;
+          var tf = A.heapF[smallest]; A.heapF[smallest] = A.heapF[i];
+          A.heapF[i] = tf;
+          i = smallest;
+        }
+      }
+      return top;
+    }
+    A.stamp[start] = A.cur; A.g[start] = 0; A.parent[start] = -1;
+    push(start, heur(sx, sy));
+    var found = -1, guard = 0;
+    while (heapLen > 0 && guard++ < n * 2) {
+      var cur = pop();
+      if (goals.has(cur)) { found = cur; break; }
+      var cx = cur % W, cy = (cur / W) | 0, cg = A.g[cur] + 1;
       for (var d = 0; d < 4; d++) {
         var nx = cx + (d === 0 ? 1 : d === 1 ? -1 : 0);
         var ny = cy + (d === 2 ? 1 : d === 3 ? -1 : 0);
         if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
         var ni = ny * W + nx;
-        if (parent[ni] !== -2 || state.blocked[ni]) continue;
-        parent[ni] = cur;
-        queue.push(ni);
+        if (state.blocked[ni] && !goals.has(ni)) continue;
+        if (A.stamp[ni] === A.cur && A.g[ni] <= cg) continue;
+        A.stamp[ni] = A.cur; A.g[ni] = cg; A.parent[ni] = cur;
+        push(ni, cg + heur(nx, ny));
       }
     }
-    if (parent[goal] === -2) return null;
-    var path = [], n = goal;
-    while (n !== -1 && n !== sy * W + sx) {
-      path.unshift({ x: n % W, y: (n / W) | 0 });
-      n = parent[n];
+    if (found < 0) return null;
+    var path = [], node = found;
+    while (node !== -1 && node !== start) {
+      path.unshift({ x: node % W, y: (node / W) | 0 });
+      node = A.parent[node];
     }
     return path;
   }
-
-  // Path to any walkable tile adjacent to (tx,ty) — for nodes & buildings.
+  function findPath(state, sx, sy, tx, ty) {
+    if (sx === tx && sy === ty) return [];
+    if (!walkable(state, tx, ty)) return null;
+    return findPathTo(state, sx, sy, new Set([ty * state.map.w + tx]));
+  }
+  // Path to any walkable tile adjacent to (tx,ty) — nodes & buildings.
   function findPathAdjacent(state, sx, sy, tx, ty) {
-    var cands = [[tx + 1, ty], [tx - 1, ty], [tx, ty + 1], [tx, ty - 1],
-                 [tx + 1, ty + 1], [tx - 1, ty - 1], [tx + 1, ty - 1], [tx - 1, ty + 1]]
-      .filter(function (c) { return walkable(state, c[0], c[1]); })
-      .sort(function (a, b) {
-        return (Math.abs(a[0] - sx) + Math.abs(a[1] - sy)) -
-               (Math.abs(b[0] - sx) + Math.abs(b[1] - sy));
-      });
-    for (var i = 0; i < cands.length; i++) {
-      var p = findPath(state, sx, sy, cands[i][0], cands[i][1]);
-      if (p) return p;
-    }
-    return null;
+    var goals = new Set();
+    [[tx+1,ty],[tx-1,ty],[tx,ty+1],[tx,ty-1],[tx+1,ty+1],[tx-1,ty-1],
+     [tx+1,ty-1],[tx-1,ty+1]].forEach(function (c) {
+      if (walkable(state, c[0], c[1])) goals.add(c[1] * state.map.w + c[0]);
+    });
+    if (!goals.size) return null;
+    return findPathTo(state, sx, sy, goals);
   }
   function findPathToBuilding(state, sx, sy, b) {
-    var best = null;
+    var goals = new Set();
     for (var y = b.y - 1; y <= b.y + b.h; y++)
       for (var x = b.x - 1; x <= b.x + b.w; x++) {
         var inside = x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h;
         if (inside && b.type !== 'farm') continue;
-        if (!walkable(state, x, y)) continue;
-        var p = findPath(state, sx, sy, x, y);
-        if (p && (!best || p.length < best.length)) best = p;
+        if (walkable(state, x, y)) goals.add(y * state.map.w + x);
       }
-    return best;
+    if (!goals.size) return null;
+    return findPathTo(state, sx, sy, goals);
   }
 
   function setPath(state, p, path) {
@@ -121,76 +173,146 @@
   }
 
   // ---------- fog of war ----------
-  function stamp(state, cx, cy, r, arr, onNew) {
-    var m = state.map;
-    for (var y = Math.max(0, cy - r); y <= Math.min(m.h - 1, cy + r); y++)
-      for (var x = Math.max(0, cx - r); x <= Math.min(m.w - 1, cx + r); x++) {
-        if (Math.hypot(x - cx, y - cy) > r + 0.4) continue;
-        var i = y * m.w + x;
-        if (!arr[i]) { arr[i] = 1; if (onNew) onNew(x, y, i); }
-      }
+  // v1.3: sight radii doubled on the 288x288 map, so stamping uses
+  // cached circle offsets (no hypot per tile) and the visible set
+  // is cleared via its own tile list instead of filling 83k cells.
+  var circleCache = {};
+  function circleOffsets(r) {
+    if (circleCache[r]) return circleCache[r];
+    var offs = [];
+    for (var dy = -r; dy <= r; dy++)
+      for (var dx = -r; dx <= r; dx++)
+        if (dx * dx + dy * dy <= (r + 0.4) * (r + 0.4)) offs.push(dx, dy);
+    circleCache[r] = offs;
+    return offs;
   }
-  function updateFog(state, force) {
-    state.visible.fill(0);
+  function stamp(state, cx, cy, r, arr, onNew) {
+    var m = state.map, offs = circleOffsets(r);
+    for (var k = 0; k < offs.length; k += 2) {
+      var x = cx + offs[k], y = cy + offs[k + 1];
+      if (x < 0 || y < 0 || x >= m.w || y >= m.h) continue;
+      var i = y * m.w + x;
+      if (!arr[i]) { arr[i] = 1; if (onNew) onNew(x, y, i); }
+    }
+  }
+  function updateFog(state) {
     var m = state.map;
+    if (state._visList) {
+      for (var vi = 0; vi < state._visList.length; vi++)
+        state.visible[state._visList[vi]] = 0;
+    }
+    state._visList = [];
+    var carto = SC.research && SC.research.has(state, 'cartography') ? 4 : 0;
+    var fort = SC.research && SC.research.has(state, 'fortification') ? 6 : 0;
     function reveal(cx, cy, r) {
-      stamp(state, cx, cy, r, state.visible, null);
+      stamp(state, cx, cy, r, state.visible, function (x, y, i) {
+        state._visList.push(i);
+      });
       stamp(state, cx, cy, r, state.explored, function (x, y, i) {
+        state.exploredCount = (state.exploredCount || 0) + 1;
         var nd = m.node[i];
         if (nd === N.IRON && !state.discovered.iron) {
           state.discovered.iron = true;
           log(state, '⛏️ Scouts have spotted iron ore in the wilds. The king can decree it mined — iron makes spears bite.', 'discover');
-        }
-        if (nd === N.GOLD && !state.discovered.gold) {
+        } else if (nd === N.GOLD && !state.discovered.gold) {
           state.discovered.gold = true;
           log(state, '🪙 Scouts have spotted gold glinting in a rock face! The king can decree it mined — gold buys peace and trade.', 'discover');
         }
       });
     }
-    var carto = SC.research && SC.research.has(state, 'cartography') ? 2 : 0;
-    var fort = SC.research && SC.research.has(state, 'fortification') ? 3 : 0;
     state.buildings.forEach(function (b) {
-      reveal(b.x + Math.floor(b.w / 2), b.y + Math.floor(b.h / 2),
-             b.type === 'townhall' ? 8 + carto
-             : b.type === 'watchtower' && b.done ? 11 + fort + carto
+      var r = (b.type === 'townhall' ? 16 + carto
+             : b.type === 'watchtower' && b.done ? 22 + fort + carto
              : CFG.SIGHT_BUILDING + carto);
+      if (SC.scaleOf(state) === 1) r = Math.ceil(r / 2);
+      reveal(b.x + Math.floor(b.w / 2), b.y + Math.floor(b.h / 2), r);
     });
-    state.peasants.concat([state.king]).forEach(function (p) {
-      var t = tileOf(p);
-      reveal(t.x, t.y, (p.isKing ? CFG.SIGHT_KING : CFG.SIGHT_PEASANT) + carto);
+    var sightP = SC.scaleOf(state) === 1
+      ? Math.ceil(CFG.SIGHT_PEASANT / 2) : CFG.SIGHT_PEASANT;
+    var sightK = SC.scaleOf(state) === 1
+      ? Math.ceil(CFG.SIGHT_KING / 2) : CFG.SIGHT_KING;
+    state.peasants.forEach(function (p) {
+      var t = tileOf(p); reveal(t.x, t.y, sightP + carto);
     });
+    var kt = tileOf(state.king); reveal(kt.x, kt.y, sightK + carto);
   }
 
   // ---------- resource search (only what has been scouted) ----------
-  function nearestNode(state, from, kinds) {
-    var m = state.map, best = null, bestScore = 1e9;
+  // v1.3: spatial buckets (24-tile cells) built once per map, so a
+  // job decision never scans all 83k tiles. Entries are re-checked
+  // live (explored / amount / farm occupancy), so depletion and
+  // fog lifting need no index invalidation.
+  var BUCKET = 24;
+  function spatialIndex(state) {
+    var m = state.map;
+    if (state._spatial && state._spatial.map === m) return state._spatial;
+    var bw = Math.ceil(m.w / BUCKET), bh = Math.ceil(m.h / BUCKET);
+    var cells = new Array(bw * bh);
+    for (var i = 0; i < cells.length; i++) cells[i] = [];
     for (var y = 0; y < m.h; y++) for (var x = 0; x < m.w; x++) {
-      var i = y * m.w + x;
-      if (!state.explored[i] || kinds.indexOf(m.node[i]) < 0 || m.nodeAmt[i] <= 0) continue;
-      var d = Math.hypot(x - from.x, y - from.y);
-      var score = d + state.rng.next() * 2.5;
-      if (score < bestScore) { bestScore = score; best = { x: x, y: y, kind: m.node[i] }; }
+      var j = y * m.w + x;
+      if (m.node[j] !== N.NONE || m.terrain[j] === T.FERTILE)
+        cells[((y / BUCKET) | 0) * bw + ((x / BUCKET) | 0)].push(j);
+    }
+    state._spatial = { map: m, bw: bw, bh: bh, cells: cells };
+    return state._spatial;
+  }
+  // Expanding-ring bucket search; accept(i,x,y) returns a score
+  // penalty or -1 to reject. Stops when no unexplored ring can
+  // beat the best score found.
+  function bucketSearch(state, from, accept) {
+    var m = state.map, idx = spatialIndex(state);
+    var bcx = Math.min(idx.bw - 1, Math.max(0, (from.x / BUCKET) | 0));
+    var bcy = Math.min(idx.bh - 1, Math.max(0, (from.y / BUCKET) | 0));
+    var best = null, bestScore = 1e9;
+    var maxRing = Math.max(idx.bw, idx.bh);
+    for (var ring = 0; ring <= maxRing; ring++) {
+      // Closest possible tile in this ring of buckets.
+      var ringMin = ring === 0 ? 0 : (ring - 1) * BUCKET;
+      if (ringMin > 96) break; // jobs stay within haul range
+      if (best && ringMin > bestScore + 3) break;
+      for (var by = bcy - ring; by <= bcy + ring; by++)
+        for (var bx = bcx - ring; bx <= bcx + ring; bx++) {
+          if (Math.max(Math.abs(bx - bcx), Math.abs(by - bcy)) !== ring)
+            continue;
+          if (bx < 0 || by < 0 || bx >= idx.bw || by >= idx.bh) continue;
+          var cell = idx.cells[by * idx.bw + bx];
+          for (var ci = 0; ci < cell.length; ci++) {
+            var i = cell[ci], x = i % m.w, y = (i / m.w) | 0;
+            var pen = accept(i, x, y);
+            if (pen < 0) continue;
+            var d = Math.hypot(x - from.x, y - from.y);
+            // Deterministic jitter spreads workers over near nodes
+            // without consuming the sim RNG stream.
+            var score = d + (((x * 73856093) ^ (y * 19349663)) >>> 0) % 100 / 40 + pen;
+            if (score < bestScore) {
+              bestScore = score;
+              best = { x: x, y: y, kind: m.node[i] };
+            }
+          }
+        }
     }
     return best;
   }
+  function nearestNode(state, from, kinds) {
+    var m = state.map;
+    return bucketSearch(state, from, function (i) {
+      return state.explored[i] && kinds.indexOf(m.node[i]) >= 0 &&
+             m.nodeAmt[i] > 0 ? 0 : -1;
+    });
+  }
   function nearestFertile(state, from) {
-    var m = state.map, best = null, bestScore = 1e9;
-    var farmTiles = {};
+    var m = state.map, farmTiles = {};
     state.buildings.forEach(function (b) {
       if (b.type !== 'farm') return;
       for (var y = b.y; y < b.y + b.h; y++)
         for (var x = b.x; x < b.x + b.w; x++) farmTiles[y * m.w + x] = 1;
     });
-    for (var y = 0; y < m.h; y++) for (var x = 0; x < m.w; x++) {
-      var i = y * m.w + x;
-      if (!state.explored[i] || m.terrain[i] !== T.FERTILE || farmTiles[i]) continue;
-      if (!walkable(state, x, y)) continue;
-      var d = Math.hypot(x - from.x, y - from.y);
-      if (d < 3) continue;
-      var score = d + state.rng.next() * 2.5;
-      if (score < bestScore) { bestScore = score; best = { x: x, y: y }; }
-    }
-    return best;
+    return bucketSearch(state, from, function (i, x, y) {
+      if (!state.explored[i] || m.terrain[i] !== T.FERTILE ||
+          farmTiles[i] || !walkable(state, x, y)) return -1;
+      return Math.hypot(x - from.x, y - from.y) < 6 ? -1 : 0;
+    });
   }
   function townHall(state) {
     return state.buildings.filter(function (b) { return b.type === 'townhall'; })[0];
@@ -213,32 +335,42 @@
   //    the perimeter. Buildings front onto streets where they can,
   //    keep a 1-tile alley gap, align into blocks, and expansion
   //    grows outward in rings. Existing buildings never move.
-  var ZONE_IDEAL = { house: 5.5, farm: 8.5, watchtower: 8.5, granary: 5,
-    sawmill: 8.5, smithy: 7.5, market: 3.8, tavern: 4.2, barracks: 8,
-    well: 5, library: 4 };
+  // Ideal centre distance in v1.3 tiles (legacy saves halve these).
+  var ZONE_IDEAL = { house: 11, farm: 17, watchtower: 17, granary: 10,
+    sawmill: 17, smithy: 15, market: 7.6, tavern: 8.4, barracks: 16,
+    well: 10, library: 8 };
   var CIVIC = { market: 1, tavern: 1, library: 1, granary: 1 };
 
   function villageLayout(state, idx) {
+    // Cached: render asks every frame; layout only changes when a
+    // village gains/loses its town hall (never in practice).
+    if (!state._layoutCache) state._layoutCache = {};
+    var cached = state._layoutCache[idx];
+    if (cached) return cached;
     var list = SC.buildings.list(state, idx), th = null;
     list.forEach(function (b) { if (b.type === 'townhall') th = b; });
+    var S = SC.scaleOf ? SC.scaleOf(state) : 2;
     var cx, cy;
-    if (th) { cx = th.x + 1; cy = th.y + 1; }
+    if (th) { cx = th.x + Math.floor(th.w / 2); cy = th.y + Math.floor(th.h / 2); }
     else if (idx === 0) { cx = state.map.start.x; cy = state.map.start.y; }
     else { var r = state.rivals[idx - 1]; cx = r ? r.x : 0; cy = r ? r.y : 0; }
     var plaza = {}, street = {}, x, y;
-    for (x = cx - 2; x <= cx + 2; x++)
-      for (y = cy + 1; y <= cy + 2; y++) plaza[x + ',' + y] = 1;
-    for (y = cy - 8; y <= cy + 11; y++) {
-      street[(cx - 1) + ',' + y] = 1; street[cx + ',' + y] = 1;
-    }
-    for (x = cx - 7; x <= cx + 7; x++) {
-      street[x + ',' + (cy + 5)] = 1; street[x + ',' + (cy + 6)] = 1;
-    }
-    return { cx: cx, cy: cy, plaza: plaza, street: street };
+    // Plaza south of the town hall; main street (2*S wide) running
+    // north-south through the centre, cross street east-west.
+    for (x = cx - 2 * S; x <= cx + 2 * S - 1; x++)
+      for (y = cy + S; y <= cy + 2 * S; y++) plaza[x + ',' + y] = 1;
+    for (y = cy - 9 * S; y <= cy + 12 * S; y++)
+      for (x = cx - (S - 1); x <= cx + (S - 1); x++) street[x + ',' + y] = 1;
+    for (x = cx - 8 * S; x <= cx + 8 * S; x++)
+      for (y = cy + 5 * S; y <= cy + 5 * S + S; y++) street[x + ',' + y] = 1;
+    var layout = { cx: cx, cy: cy, plaza: plaza, street: street, scale: S };
+    state._layoutCache[idx] = layout;
+    return layout;
   }
 
   function planSite(state, idx, type) {
-    var m = state.map, def = CFG.BUILDINGS[type];
+    var m = state.map, def = SC.footprint(state, type);
+    var S = SC.scaleOf(state);
     var layout = villageLayout(state, idx), cx = layout.cx, cy = layout.cy;
     var mine = SC.buildings.list(state, idx);
     var all = [];
@@ -246,8 +378,8 @@
       all = all.concat(SC.buildings.list(state, vi2));
     var occupied = {};
     all.forEach(function (b) {
-      for (var y = b.y - 1; y < b.y + b.h + 1; y++)
-        for (var x = b.x - 1; x < b.x + b.w + 1; x++)
+      for (var y = b.y - S; y < b.y + b.h + S; y++)
+        for (var x = b.x - S; x < b.x + b.w + S; x++)
           occupied[x + ',' + y] = 1;
     });
     function centreOf(b) { return { x: b.x + b.w / 2, y: b.y + b.h / 2 }; }
@@ -256,11 +388,39 @@
     var defence = mine.filter(function (b) {
       return b.type === 'watchtower' || b.type === 'barracks' || b.type === 'smithy';
     });
-    var ideal = (ZONE_IDEAL[type] || 6) +
-      (type === 'house' ? houses.length * 0.3 : mine.length * 0.08);
+    var ideal = ((ZONE_IDEAL[type] || 12) / 2 * S) +
+      (type === 'house' ? houses.length * 0.3 * S : mine.length * 0.08 * S);
+    // Local tree-density prefix sum (sawmill siting) — O(1) per
+    // candidate instead of rescanning a 34x30 window each time.
+    var treePS = null, psX0 = 0, psY0 = 0, psW = 0;
+    if (type === 'sawmill') {
+      var pad = 6 * S, RR = 20 * S + pad;
+      psX0 = Math.max(0, cx - RR); psY0 = Math.max(0, cy - RR);
+      var psX1 = Math.min(m.w - 1, cx + RR), psY1 = Math.min(m.h - 1, cy + RR);
+      psW = psX1 - psX0 + 2;
+      treePS = new Int32Array(psW * (psY1 - psY0 + 2));
+      for (var py = psY0; py <= psY1; py++)
+        for (var px = psX0; px <= psX1; px++) {
+          var nd0 = m.node[py * m.w + px];
+          var v = (nd0 === N.TREE || nd0 === N.PINE) ? 1 : 0;
+          var a = (py - psY0 + 1) * psW + (px - psX0 + 1);
+          treePS[a] = v + treePS[a - 1] + treePS[a - psW] - treePS[a - psW - 1];
+        }
+    }
+    function treesIn(xa, ya, xb, yb) {
+      if (!treePS) return 0;
+      xa = Math.max(psX0, xa); ya = Math.max(psY0, ya);
+      xb = Math.min(psX0 + psW - 2, xb); yb = Math.min(psY0 + treePS.length / psW - 2, yb);
+      if (xb < xa || yb < ya) return 0;
+      var A = (yb - psY0 + 1) * psW + (xb - psX0 + 1);
+      var B = (ya - psY0) * psW + (xb - psX0 + 1);
+      var C = (yb - psY0 + 1) * psW + (xa - psX0);
+      var D = (ya - psY0) * psW + (xa - psX0);
+      return treePS[A] - treePS[B] - treePS[C] + treePS[D];
+    }
     var best = null, bestScore = -1e9;
     for (var pass = 0; pass < 2 && !best; pass++) {
-      var R = pass === 0 ? 14 : 19;
+      var R = (pass === 0 ? 15 : 20) * S;
       for (var y0 = cy - R; y0 <= cy + R; y0++)
       for (var x0 = cx - R; x0 <= cx + R; x0++) {
         var ok = true, fertile = 0;
@@ -292,12 +452,12 @@
           if (layout.street[fx + ',' + fy] || layout.plaza[fx + ',' + fy]) frontage = true;
         var bx = x0 + def.w / 2, by = y0 + def.h / 2;
         var dist = Math.hypot(bx - cx, by - cy);
-        var nearStreet = Math.min(Math.abs(bx - (cx - 0.5)), Math.abs(by - (cy + 5.5)));
-        var score = -Math.abs(dist - ideal) * 2.3;
-        var ring = 7 + mine.length * 0.55;
-        if (dist > ring) score -= (dist - ring) * 1.6;
+        var nearStreet = Math.min(Math.abs(bx - (cx - 0.5)), Math.abs(by - (cy + 6 * S)));
+        var score = -Math.abs(dist - ideal) * 2.3 / S;
+        var ring = (7 + mine.length * 0.55) * S;
+        if (dist > ring) score -= (dist - ring) * 1.6 / S;
         if (frontage) score += (CIVIC[type] || type === 'house') ? 9 : 5;
-        else if (nearStreet <= 2.5) score += 3;
+        else if (nearStreet <= 2.5 * S) score += 3;
         if (layout.street[doorX + ',' + doorY] || layout.plaza[doorX + ',' + doorY]) score += 4;
         mine.forEach(function (b) { if (b.x === x0 || b.y === y0) score += 1.1; });
         function nearest(list) {
@@ -317,42 +477,37 @@
           return s / list.length;
         }
         if (type === 'farm') {
-          score += fertile * 9;
-          if (fertile < 2) score -= 40;
-          if (farms.length) score -= Math.abs(nearest(farms) - 3.4) * 1.7;
-          if (houses.length && nearest(houses) < 4.5)
-            score -= (4.5 - nearest(houses)) * 2.2;
+          score += fertile * 9 / (S * S);
+          if (fertile < 2 * S * S) score -= 40;
+          if (farms.length) score -= Math.abs(nearest(farms) - 3.4 * S) * 1.7 / S;
+          if (houses.length && nearest(houses) < 4.5 * S)
+            score -= (4.5 * S - nearest(houses)) * 2.2 / S;
           if (frontage) score -= 4;
         } else {
-          score -= fertile * (type === 'well' ? 2 : 5);
+          score -= fertile * (type === 'well' ? 2 : 5) / (S * S);
         }
         if (type === 'house') {
           if (houses.length) {
-            score -= Math.abs(nearest(houses) - 3.6) * 2.6;
-            score -= Math.max(0, avgDist(houses) - 7) * 1.4;
+            score -= Math.abs(nearest(houses) - 3.6 * S) * 2.6 / S;
+            score -= Math.max(0, avgDist(houses) - 7 * S) * 1.4 / S;
           }
-          if (farms.length && nearest(farms) < 3.5) score -= 3;
+          if (farms.length && nearest(farms) < 3.5 * S) score -= 3;
         }
-        if (type === 'well' && houses.length) score -= avgDist(houses) * 3.2;
-        if (CIVIC[type]) score -= dist * (type === 'market' ? 2.0 : 1.3);
+        if (type === 'well' && houses.length) score -= avgDist(houses) * 3.2 / S;
+        if (CIVIC[type]) score -= dist * (type === 'market' ? 2.0 : 1.3) / S;
         if (type === 'granary' && farms.length)
-          score -= Math.abs(nearest(farms) - 4.2) * 1.6;
+          score -= Math.abs(nearest(farms) - 4.2 * S) * 1.6 / S;
         if (type === 'sawmill') {
-          var trees = 0;
-          for (var sy2 = y0 - 5; sy2 <= y0 + def.h + 5; sy2++)
-          for (var sx2 = x0 - 5; sx2 <= x0 + def.w + 5; sx2++) {
-            if (sx2 < 0 || sy2 < 0 || sx2 >= m.w || sy2 >= m.h) continue;
-            var nd2 = m.node[sy2 * m.w + sx2];
-            if (nd2 === N.TREE || nd2 === N.PINE) trees++;
-          }
-          score += Math.min(20, trees * 1.15);
-          if (houses.length && nearest(houses) < 4)
-            score -= (4 - nearest(houses)) * 1.8;
+          var trees = treesIn(x0 - 5 * S, y0 - 5 * S,
+                              x0 + def.w + 5 * S, y0 + def.h + 5 * S);
+          score += Math.min(20, trees * 1.15 / S);
+          if (houses.length && nearest(houses) < 4 * S)
+            score -= (4 * S - nearest(houses)) * 1.8 / S;
         }
         if (type === 'smithy' || type === 'barracks' || type === 'watchtower') {
-          score += Math.min(dist, 9) * 0.9;
-          if (defence.length) score -= Math.abs(nearest(defence) - 4.5) * 1.2;
-          if (type === 'smithy' && houses.length && nearest(houses) < 3.5) score -= 3;
+          score += Math.min(dist, 9 * S) * 0.9 / S;
+          if (defence.length) score -= Math.abs(nearest(defence) - 4.5 * S) * 1.2 / S;
+          if (type === 'smithy' && houses.length && nearest(houses) < 3.5 * S) score -= 3;
         }
         // Deterministic hash jitter (no RNG draws: siting a building
         // must not perturb the sim's random stream).
@@ -510,8 +665,8 @@
       var homeB = SC.people.homeBuilding(state, p);
       if (dest && state.rng.chance(0.6))
         setPath(state, p, findPath(state, t.x, t.y,
-          clampTile(state, dest.x + state.rng.int(-1, 1)),
-          clampTileY(state, dest.y + state.rng.int(-1, 1))));
+          clampTile(state, dest.x + state.rng.int(-2, 2)),
+          clampTileY(state, dest.y + state.rng.int(-2, 2))));
       else if (homeB)
         setPath(state, p, findPathToBuilding(state, t.x, t.y, homeB));
       return;
@@ -541,8 +696,9 @@
       if (guardB && state.rng.chance(0.75))
         setPath(state, p, findPathToBuilding(state, t.x, t.y, guardB));
       else {
-        var gx = clampTile(state, state.map.start.x + state.rng.int(-8, 8));
-        var gy = clampTileY(state, state.map.start.y + state.rng.int(-6, 8));
+        var gS = SC.scaleOf(state);
+        var gx = clampTile(state, state.map.start.x + state.rng.int(-8 * gS, 8 * gS));
+        var gy = clampTileY(state, state.map.start.y + state.rng.int(-6 * gS, 8 * gS));
         if (walkable(state, gx, gy)) setPath(state, p, findPath(state, t.x, t.y, gx, gy));
       }
       return;
@@ -690,7 +846,8 @@
     for (var tries = 0; tries < 140; tries++) {
       var a = state.rng.range(0, Math.PI * 2);
       var range = state.king.mods.scout; // cautious close, ambitious far
-      var d = state.rng.range(range[0], range[1]);
+      var scoutMul = SC.scaleOf(state) === 2 ? 2.6 : 1;
+      var d = state.rng.range(range[0], range[1]) * scoutMul;
       var x = Math.round(m.start.x + Math.cos(a) * d);
       var y = Math.round(m.start.y + Math.sin(a) * d);
       if (x < 2 || y < 2 || x >= m.w - 2 || y >= m.h - 2) continue;
@@ -950,7 +1107,7 @@
         return;
       }
     }
-    var radius = patrol ? 10 : 6;
+    var radius = (patrol ? 10 : 6) * SC.scaleOf(state);
     for (var tries = 0; tries < 12 && !path; tries++) {
       var x = m.start.x + state.rng.int(-radius, radius);
       var y = m.start.y + state.rng.int(-radius + 1, radius - 1);

@@ -142,8 +142,8 @@
     var b = state.rng.pick(candidates);
     // Water nearby helps the bucket line.
     var waterNear = false, m = state.map;
-    for (var y = b.y - 4; y <= b.y + b.h + 3 && !waterNear; y++)
-      for (var x = b.x - 4; x <= b.x + b.w + 3; x++)
+    for (var y = b.y - 8; y <= b.y + b.h + 7 && !waterNear; y++)
+      for (var x = b.x - 8; x <= b.x + b.w + 7; x++)
         if (x >= 0 && y >= 0 && x < m.w && y < m.h &&
             m.terrain[y * m.w + x] === SC.T.WATER) waterNear = true;
     b.hp = (waterNear ? 55 : 32) +
@@ -158,7 +158,7 @@
     banner(state, '🔥 Fire! The ' + b.name.toLowerCase() + ' is burning');
     state.village.trauma = clamp(state.village.trauma + 14, 0, 45);
     state.peasants.forEach(function (p) {
-      if (Math.hypot(p.x - (b.x + 1) * CFG.TILE, p.y - (b.y + 1) * CFG.TILE) < CFG.TILE * 4)
+      if (Math.hypot(p.x - (b.x + b.w / 2) * CFG.TILE, p.y - (b.y + b.h / 2) * CFG.TILE) < CFG.TILE * 8)
         p.fleeUntil = state.time + 12;
     });
     record(state, ev, b.name + ' burning');
@@ -278,14 +278,17 @@
       }
       if (cands.length) best = state.rng.pick(cands);
     }
-    if (!best) best = { x: m.start.x + 16, y: m.start.y - 10 };
+    if (!best) best = { x: m.start.x + 32, y: m.start.y - 20 };
     var revealed = 0;
-    for (var yy = best.y - 5; yy <= best.y + 5; yy++)
-      for (var xx = best.x - 5; xx <= best.x + 5; xx++) {
+    for (var yy = best.y - 11; yy <= best.y + 11; yy++)
+      for (var xx = best.x - 11; xx <= best.x + 11; xx++) {
         if (xx < 0 || yy < 0 || xx >= m.w || yy >= m.h) continue;
-        if (Math.hypot(xx - best.x, yy - best.y) > 5.4) continue;
+        if (Math.hypot(xx - best.x, yy - best.y) > 11) continue;
         var ii = yy * m.w + xx;
-        if (!state.explored[ii]) { state.explored[ii] = 1; revealed++; }
+        if (!state.explored[ii]) {
+          state.explored[ii] = 1; revealed++;
+          state.exploredCount = (state.exploredCount || 0) + 1;
+        }
       }
     var nodeKind = m.node[best.y * m.w + best.x];
     var what = nodeKind === SC.N.GOLD ? 'a rich gold vein'

@@ -682,8 +682,7 @@
   }
   function sagaData(state) {
     var st = state.stats || {};
-    var explored = 0;
-    for (var i = 0; i < state.explored.length; i++) explored += state.explored[i];
+    var explored = state.exploredCount || 0;
     return {
       reigns: state.chronicle ? state.chronicle.length : 1,
       births: st.births || 0, deaths: st.deaths || 0, left: st.left || 0,
@@ -742,7 +741,7 @@
   function renderStart(info) {
     var box = $('start-screen');
     var html = '<div class="start-title">SHRINE &amp; CROWN</div>' +
-      '<div class="start-sub">Stage 6 · v1.2 Buildings — the complete game<br>' +
+      '<div class="start-sub">Stage 6 · v1.3 Scale — the complete game<br>' +
       'You are the god. You watch — you do not command.</div>' +
       '<div class="start-loop">👑 A king rules a small village by his ' +
       'own traits. 🙏 When he prays at your shrine, you may counsel ' +
