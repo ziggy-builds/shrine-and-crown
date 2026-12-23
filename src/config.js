@@ -1,10 +1,11 @@
 /* SHRINE & CROWN — config.js
-   All tuning numbers in one place. v1.3: realistic scale, 288x288 map. */
+   All tuning numbers in one place. v1.3: realistic scale, 288x288 map.
+   v1.4: walls & defences (tuning in walls.js WALL table). */
 (function () {
   'use strict';
   var SC = (typeof window !== 'undefined' ? window : globalThis).SC =
     (typeof window !== 'undefined' ? window : globalThis).SC || {};
-  SC.VERSION = 'SHRINE & CROWN — Stage 6 · v1.3 Scale';
+  SC.VERSION = 'SHRINE & CROWN — Stage 6 · v1.4 Walls';
   SC.CFG = {
     MAP_W: 288, MAP_H: 288, TILE: 32,
     DAY_SECONDS: 90,               // one in-game day at 1x
@@ -80,7 +81,8 @@
     // prayers ~0.7 day (crisis can break it); followed counsel holds
     // the decree ~0.6 day and is judged after 1 day; 3 followed
     // counsels of one leaning (12 pts each) reshape the king.
-    PRAYER: { FOUNDING_AT: 14, COOLDOWN_SECONDS: 90,
+    PRAYER: { FOUNDING_AT: 14, COOLDOWN_SECONDS: 105, // v1.4: walls add
+    // siege/army prayers; longer cooldown keeps ~1 prayer/day
               COUNSEL_SECONDS: 55, JUDGE_SECONDS: 90,
               SHAPE_THRESHOLD: 36 },
     // Stage 5 rivals: 3 neighbours, early grace, capped parties/agents.

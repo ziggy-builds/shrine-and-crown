@@ -1,4 +1,4 @@
-# SHRINE & CROWN — Stage 6 · v1.3 Scale (complete)
+# SHRINE & CROWN — Stage 6 · v1.4 Walls (complete)
 
 A 2D top-down god simulation for the web browser. You are the god. You
 watch over a small civilization — **you never control anyone directly.**
@@ -12,7 +12,7 @@ rebellion, and rival villages with trade, alliances and war.
 
 ## Play it
 
-Open `index.html` (or `~/workspace/Shrine-and-Crown-v1.3.html`) in
+Open `index.html` (or `~/workspace/Shrine-and-Crown-v1.4.html`) in
 any browser — phone or desktop. It is one self-contained file: no
 server, no CDN, no dependencies, works from `file://`.
 
@@ -104,7 +104,7 @@ starts that specific world directly.
   | 🗺️ Cartography | Sight +2 tiles, scouts 25% faster |
   | 📿 Theology | Faith/trust gains from shrine + good counsel up |
   | 🛤️ Trade Roads | Caravan payment +20% |
-  | 🏯 Fortification | Watchtower sight +3, strength per tower up |
+  | 🏯 Fortification | Watchtower strength up; palisade can be rebuilt in stone (v1.4) |
 
 - **Buildings (v1.2).** Beyond house/farm/watchtower the king can now
   decree eight civic buildings (caps 1–2, mid-game costs, traits bend
@@ -140,6 +140,39 @@ starts that specific world directly.
   keep a 1-tile alley gap, align into blocks, and expansion grows
   outward in rings. Rival towns use the same planner. Existing
   buildings from old saves never move.
+- **Walls & defences (v1.4).** The king may decree **“Raise the
+  palisade”**: builders ring the village core (town hall, shrine,
+  houses, civic buildings) in pointed timber, segment by segment —
+  1 wood per segment, 4 per gate, pay-as-you-go. Farms and the
+  sawmill stay outside the ring; gates stand where the main/cross
+  streets exit, and villagers/caravans/travelers path through them
+  freely. Wall tiles genuinely block movement. Raiders and armies
+  cannot path through an intact ring: they **besiege the nearest
+  gate** (palisade wall 70 hp, gate 110) while defenders shoot from
+  the wall — hold and they flee with no loot; breach and the battle
+  is fought at the gap with a defender bonus, loot as normal. An
+  unfinished ring has real gaps. **🏯 Fortification** research
+  unlocks **stone walls** (180/240 hp, fireproof, 1 stone + 1 wood
+  per segment). Outgrown rings can be **extended**: a larger ring
+  rises outside the old, which guards until the new one closes
+  (old material reused, nobody trapped). Fire scorches nearby
+  palisade; cracked segments show damage; repair is a decree, and
+  a breached ring left a day is patched anyway. Bandits steal far
+  less from a walled village; people feel safer (+10/+14 safety).
+  Warlike/paranoid/cautious kings wall early, kind/lazy kings wait
+  for a scare; recent raids raise urgency. Rival villages wall
+  themselves the same way (aggregate building, planner ring,
+  strength includes walls) and your raids besiege them too. Army/
+  war prayers can counsel **man the walls** (timed defence bonus,
+  militia to the gate), **sally out**, **repair**, or **raise a
+  palisade** in haste. The King tab has a Defences section (tier,
+  ring %, gate hp, next defence weighed); the minimap draws rings.
+  Balance (10 seeds × 25 days, sensible counsel): pop 11.5, food 239,
+  happiness 83, prayers 1.04/day, survival 10/10, 9/10 villages
+  walled by day 25 (5 intact, 1 stone), rivals walled 20/30.
+  Forced raids (6 seeds each): no walls + 2 militia → avg loot 114,
+  4 deaths; palisade + 2 militia → loot 0, 0 deaths (all sieges
+  held); palisade, no militia → loot 21, 1 breach.
 - **Saga.** The King tab keeps the story so far: reigns, births/deaths,
   wars won/lost, trades, counsel followed/half/ignored/silence,
   influence axes, explored %.
@@ -213,6 +246,12 @@ arts by day 25 (lazy kings may know none; that is who they are).
   counsel — floors prevent permanent wipeout.
 - localStorage persistence depends on the viewer (see Saving).
 - Sound is a tiny synth, off by default; no music.
+- Walls (v1.4): gates are walkable for friendlies by design (the
+  king bars them in fiction; hostile parties are intercepted into
+  a siege instead of pathing through). A far watchtower stays an
+  outpost outside the ring. Corner sprites are L-shaped posts on
+  diagonal ring steps. Rival wall building is aggregate (segments
+  appear over time, no rival builders).
 
 ## Roadmap (Cat's 6 stages) — complete
 
@@ -229,7 +268,9 @@ arts by day 25 (lazy kings may know none; that is who they are).
    planner (plaza, main street, neighbourhoods)
 9. ✅ **v1.3 Scale** — realistic proportions (person ≈ door, doubled
    building footprints), 288×288 map, A* pathfinding + spatial
-   search, RLE-compressed saves, old saves still load ← this build
+   search, RLE-compressed saves, old saves still load
+10. ✅ **v1.4 Walls** — palisade→stone ring, street gates, sieges,
+    breaches, repairs, extensions, rival walls ← this build
 
 ## Project layout
 
@@ -238,8 +279,9 @@ shrine-and-crown/
   index.html              ← built single-file game (open this)
   blender/make_characters.py ← KayKit rig → animated sprite sheets
   blender/make_world.py   ← Blender models → building/nature sprites
+  blender/make_walls.py   ← Blender models → palisade/stone wall sprites
   blender/make_sprites.py ← original Stage 1 sprite script (superseded)
-  assets/sprites/*.png    ← 23 PNGs: 20 world sprites + char/king/militia sheets
+  assets/sprites/*.png    ← 35 PNGs: 32 world/wall sprites + char/king/militia sheets
   assets/kaykit/LICENSE.txt ← KayKit CC0 license (see CREDITS.md)
   src/
     config.js    tuning numbers, building defs, terrain/node codes
@@ -250,7 +292,8 @@ shrine-and-crown/
     people.js    ages/traits/families, happiness/loyalty, unrest, succession
     prayer.js    prayer triggers, counsel, compliance, trust, shaping
     events.js    random events, seasons, event counsel + effects
-    rivals.js    rival villages, diplomacy, caravans, raids, war, militia
+    rivals.js    rival villages, diplomacy, caravans, raids, war, militia, sieges
+    walls.js     v1.4 ring geometry, projects, damage/breach, rival walls
     economy.js   game state, stockpiles, buildings, eating, day cycle, log
     ai.js        decree execution, peasant task AI, king movement, fog, A*
     save.js      versioned save schema, slots/autosave, export/import
@@ -271,6 +314,9 @@ shrine-and-crown/
     test_visual.js  animation mapping, frame clock, sheets, v1.0 saves
     test_buildings.js 8 buildings, planner zoning, effects, balance
     test_scale.js   288 map, proportions, perf bounds, old-save fixture
+    test_walls.js   ring geometry, pathing, siege/breach/repair, rivals
+    balance_walls.js 10 seeds x 25 days + forced raid comparison
+    cdp_walls.js    walled village / gate raid / rival screenshots
     cdp_scale.js    default/grown/region/world screenshots + fps
     cdp_buildings.js  grown-village + King-panel screenshots
     cdp_visual.js   staged job/battle/rival scenes at phone size
@@ -287,7 +333,7 @@ Android file viewer.
 ## Rebuild & verify
 
 ```bash
-python3 build.py   # also writes ~/workspace/Shrine-and-Crown-v1.3.html
+python3 build.py   # also writes ~/workspace/Shrine-and-Crown-v1.4.html
 node tests/test_stage1.js   # 44 checks
 node tests/test_stage2.js   # 21 checks
 node tests/test_stage3.js   # 29 checks

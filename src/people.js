@@ -221,6 +221,7 @@
     var militia = state.peasants.filter(function (q) { return q.militia; }).length;
     var threat = state.diplomacy ? state.diplomacy.threatLevel : 0;
     var safety = 54 + Math.min(26, towers * 13) +
+      (SC.walls ? SC.walls.safetyAdd(state, 0) : 0) + // v1.4 ring
       Math.min(18, militia * 3.2) +
       (SC.buildings.has(state, 0, 'barracks') ? 5 : 0) +
       Math.min(6, SC.buildings.working(state, 0, 'well') * 3) - threat * 17 -

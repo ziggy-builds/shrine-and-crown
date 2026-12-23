@@ -162,7 +162,20 @@
     build_tavern:    { label: 'Build a tavern', icon: '🍺', goal: 'content', build: 'tavern' },
     build_barracks:  { label: 'Build barracks', icon: '🛡️', goal: 'defend', build: 'barracks' },
     build_well:      { label: 'Dig a well', icon: '🪣', goal: 'content', build: 'well' },
-    build_library:   { label: 'Build a library', icon: '📖', goal: 'grow', build: 'library' }
+    build_library:   { label: 'Build a library', icon: '📖', goal: 'grow', build: 'library' },
+    // v1.4 walls: no `build` field — ai.planner starts a walls.js
+    // project instead of a single construction site.
+    raise_palisade:  { label: 'Raise the palisade', icon: '🪵', goal: 'defend', wall: 'build' },
+    upgrade_walls:   { label: 'Upgrade to stone walls', icon: '🏰', goal: 'defend', wall: 'upgrade' },
+    extend_walls:    { label: 'Extend the walls', icon: '🛡️', goal: 'defend', wall: 'extend' },
+    repair_walls:    { label: 'Repair the walls', icon: '🔨', goal: 'defend', wall: 'repair' }
+  };
+  // v1.4: how each trait feels about wall decrees (applied in
+  // computeMods alongside the per-trait decree weights above).
+  var WALL_TRAIT_W = {
+    pious: 0.8, stubborn: 1.3, greedy: 0.8, kind: 0.45, warlike: 2.6,
+    cautious: 1.9, paranoid: 3.0, ambitious: 1.5, lazy: 0.3,
+    industrious: 1.6, generous: 0.5, cruel: 1.4
   };
 
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
@@ -192,6 +205,10 @@
       });
       if (m.decree) Object.keys(m.decree).forEach(function (d) {
         mods.decreeWeights[d] *= m.decree[d];
+      });
+      if (WALL_TRAIT_W[id]) ['raise_palisade', 'upgrade_walls',
+        'extend_walls', 'repair_walls'].forEach(function (d) {
+        mods.decreeWeights[d] *= WALL_TRAIT_W[id];
       });
       if (m.caps) Object.keys(m.caps).forEach(function (b) {
         mods.caps[b] += m.caps[b];
@@ -458,6 +475,9 @@
     need.stockpile_wood = clamp(1.3 - stockFrac(state, 'wood') * 1.15, 0.04, 1.4);
     need.stockpile_stone = clamp(1.3 - stockFrac(state, 'stone') * 1.15, 0.04, 1.4);
     need.scout = clamp(0.95 - exploredFrac * 1.6, 0.10, 0.95);
+    // v1.4: walls/research/civic decrees compete; an ambitious king
+    // still sends scouts into the unknown.
+    if (has(k, 'ambitious')) need.scout *= 1.25;
     need.rest = s.food < 40 ? 0.05
       : 0.26 + (state.dayFrac > 0.62 ? 0.18 : 0) +
         (foodFrac > 0.9 ? 0.25 : 0);
@@ -493,8 +513,12 @@
     need.research = 0;
     var studyActive = false;
     if (SC.research && SC.research.available(state, 0).length) {
-      need.research = state.day < 2 ? 0.22 : state.day < 5 ? 0.58 : 0.92;
+      // v1.4: walls compete for decrees; study holds its own once
+      // the village is established, especially with no art known.
+      need.research = state.day < 2 ? 0.22 : state.day < 5 ? 0.58 : 1.12;
       var rsNow = SC.research.researchOf(state, 0);
+      if (state.day > 6 && rsNow.known.length === 0 && !rsNow.current)
+        need.research += 0.45;
       if (rsNow.current && rsNow.progress > 0) {
         need.research += 0.85; studyActive = true;
       }
@@ -544,6 +568,9 @@
       SC.CFG.NEW_BUILDINGS.forEach(function (t2) { ownedNew += countType(state, t2); });
       n *= 1 / (1 + ownedNew * 0.16);
       if (studyActive) n *= 0.7; // he finishes the study first
+      // v1.4: walls/research compete for decrees; civic ambition
+      // holds its own in an established village.
+      if (pop >= 9) n *= 1.3;
       if (s.food < 45 || housing - pop <= 0) n *= 0.32; // essentials first
       // Can't pay yet? Still decree-able (gather first), just less urgent.
       var cost = SC.CFG.BUILDINGS[type].cost;
@@ -555,6 +582,40 @@
       else if (affordFrac < 1) n *= 0.8;
       need[id] = n;
     });
+    // v1.4 walls: threat and fresh raids make even a kind or lazy
+    // king want timber between his people and the world; a project
+    // under way keeps its decree so builders gather and hammer on.
+    need.raise_palisade = 0; need.upgrade_walls = 0;
+    need.extend_walls = 0; need.repair_walls = 0;
+    if (SC.walls) {
+      var wInf = SC.walls.info(state, 0);
+      var wThreat = SC.walls.threatLevel(state, 0);
+      var wProject = wInf.project;
+      // Builders keep hammering whatever the decree (ai.decide), so
+      // project persistence is modest — research/food can still win
+      // the decree while the ring rises.
+      if (wProject === 'build') need.raise_palisade = 0.8;
+      else if (wProject === 'upgrade') need.upgrade_walls = 0.75;
+      else if (wProject === 'extend') need.extend_walls = 0.75;
+      else if (wProject === 'repair') need.repair_walls = 0.9;
+      else if (wInf.tier === 0) {
+        need.raise_palisade = clamp(0.22 + wThreat * 1.35 +
+          (state.day > 6 ? 0.34 : 0) + (pop >= 10 ? 0.3 : 0) +
+          (knownRivals ? 0.18 : 0) - (state.day < 3 ? 0.55 : 0) -
+          (s.food < 45 ? 0.5 : 0), 0, 2.6);
+        // A young village establishes itself first — unless trouble
+        // has already shown itself, walls wait a few days.
+        if (state.day < 5 && wThreat < 0.45) need.raise_palisade *= 0.4;
+      } else {
+        if (wInf.breached > 0) need.repair_walls = 2.2;
+        else if (wInf.damaged >= 2) need.repair_walls = 0.8 + wThreat * 0.6;
+        if (SC.walls.canUpgrade(state, 0))
+          need.upgrade_walls = clamp(0.42 + wThreat * 1.1 +
+            (state.day > 12 ? 0.25 : 0) - (s.stone < 40 ? 0.3 : 0), 0, 2.2);
+        if (SC.walls.needsExtend(state, 0))
+          need.extend_walls = 0.95 + wThreat * 0.5;
+      }
+    }
     if (underConstruction) { // one site at a time; gather meanwhile
       need.build_farm *= 0.15; need.build_house *= 0.15; need.fortify *= 0.3;
       SC.CFG.NEW_BUILDINGS.forEach(function (type) {
@@ -573,6 +634,8 @@
       // Don't repeat the same decree forever — unless stubborn.
       if (k.decree && k.decree.id === id)
         score *= id === 'research' ? 0.95 // study is a long project
+               : (SC.king.DECREES[id].wall && SC.walls &&
+                  SC.walls.info(state, 0).project) ? 0.9 // wall project
                : has(k, 'stubborn') ? 0.92 : 0.52;
       else if (id !== 'research' && !has(k, 'stubborn') &&
                k.decreeHistory.indexOf(id) >= 0)
@@ -648,7 +711,16 @@
       build_tavern: 'a tavern gives the people somewhere to laugh — and travelers a reason to stay',
       build_barracks: 'barracks mean more spears, mustered faster',
       build_well: 'clean water fights sickness and fire alike',
-      build_library: 'a library makes every study fly'
+      build_library: 'a library makes every study fly',
+      raise_palisade: (function () {
+        var th = SC.walls ? SC.walls.threatLevel(state, 0) : 0;
+        return th > 0.55
+          ? 'enemies have shown themselves — timber must ring the village before they return'
+          : 'a palisade of pointed timber will make raiders think twice';
+      })(),
+      upgrade_walls: 'stone does not burn and gates of stone shrug off raids — the palisade must become a wall',
+      extend_walls: 'the village has outgrown its ring — a larger wall must enclose the whole core',
+      repair_walls: 'a breached or battered wall is an invitation — builders must make it whole'
     }[choice.id];
     var driver = drivingTrait(k, choice.id);
     return needWhy + (driver ? ' — ' + TRAIT_WHY[driver] + '.' : '.');

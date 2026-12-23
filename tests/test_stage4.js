@@ -7,7 +7,7 @@ const path = require('path');
 
 globalThis.window = undefined;
 for (const m of ['config.js', 'rng.js', 'mapgen.js', 'king.js', 'research.js',
-                 'people.js', 'prayer.js', 'events.js', 'rivals.js',
+                 'people.js', 'prayer.js', 'events.js', 'rivals.js', 'walls.js',
                  'economy.js', 'ai.js', 'save.js', 'sound.js']) {
   vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'src', m), 'utf8'),
                       { filename: m });

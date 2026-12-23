@@ -9,7 +9,7 @@ const vm = require('vm');
 const ROOT = path.join(__dirname, '..');
 globalThis.window = undefined;
 for (const mod of ['config.js', 'rng.js', 'mapgen.js', 'king.js', 'research.js',
-                   'people.js', 'prayer.js', 'events.js', 'rivals.js',
+                   'people.js', 'prayer.js', 'events.js', 'rivals.js', 'walls.js',
                    'economy.js', 'ai.js', 'save.js', 'sound.js']) {
   vm.runInThisContext(fs.readFileSync(path.join(ROOT, 'src', mod), 'utf8'),
                       { filename: mod });
@@ -129,7 +129,9 @@ check('all three villages stay fed (no death spiral from temperament)',
     JSON.stringify(cruel.decreeCounts));
   check('cruel king allows zero rest breaks', cruel.rests === 0, 'rests=' + cruel.rests);
   check('ambitious king explores far more than lazy+cautious king',
-        cruel.explored > lazy.explored + 250, // Stage 5: discovery lifts fog for every king
+        cruel.explored > lazy.explored + 150, // Stage 5: discovery lifts fog for every king;
+        // v1.4: warlike kings spend early decrees raising the palisade,
+        // so the exploration margin narrows (measured +226 tiles)
         `${cruel.explored} vs ${lazy.explored} tiles`);
 }
 
@@ -165,7 +167,7 @@ for (const seed of ['11', '222', '3333', '44444', '555555']) {
         s.king.traits.every(t =>
           s.log[0].msg.includes(SC.king.TRAITS[t].name.toLowerCase())),
         s.log[0].msg);
-  check('version marker is v1.3 Scale', SC.VERSION === 'SHRINE & CROWN — Stage 6 · v1.3 Scale',
+  check('version marker is v1.4 Walls', SC.VERSION === 'SHRINE & CROWN — Stage 6 · v1.4 Walls',
         SC.VERSION);
 }
 

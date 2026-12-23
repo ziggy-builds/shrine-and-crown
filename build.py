@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Bundle SHRINE & CROWN v1.3 Scale into ONE self-contained HTML file.
+"""Bundle SHRINE & CROWN v1.4 Walls into ONE self-contained HTML file.
 Concatenates src/*.js (plain scripts on window.SC, no ES modules),
 inlines src/style.css, and embeds assets/sprites/*.png as base64 data URIs.
-Outputs: index.html (here) and ~/workspace/Shrine-and-Crown-v1.3.html
+Outputs: index.html (here) and ~/workspace/Shrine-and-Crown-v1.4.html
 (Earlier stage delivery files are left untouched.)
 The result works opened directly as file:// — zero dependencies, no server.
 """
@@ -10,13 +10,17 @@ import base64, os, shutil, sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 MODULES = ["config.js", "rng.js", "mapgen.js", "king.js", "research.js",
-           "people.js", "prayer.js", "events.js", "rivals.js",
+           "people.js", "prayer.js", "events.js", "rivals.js", "walls.js",
            "economy.js", "ai.js", "save.js", "sound.js",
            "render.js", "ui.js", "main.js"]
 SPRITES = ["townhall", "house", "house2", "shrine", "farm", "watchtower",
            "tree", "tree2", "pine", "rock", "iron", "gold",
            "granary", "sawmill", "smithy", "market", "tavern",
            "barracks", "well", "library",
+           "palisade_h", "palisade_v", "palisade_corner",
+           "gate_h", "gate_v", "gate_h_open",
+           "stonewall_h", "stonewall_v", "stonewall_corner",
+           "stonegate_h", "stonegate_v", "stonegate_h_open",
            "char", "king", "militia"]
 
 def read(path):
@@ -46,7 +50,7 @@ def main():
     out = os.path.join(ROOT, "index.html")
     with open(out, "w", encoding="utf-8") as f:
         f.write(html)
-    versioned = os.path.expanduser("~/workspace/Shrine-and-Crown-v1.3.html")
+    versioned = os.path.expanduser("~/workspace/Shrine-and-Crown-v1.4.html")
     shutil.copyfile(out, versioned)
     print(f"sprites: {len(SPRITES)} PNGs, {total // 1024} KB raw")
     print(f"built {out} ({os.path.getsize(out) // 1024} KB)")

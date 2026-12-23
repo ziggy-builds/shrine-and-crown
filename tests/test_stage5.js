@@ -7,7 +7,7 @@ const path = require('path');
 
 globalThis.window = undefined;
 for (const m of ['config.js', 'rng.js', 'mapgen.js', 'king.js', 'research.js',
-                 'people.js', 'prayer.js', 'events.js', 'rivals.js',
+                 'people.js', 'prayer.js', 'events.js', 'rivals.js', 'walls.js',
                  'economy.js', 'ai.js', 'save.js', 'sound.js']) {
   vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'src', m), 'utf8'),
                       { filename: m });
@@ -346,7 +346,7 @@ console.log('— long sanity: 3 seeds × 20 days —');
      Array.isArray(snap.wars) && Array.isArray(snap.parties) &&
      Array.isArray(snap.diplomacyLog),
      'snapshot: rivals/relations/wars/parties/diplomacy log');
-  ok(SC.VERSION === 'SHRINE & CROWN — Stage 6 · v1.3 Scale', 'version marker v1.3 Scale');
+  ok(SC.VERSION === 'SHRINE & CROWN — Stage 6 · v1.4 Walls', 'version marker v1.4 Walls');
 }
 
 console.log('\nStage 5: ' + passed + ' passed, ' + failed + ' failed');

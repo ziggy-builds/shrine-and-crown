@@ -216,6 +216,9 @@
       state.buildings.map(function (b) {
         return b.type + (b.done ? '' : Math.round(b.progress / b.buildSeconds * 10));
       }).join(','),
+      SC.walls ? (function () { var wi = SC.walls.info(state, 0);
+        return wi.tier + ',' + wi.done + ',' + wi.breached + ',' +
+               wi.damaged + ',' + (wi.project || '-'); })() : '',
       SC.research ? SC.research.snapshotData(state).known.join(',') + ':' +
         (SC.research.snapshotData(state).current || '-') + ':' +
         Math.round(SC.research.progressFrac(state, 0) * 20) : '',
@@ -283,7 +286,8 @@
                 ' · ' + esc(r.end) + '</div>';
             }).join('')
           : '') +
-        buildingsHtml(state) + researchHtml(state) + sagaHtml(state) +
+        defenceHtml(state) + buildingsHtml(state) +
+        researchHtml(state) + sagaHtml(state) +
         (SC.rivals ? '<p>⚔️ Militia <b>' + SC.rivals.militiaOf(state, 0) +
           '</b> · village strength <b>' + SC.rivals.strengthOf(state, 0) +
           '</b> · ⛏️ iron ' + Math.floor(state.stock.iron || 0) +
@@ -419,6 +423,15 @@
                 (r.research.current ? ' · studying ' +
                   esc(SC.research.TECHS[r.research.current].name) : '') +
                 '</span>' : '') +
+            (SC.walls && SC.walls.info(state, r.index).tier > 0
+              ? '<br><span class="dim">' +
+                (SC.walls.info(state, r.index).tier >= 2
+                  ? '🏰 Stone walls' : '🪵 Palisade') + ' ' +
+                Math.round(SC.walls.info(state, r.index).pct * 100) +
+                '% ring' +
+                (SC.walls.info(state, r.index).intact ? ', intact'
+                  : SC.walls.info(state, r.index).breached
+                  ? ', BREACHED' : ', unfinished') + '</span>' : '') +
             '<br><span class="dim">Last: ' + esc(r.lastAction) +
             '</span></p></div>';
         });
@@ -625,6 +638,58 @@
     box.classList.remove('hidden');
   }
 
+  function defenceHtml(state) {
+    if (!SC.walls) return '';
+    var inf = SC.walls.info(state, 0);
+    var tierName = inf.tier >= 2 ? '🏰 Stone walls'
+      : inf.tier === 1 ? '🪵 Palisade' : '— no walls yet';
+    var status;
+    if (inf.tier === 0)
+      status = 'The village stands open. A warlike or frightened ' +
+        'king will decree a palisade; your counsel can urge one.';
+    else if (inf.project === 'build')
+      status = 'Builders are raising the ring: ' + inf.done + ' of ' +
+        inf.segments + ' segments standing (' +
+        Math.round(inf.pct * 100) + '%). Gaps are real until it closes.';
+    else if (inf.project === 'extend')
+      status = 'A larger ring is rising beyond the old (' +
+        Math.round(inf.pendingPct * 100) + '% built); the old wall ' +
+        'guards until the new one closes.';
+    else if (inf.project === 'upgrade')
+      status = 'Stone is replacing timber segment by segment.';
+    else if (inf.project === 'repair')
+      status = 'Builders are repairing the damaged wall.';
+    else if (inf.breached > 0)
+      status = '💥 BREACHED — ' + inf.breached + ' gap(s) in the ring! ' +
+        'Raiders can walk straight in until repaired.';
+    else if (inf.intact)
+      status = 'The ring is complete and intact. Raiders must ' +
+        'batter a gate while your militia shoots from the wall.';
+    else status = 'The ring stands at ' + Math.round(inf.pct * 100) + '%.';
+    var next = '';
+    var scores = state.king.lastScores || {};
+    var bestWall = null, bestScore = -1;
+    ['raise_palisade', 'upgrade_walls', 'extend_walls', 'repair_walls']
+      .forEach(function (id) {
+        if (scores[id] > bestScore) { bestScore = scores[id]; bestWall = id; }
+      });
+    if (bestWall && SC.king.DECREES[bestWall])
+      next = '<br><span class="dim">Next defence the king is weighing: <b>' +
+        SC.king.DECREES[bestWall].icon + ' ' +
+        esc(SC.king.DECREES[bestWall].label) + '</b></span>';
+    var upgradeNote = inf.tier === 1 && !SC.walls.canUpgrade(state, 0)
+      ? '<br><span class="dim">Stone upgrade needs 🏯 Fortification ' +
+        'research.</span>' : '';
+    return '<p id="defence-section" style="margin:8px 0 2px">' +
+      '<b>🛡️ Defences</b> <span class="dim">(walls, gates, militia)</span></p>' +
+      '<div class="building-row"><b>' + tierName + '</b>' +
+      (inf.segments ? ' · ' + inf.done + '/' + inf.segments +
+        ' segments · ' + inf.gates + ' gate tiles at ' + inf.gateHp +
+        '% hp' + (inf.damaged ? ' · ' + inf.damaged + ' damaged' : '') +
+        (inf.manned ? ' · <b>manned!</b>' : '') : '') +
+      '<br><span class="dim">' + esc(status) + '</span>' + next +
+      upgradeNote + '</div>';
+  }
   function buildingsHtml(state) {
     var cap = SC.king.caps(state);
     var types = ['house', 'farm', 'watchtower'].concat(SC.CFG.NEW_BUILDINGS);
@@ -741,7 +806,7 @@
   function renderStart(info) {
     var box = $('start-screen');
     var html = '<div class="start-title">SHRINE &amp; CROWN</div>' +
-      '<div class="start-sub">Stage 6 · v1.3 Scale — the complete game<br>' +
+      '<div class="start-sub">Stage 6 · v1.4 Walls — the complete game<br>' +
       'You are the god. You watch — you do not command.</div>' +
       '<div class="start-loop">👑 A king rules a small village by his ' +
       'own traits. 🙏 When he prays at your shrine, you may counsel ' +

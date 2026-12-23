@@ -44,7 +44,7 @@
       desc: 'Caravans bring back 20% more in payment.',
       traits: { greedy: 1.8, ambitious: 1.4, generous: 1.3, industrious: 1.2 } },
     fortification: { name: 'Fortification', icon: '🏯', seconds: 190,
-      desc: 'Watchtowers watch further and count for more strength.',
+      desc: 'Watchtowers count for more strength — and the palisade can be rebuilt in stone.',
       traits: { paranoid: 1.9, warlike: 1.6, cautious: 1.5, stubborn: 1.2 } }
   };
   var TECH_IDS = Object.keys(TECHS);

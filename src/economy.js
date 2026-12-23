@@ -37,6 +37,9 @@
         for (var x = b.x; x < b.x + b.w; x++)
           if (x >= 0 && y >= 0 && x < m.w && y < m.h) blocked[y * m.w + x] = 1;
     });
+    // v1.4: finished wall segments block; gates stay walkable
+    // for friendlies (hostiles are intercepted in rivals.js).
+    if (SC.walls && state.walls) SC.walls.applyBlocked(state, blocked);
     state.blocked = blocked;
   }
 
@@ -134,6 +137,7 @@
     if (SC.events) SC.events.initState(state);
     if (SC.rivals) SC.rivals.initState(state); // Stage 5 neighbours
     if (SC.research) { SC.research.initState(state); SC.research.initRivals(state); }
+    if (SC.walls) SC.walls.ensure(state); // v1.4: no walls yet, by design
     log(state, 'You watch. You do not command — but when he prays at ' +
       'your shrine, you may answer… or stay silent.', 'god');
     if (SC.ai && SC.ai.updateFog) SC.ai.updateFog(state, true);

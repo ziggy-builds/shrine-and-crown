@@ -559,6 +559,12 @@
       if (!SC.rivals.allied(state, a, b)) SC.rivals.formAlliance(state, a, b);
       return this.forceDiplomacy(a, b, 'betrayal');
     },
+    // v1.4 hook: instant complete ring (staging/tests).
+    forceWalls: function (idx, tier) {
+      var inf = SC.walls.forceBuild(state, idx || 0, tier || 1);
+      SC.ui.update(state, selected, hooks);
+      return inf;
+    },
     centerOn: function (tx, ty) {
       cam.x = (tx + 0.5) * CFG.TILE; cam.y = (ty + 0.5) * CFG.TILE;
       followId = null; clampCam();
@@ -683,6 +689,7 @@
       diplomacy: SC.rivals ? SC.rivals.snapshotData(state) : null,
       stats: state.stats, exploredTiles: explored,
       research: SC.research ? SC.research.snapshotData(state) : null,
+      walls: SC.walls ? SC.walls.snapshotData(state) : null,
       buildings: (function () {
         var out = {};
         Object.keys(CFG.BUILDINGS).forEach(function (t) {

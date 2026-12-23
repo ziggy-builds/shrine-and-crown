@@ -174,6 +174,17 @@
     var savedChance = (ev.data.waterNear ? 0.72 : 0.34) +
                       (ev.data.helped ? 0.25 : 0) +
                       SC.buildings.effects(state, 0).fireSaveBonus;
+    // v1.4: flames lick the palisade if it stands near (stone
+    // walls are immune).
+    if (SC.walls) {
+      var wv = SC.walls.of(state, 0);
+      wv.segments.forEach(function (sg) {
+        if (sg.done && !sg.water && sg.tier === 1 &&
+            Math.abs(sg.x - (b.x + b.w / 2)) <= 4 &&
+            Math.abs(sg.y - (b.y + b.h / 2)) <= 4)
+          SC.walls.damageSegment(state, 0, sg, 26, 'fire');
+      });
+    }
     if (state.rng.chance(savedChance)) {
       b.hp = 72;
       log(state, '🧯 The fire is beaten back! The ' + b.name.toLowerCase() +
@@ -201,21 +212,30 @@
                   (hasKing(state, 'warlike') ? 0.18 : 0) +
                   (hasKing(state, 'paranoid') ? 0.10 : 0);
     var frac = clamp(state.rng.range(0.16, 0.30) - defence, 0.04, 0.32);
+    // v1.4: an intact ring keeps bandits outside the stores.
+    var walled = SC.walls && SC.walls.isIntact(state, 0);
+    if (walled) frac *= SC.walls.info(state, 0).tier >= 2 ? 0.22 : 0.38;
     var stolenFood = Math.floor(state.stock.food * frac);
     var stolenWood = Math.floor(state.stock.wood * frac * 0.7);
     state.stock.food -= stolenFood;
     state.stock.wood -= stolenWood;
     var ev = startActive(state, 'bandits',
       { stolenFood: stolenFood, stolenWood: stolenWood, towers: towers });
-    log(state, '🏴‍☠️ BANDITS raid the stores! They make off with ' +
-      stolenFood + ' food and ' + stolenWood + ' wood' +
-      (towers ? ' — the watchtower limited the damage.' :
-                ' — no watchtower warned the village.') +
+    log(state, '🏴‍☠️ BANDITS ' + (walled
+      ? 'prowl outside the walls! The gates hold; they snatch only ' +
+        stolenFood + ' food and ' + stolenWood + ' wood from the fields.'
+      : 'raid the stores! They make off with ' +
+        stolenFood + ' food and ' + stolenWood + ' wood' +
+        (towers ? ' — the watchtower limited the damage.' :
+                  ' — no watchtower warned the village.')) +
       ' They linger nearby, demanding more.', 'event');
+    if (SC.walls) SC.walls.noteThreat(state, 0);
     banner(state, '🏴‍☠️ Bandits raid the stores — ' + stolenFood +
       ' food, ' + stolenWood + ' wood stolen');
-    state.village.trauma = clamp(state.village.trauma + 22, 0, 45);
-    state.village.morale = clamp(state.village.morale - 7, -25, 25);
+    state.village.trauma = clamp(state.village.trauma +
+      (walled ? 10 : 22), 0, 45);
+    state.village.morale = clamp(state.village.morale -
+      (walled ? 3 : 7), -25, 25);
     state.peasants.forEach(function (p) { p.fleeUntil = state.time + 10; });
     record(state, ev, 'stole ' + stolenFood + ' food, ' + stolenWood + ' wood');
     requestEventPrayer(state, 'bandits');
@@ -483,6 +503,7 @@
         var militiaC = state.peasants.filter(function (q) { return q.militia; }).length;
         var chance = 0.42 + towers * 0.16 + Math.min(0.3, militiaC * 0.07) +
                      (hasKing(state, 'warlike') ? 0.18 : 0) +
+                     (SC.walls && SC.walls.isIntact(state, 0) ? 0.2 : 0) +
                      (full ? 0.12 : 0);
         var ban = activeOf(state, 'bandits');
         if (state.rng.chance(chance)) {

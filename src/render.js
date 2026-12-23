@@ -20,7 +20,16 @@
     watchtower: 2.6, granary: 3.5, sawmill: 5.2, smithy: 3.2,
     market: 5.4, tavern: 5.2, barracks: 5.2, well: 2.2, library: 3.6,
     tree: 2.35, tree2: 2.2, pine: 2.0,
-    rock: 2.2, iron: 2.2, gold: 2.2
+    rock: 2.2, iron: 2.2, gold: 2.2,
+    // v1.4 wall segments: one tile of footprint each; horizontal
+    // runs overlap slightly so the ring reads continuous.
+    // Draw widths measured by blender/make_walls.py (55.68px/tile,
+    // matching the house sprite scale). N-S segments are narrow
+    // and tall: modelled 1 tile deep so they stack up the grid.
+    palisade_h: 1.131, palisade_v: 0.485, palisade_corner: 1.203,
+    gate_h: 1.185, gate_v: 0.629, gate_h_open: 1.185,
+    stonewall_h: 1.149, stonewall_v: 0.593, stonewall_corner: 1.311,
+    stonegate_h: 1.239, stonegate_v: 0.700, stonegate_h_open: 1.239
   };
   var PERSON_DRAW = 1.52, KING_DRAW = 1.62;
   var drawScale = 1; // set per render() from the world's scale
@@ -81,7 +90,8 @@
     opts = opts || {};
     var party = opts.party;
     if (party) {
-      if (party.phase === 'battling') return { sheet: 'militia', anim: 'fight' };
+      if (party.phase === 'battling' || party.phase === 'sieging')
+        return { sheet: 'militia', anim: 'fight' };
       if (party.kind === 'caravan') return { sheet: 'char', anim: 'carry' };
       return { sheet: 'militia', anim: 'walk' };
     }
@@ -101,7 +111,8 @@
         return { sheet: 'char', anim: t.res === 'wood' ? 'chop'
                : t.res === 'food' ? 'harvest' : 'mine' };
       if (t.type === 'farm') return { sheet: 'char', anim: 'harvest' };
-      if (t.type === 'build') return { sheet: 'char', anim: 'build' };
+      if (t.type === 'build' || t.type === 'wall')
+        return { sheet: 'char', anim: 'build' };
       if (t.type === 'guard') return { sheet: 'militia', anim: 'guard' };
       if (t.type === 'study') return { sheet: 'char', anim: 'pray' };
     }
@@ -537,6 +548,24 @@
         drawables.push({ kind: 'person', p: u, baseY: u.y + 6, party: party });
       });
     });
+    // v1.4 wall segments, painter-sorted with everything else:
+    // people behind the wall are occluded, in front drawn over.
+    if (SC.walls && state.walls) {
+      for (var wvi = 0; wvi <= (state.rivals || []).length; wvi++) {
+        if (wvi > 0 && !state.rivals[wvi - 1].discovered) continue;
+        var wv = SC.walls.of(state, wvi);
+        var wsegs = wv.pending
+          ? wv.segments.concat(wv.pending.segments) : wv.segments;
+        wsegs.forEach(function (sg) {
+          if (sg.water) return;
+          if (sg.x < x0 - 1 || sg.x > x1 + 1 ||
+              sg.y < y0 - 2 || sg.y > y1 + 1) return;
+          if (!state.explored[sg.y * m.w + sg.x]) return;
+          drawables.push({ kind: 'wall', seg: sg, owner: wvi,
+                           baseY: (sg.y + 1) * TILE });
+        });
+      }
+    }
     (state.graves || []).forEach(function (g) {
       drawables.push({ kind: 'grave', g: g, baseY: (g.y + 0.85) * TILE });
     });
@@ -552,6 +581,99 @@
           cx += Math.sin(animClock * 26 + d.tx) * tilePx * 0.022;
         shadow(ctx, cx, baseY - tilePx * 0.06, tilePx * 0.55 * drawScale);
         drawSprite(ctx, d.name, cx, baseY, tilePx);
+      } else if (d.kind === 'wall') {
+        var sg = d.seg;
+        var wcx = sx((sg.x + 0.5) * TILE), wbase = sy((sg.y + 1) * TILE) + tilePx * 0.04;
+        shadow(ctx, wcx, wbase - tilePx * 0.05, tilePx * 0.5);
+        var stone = sg.tier >= 2;
+        var threatened = d.owner === 0 && SC.walls &&
+          (SC.walls.of(state, 0).siegeGate ||
+           state.time < SC.walls.of(state, 0).manUntil);
+        var sprite = sg.kind === 'gate'
+          ? (stone ? 'stonegate_' : 'gate_') + sg.orient +
+            (threatened ? '' : '_open')
+          : sg.kind === 'corner'
+          ? (stone ? 'stonewall_corner' : 'palisade_corner')
+          : (stone ? 'stonewall_' : 'palisade_') + sg.orient;
+        if (!images[sprite] || !images[sprite].naturalWidth)
+          sprite = sprite.replace('_open', '');
+        var breachedSeg = sg.done && sg.hp <= 0;
+        if (breachedSeg) {
+          // Rubble in the gap: broken stubs, no wall.
+          ctx.fillStyle = stone ? '#6d7278' : '#5a4028';
+          ctx.fillRect(wcx - tilePx * 0.42, wbase - tilePx * 0.34,
+                       tilePx * 0.3, tilePx * 0.34);
+          ctx.fillRect(wcx + tilePx * 0.14, wbase - tilePx * 0.22,
+                       tilePx * 0.28, tilePx * 0.22);
+          ctx.fillStyle = 'rgba(40,30,20,0.75)';
+          ctx.fillRect(wcx - tilePx * 0.12, wbase - tilePx * 0.12,
+                       tilePx * 0.24, tilePx * 0.12);
+          if (tilePx >= 16) {
+            ctx.font = Math.round(tilePx * 0.55) + 'px system-ui, sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+            ctx.fillText('💥', wcx, wbase - tilePx * 0.5);
+          }
+        } else if (!sg.done) {
+          // Ghost + scaffold + progress, like buildings.
+          ctx.save(); ctx.globalAlpha = 0.4;
+          drawSprite(ctx, sprite, wcx, wbase, tilePx);
+          ctx.restore();
+          ctx.strokeStyle = 'rgba(120,84,44,0.9)';
+          ctx.lineWidth = Math.max(1.5, tilePx * 0.06);
+          ctx.strokeRect(sx(sg.x * TILE) + 2, sy(sg.y * TILE) + 2,
+                         tilePx - 4, tilePx - 4);
+          var wfrac = Math.min(1, sg.progress /
+            (SC.walls ? SC.walls.WALL.BUILD_SECONDS[sg.kind] : 7));
+          if (sg.progress > 0) {
+            ctx.fillStyle = 'rgba(0,0,0,0.55)';
+            ctx.fillRect(wcx - tilePx * 0.4, wbase + 3, tilePx * 0.8, 6);
+            ctx.fillStyle = '#ffd34d';
+            ctx.fillRect(wcx - tilePx * 0.4 + 1, wbase + 4,
+                         (tilePx * 0.8 - 2) * wfrac, 4);
+          }
+        } else if (sg.kind === 'corner') {
+          // Corner post sits at ~80% (palisade) / 74% (stone) of
+          // sprite width; anchor that point on the tile centre and
+          // flip for east-side corners.
+          var frac = stone ? 0.74 : 0.80;
+          var drawW = (SPRITE_DRAW[sprite] || 1) * tilePx * drawScale;
+          var ringC = SC.walls && SC.walls.of(state, d.owner).ring;
+          var east = ringC && sg.x > (ringC.x0 + ringC.x1) / 2;
+          ctx.save();
+          if (east) {
+            ctx.translate(wcx, 0); ctx.scale(-1, 1); ctx.translate(-wcx, 0);
+          }
+          drawSprite(ctx, sprite, wcx + (0.5 - frac) * drawW, wbase, tilePx);
+          ctx.restore();
+        } else {
+          drawSprite(ctx, sprite, wcx, wbase, tilePx);
+          // Damaged: cracks + scorch so battered segments read.
+          if (sg.hp < sg.maxHp * 0.62 && tilePx >= 13) {
+            ctx.strokeStyle = 'rgba(25,18,12,0.85)';
+            ctx.lineWidth = Math.max(1.2, tilePx * 0.045);
+            ctx.beginPath();
+            var topY2 = wbase - tilePx * (stone ? 2.1 : 1.7);
+            ctx.moveTo(wcx - tilePx * 0.18, topY2);
+            ctx.lineTo(wcx - tilePx * 0.05, topY2 + tilePx * 0.55);
+            ctx.lineTo(wcx - tilePx * 0.22, topY2 + tilePx * 1.05);
+            ctx.moveTo(wcx + tilePx * 0.24, topY2 + tilePx * 0.2);
+            ctx.lineTo(wcx + tilePx * 0.1, topY2 + tilePx * 0.8);
+            ctx.stroke();
+            if (sg.hp < sg.maxHp * 0.32) {
+              ctx.fillStyle = 'rgba(20,14,10,0.4)';
+              ctx.fillRect(wcx - tilePx * 0.45, wbase - tilePx * 1.15,
+                           tilePx * 0.9, tilePx * 1.1);
+            }
+          }
+          // Upgrade/repair in progress on a standing segment.
+          if (sg.progress > 0 && sg.builderId !== null && tilePx >= 13) {
+            ctx.fillStyle = 'rgba(0,0,0,0.55)';
+            ctx.fillRect(wcx - tilePx * 0.4, wbase + 3, tilePx * 0.8, 6);
+            ctx.fillStyle = '#8ad8a8';
+            ctx.fillRect(wcx - tilePx * 0.4 + 1, wbase + 4,
+                         (tilePx * 0.8 - 2) * 0.6, 4);
+          }
+        }
       } else if (d.kind === 'grave') {
         var gx = sx((d.g.x + 0.5) * TILE), gy = sy((d.g.y + 0.85) * TILE);
         shadow(ctx, gx, gy, tilePx * 0.18);
@@ -764,7 +886,8 @@
           ctx.lineTo(pcx + tilePx * 0.52, topY + 3);
           ctx.lineTo(pcx + tilePx * 0.18, topY + 9);
           ctx.closePath(); ctx.fill();
-          if (d.party && d.party.phase === 'battling') {
+          if (d.party && (d.party.phase === 'battling' ||
+                          d.party.phase === 'sieging')) {
             ctx.fillStyle = 'rgba(0,0,0,0.6)';
             ctx.fillRect(pcx - 13, topY - 9, 26, 5);
             ctx.fillStyle = p.hp > 35 ? '#7dd87d' : '#e05a4e';
@@ -858,6 +981,20 @@
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(baseMap(state, Date.now()), 0, 0, size, size);
     ctx.imageSmoothingEnabled = true;
+    // v1.4 wall rings on the minimap (player + discovered rivals)
+    if (SC.walls && state.walls) {
+      for (var mvi = 0; mvi <= (state.rivals || []).length; mvi++) {
+        if (mvi > 0 && !state.rivals[mvi - 1].discovered) continue;
+        var mring = SC.walls.of(state, mvi).ring;
+        if (!mring) continue;
+        ctx.strokeStyle = mvi === 0 ? '#ffd34d'
+          : state.rivals[mvi - 1].color;
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(mring.x0 * cell, mring.y0 * cell,
+                       (mring.x1 - mring.x0) * cell,
+                       (mring.y1 - mring.y0) * cell);
+      }
+    }
     // village + people
     var s = m.start;
     ctx.fillStyle = '#ffd34d';

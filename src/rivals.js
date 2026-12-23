@@ -91,7 +91,8 @@
     return +(militiaOf(state, idx) * 1.7 * ironBonus * ironwork *
              SC.buildings.effects(state, idx).militiaStrength +
              towers * towerEach +
-             adults * 0.34).toFixed(1);
+             adults * 0.34 +
+             (SC.walls ? SC.walls.strengthAdd(state, idx) : 0)).toFixed(1);
   }
   function distance(state, a, b) {
     var ca = centerOf(state, a), cb = centerOf(state, b);
@@ -404,6 +405,16 @@
     var d = state.diplomacy;
     if (d.parties.length >= CFG.RIVALS.MAX_PARTIES && !opts.force) return null;
     var path = partyPath(state, from, to);
+    // v1.4: raiders/armies cannot path through an intact ring —
+    // they march to the outside of the nearest gate and besiege it.
+    if (kind !== 'caravan' && SC.walls && SC.walls.isIntact(state, to)) {
+      var atk = SC.walls.attackTarget(state, to, townhallTile(state, from));
+      if (atk && SC.ai && SC.ai.findPath) {
+        var a0 = townhallTile(state, from);
+        var sp = SC.ai.findPath(state, a0.x, a0.y, atk.outside.x, atk.outside.y);
+        if (sp && sp.length) path = sp;
+      }
+    }
     var start = tileCenter(townhallTile(state, from).x, townhallTile(state, from).y);
     var count = opts.count || (kind === 'caravan' ? 2 : 4);
     var units = [];
@@ -455,7 +466,14 @@
   }
   function sendHome(state, party) {
     party.phase = 'returning';
-    party.path = partyPath(state, party.to, party.from);
+    // Path from where the party stands (outside a held gate, or
+    // inside after a breach — out through the gap/gate) home.
+    var home = townhallTile(state, party.from);
+    var px = Math.floor(party.x / CFG.TILE), py = Math.floor(party.y / CFG.TILE);
+    var path = SC.ai && SC.ai.findPath
+      ? SC.ai.findPath(state, px, py, home.x, home.y) : null;
+    party.path = (path && path.length) ? path
+      : partyPath(state, party.to, party.from);
     party.pathI = 0;
     var tmp = party.from; party.from = party.to; party.to = tmp;
   }
@@ -503,7 +521,9 @@
     party.poolMax = party.pool = party.units.length * 26 * ironBonus;
     var defStr = strengthOf(state, party.to);
     party.defPoolMax = party.defPool =
-      Math.max(18, defStr * (party.kind === 'raid' ? 5.2 : 6.4));
+      Math.max(18, defStr * (party.kind === 'raid' ? 5.2 : 6.4) *
+        (party.breachedWall ? 1.15 : 1)); // fighting at the breach
+    if (SC.walls) SC.walls.noteRaid(state, party.to);
     party.defendersStart = militiaOf(state, party.to);
     if (party.to === 0) {
       state.village.trauma = clamp(state.village.trauma + 16, 0, 45);
@@ -660,7 +680,10 @@
     party.rounds++;
     var defStr = strengthOf(state, party.to);
     var atkPower = Math.max(1, party.pool / 26) * 7.5;
-    var defPower = Math.max(2, defStr) * (party.kind === 'raid' ? 1.95 : 2.25);
+    var defPower = Math.max(2, defStr) * (party.kind === 'raid' ? 1.95 : 2.25) *
+      (party.breachedWall ? 1.15 : 1) *
+      (party.to === 0 && SC.walls &&
+       state.time < SC.walls.of(state, 0).manUntil ? 1.15 : 1);
     party.defPool -= atkPower * state.rng.range(0.75, 1.25);
     party.pool -= defPower * state.rng.range(0.75, 1.25);
     var alive = clamp(Math.ceil(party.pool / 26), 0, party.units.length);
@@ -669,10 +692,152 @@
         party.defPool <= party.defPoolMax * 0.36 || party.rounds >= 8)
       finishBattle(state, party);
   }
+  // v1.4 siege: attackers batter the nearest gate/segment while
+  // defenders shoot from the wall. Rout (pool <= 30%) or 50s of
+  // failure = walls held, no loot. Breach = battle inside at the
+  // gap, defenders fighting with a wall bonus.
+  function startSiege(state, party) {
+    var pt = { x: Math.floor(party.x / CFG.TILE),
+               y: Math.floor(party.y / CFG.TILE) };
+    var atk = SC.walls.attackTarget(state, party.to, pt);
+    if (!atk) { startBattle(state, party); return; }
+    if (SC.sound) SC.sound.play('battle');
+    party.phase = 'sieging';
+    party.siegeT = 0; party.battleT = 0; party.rounds = 0;
+    party.siegeSeg = { x: atk.seg.x, y: atk.seg.y };
+    var ironBonus = 1 + Math.min(0.45, (stockOf(state, party.from).iron || 0) / 160);
+    party.poolMax = party.pool = party.units.length * 26 * ironBonus;
+    var defStr = strengthOf(state, party.to);
+    party.defPoolMax = party.defPool =
+      Math.max(18, defStr * (party.kind === 'raid' ? 5.2 : 6.4));
+    party.defendersStart = militiaOf(state, party.to);
+    SC.walls.noteRaid(state, party.to);
+    if (party.to === 0) {
+      SC.walls.of(state, 0).siegeGate = atk.seg;
+      state.village.trauma = clamp(state.village.trauma + 9, 0, 45);
+      state.peasants.forEach(function (p) {
+        if (!p.militia && (!SC.people || SC.people.isAdult(p)))
+          p.fleeUntil = state.time + 14;
+      });
+      banner(state, '🛡️ SIEGE! ' + villageTitle(state, party.from) +
+        ' is battering your ' +
+        (atk.seg.kind === 'gate' ? 'gate' : 'wall') + '!', 'war');
+    }
+    if (party.from === 0)
+      banner(state, '🛡️ Your militia besieges the walls of ' +
+        villageName(state, party.to) + '!', 'war');
+    dlog(state, '🛡️ Siege at ' + villageName(state, party.to) + ': ' +
+      party.units.length + ' attackers batter the ' +
+      (atk.seg.kind === 'gate' ? 'gate' : 'wall') + ' (' +
+      Math.round(atk.seg.hp) + ' hp) against strength ' + defStr + '.',
+      party.from, party.to);
+  }
+  function finishSiegeHeld(state, party) {
+    var d = state.diplomacy;
+    d.counts.battles++;
+    if (state.stats) state.stats.battles = (state.stats.battles || 0) + 1;
+    var atkAlive = Math.max(0, Math.ceil(party.pool / 26));
+    var atkDead = party.units.length - atkAlive;
+    if (party.from !== 0 && atkDead > 0) {
+      var ar = rival(state, party.from);
+      ar.militia = Math.max(0, ar.militia - atkDead);
+      ar.pop = Math.max(3, ar.pop - Math.floor(atkDead / 2));
+    } else if (party.from === 0 && atkDead > 0) {
+      var mine = state.peasants.filter(function (p) { return p.militia; });
+      var maxD = Math.max(0, state.peasants.length - 3);
+      for (var i = 0; i < Math.min(atkDead, mine.length, maxD); i++)
+        SC.people.killPerson(state, mine[i], 'battle');
+    }
+    addRel(state, party.from, party.to, -8);
+    if (party.to === 0) {
+      SC.walls.of(state, 0).siegeGate = null;
+      state.village.morale = clamp(state.village.morale + 9, -25, 25);
+      state.village.loyaltyMod += 4;
+    }
+    var war = party.warKey ? d.wars[party.warKey] : null;
+    if (war) {
+      war.exhaustion += 14;
+      if (war.a === party.to) war.score += 1; else war.score -= 1;
+    }
+    dlog(state, '🛡️ The walls of ' + villageName(state, party.to) +
+      ' held — ' + villageTitle(state, party.from) + ' broke off ' +
+      'the siege, ' + atkDead + ' attacker(s) fallen, no loot taken.',
+      party.from, party.to);
+    if (party.to === 0 || party.from === 0)
+      banner(state, party.to === 0
+        ? '🛡️ The walls held! The attackers flee empty-handed.'
+        : '🛡️ Their walls held — your attack is repelled.', 'war');
+    party.units = party.units.slice(0, Math.max(1, atkAlive));
+    party.cargo = null;
+    sendHome(state, party);
+  }
+  function tickSiege(state, party, dt) {
+    party.siegeT += dt;
+    party.units.forEach(function (u) {
+      u.bob += dt * 11;
+      u.x += Math.sin(state.time * 3 + u.bob) * dt * 7;
+      u.y += Math.cos(state.time * 2.6 + u.bob) * dt * 5;
+    });
+    var found = SC.walls.segmentAt(state, party.siegeSeg.x, party.siegeSeg.y);
+    var seg = found ? found.seg : null;
+    if (!seg || seg.hp <= 0) { // already breached: pour inside
+      party.breachedWall = true;
+      if (party.to === 0) SC.walls.of(state, 0).siegeGate = null;
+      var th = townhallTile(state, party.to);
+      var pt = { x: Math.floor(party.x / CFG.TILE),
+                 y: Math.floor(party.y / CFG.TILE) };
+      var path = SC.ai.findPath(state, pt.x, pt.y, th.x, th.y);
+      party.path = (path && path.length) ? path
+        : partyPath(state, party.from, party.to);
+      party.pathI = 0; party.phase = 'marching';
+      return;
+    }
+    var ironBonus = 1 + Math.min(0.45, (stockOf(state, party.from).iron || 0) / 160);
+    var alive = Math.max(1, party.pool / 26);
+    SC.walls.damageSegment(state, party.to, seg,
+      alive * 1.6 * ironBonus * dt, 'battered down');
+    var defStr = strengthOf(state, party.to);
+    var manMul = party.to === 0 &&
+      state.time < SC.walls.of(state, 0).manUntil ? 1.35 : 1;
+    party.pool -= Math.max(2, defStr) * 0.55 * manMul * dt *
+      state.rng.range(0.85, 1.15);
+    var aliveN = clamp(Math.ceil(party.pool / 26), 0, party.units.length);
+    party.units.forEach(function (u, i) { u.hp = i < aliveN ? 70 : 0; });
+    if (seg.hp <= 0) return; // breach handled next tick (pour inside)
+    if (party.pool <= party.poolMax * 0.30 || party.siegeT > 50)
+      finishSiegeHeld(state, party);
+  }
   function tickParties(state, dt) {
     var d = state.diplomacy;
     d.parties.slice().forEach(function (party) {
       if (party.phase === 'marching') {
+        // v1.4: a ring completed mid-march still stops raiders —
+        // if their road now leads inside an intact ring, divert
+        // them to the outside of the nearest gate.
+        if (party.kind !== 'caravan' && !party.breachedWall && SC.walls &&
+            SC.walls.isIntact(state, party.to)) {
+          var ring = SC.walls.of(state, party.to).ring;
+          var ptx = Math.floor(party.x / CFG.TILE);
+          var pty = Math.floor(party.y / CFG.TILE);
+          if (ring && !SC.walls.insideRing(ring, ptx, pty)) {
+            var crosses = false;
+            for (var pi = party.pathI; pi < party.path.length; pi++) {
+              if (SC.walls.insideRing(ring, party.path[pi].x,
+                                      party.path[pi].y)) {
+                crosses = true; break;
+              }
+            }
+            if (crosses) {
+              var atk = SC.walls.attackTarget(state, party.to,
+                                              { x: ptx, y: pty });
+              if (atk) {
+                var np = SC.ai.findPath(state, ptx, pty,
+                                        atk.outside.x, atk.outside.y);
+                if (np && np.length) { party.path = np; party.pathI = 0; }
+              }
+            }
+          }
+        }
         if (moveParty(state, party, dt)) {
           // Arrival reveals the sender to the player (and vice versa).
           if (party.to === 0 && party.from !== 0)
@@ -683,10 +848,17 @@
             deliverCargo(state, party);
             if (party.cargo) sendHome(state, party);
             else removeParty(state, party);
+          } else if (SC.walls && SC.walls.isIntact(state, party.to) &&
+                     !SC.walls.insideRing(SC.walls.of(state, party.to).ring,
+                       Math.floor(party.x / CFG.TILE),
+                       Math.floor(party.y / CFG.TILE))) {
+            startSiege(state, party); // intact ring: batter the gate
           } else {
             startBattle(state, party);
           }
         }
+      } else if (party.phase === 'sieging') {
+        tickSiege(state, party, dt);
       } else if (party.phase === 'battling') {
         tickBattle(state, party, dt);
       } else if (party.phase === 'returning') {
@@ -825,6 +997,7 @@
       strength + ').', a, b);
     if (b === 0) banner(state, '⚔️ Raiders from ' + villageName(state, a) +
       ' are marching on your village!', 'war');
+    if (SC.walls) SC.walls.noteThreat(state, b);
     return party;
   }
   function launchArmy(state, a, b, war) {
@@ -839,6 +1012,7 @@
         ' marches on your village!', 'war');
       queuePrayer(state, 'army_sighted', { rival: a }, true);
     }
+    if (SC.walls) SC.walls.noteThreat(state, b);
     return party;
   }
   function declareWar(state, a, b, reason, opts) {
@@ -1311,9 +1485,16 @@
       var dx = a.tx - a.x, dy = a.ty - a.y;
       var dist = Math.hypot(dx, dy);
       if (dist < 4) {
-        var c = tileCenter(
-          clamp(r.x + state.rng.int(-12, 12), 2, state.map.w - 3),
-          clamp(r.y + state.rng.int(-8, 12), 2, state.map.h - 3));
+        var tx2 = clamp(r.x + state.rng.int(-12, 12), 2, state.map.w - 3);
+        var ty2 = clamp(r.y + state.rng.int(-8, 12), 2, state.map.h - 3);
+        // v1.4: villagers live inside their ring — never wander
+        // through the wall.
+        var wring = SC.walls ? SC.walls.of(state, r.index).ring : null;
+        if (wring) {
+          tx2 = clamp(tx2, wring.x0 + 1, wring.x1 - 1);
+          ty2 = clamp(ty2, wring.y0 + 1, wring.y1 - 1);
+        }
+        var c = tileCenter(tx2, ty2);
         a.tx = c.x; a.ty = c.y;
         a.waitT = state.rng.range(1.5, a.isRuler ? 7 : 4.5);
         a.moving = false;
@@ -1475,34 +1656,47 @@
           effect: 'diplo:delay_alliance',
           label: 'Delay: scout their lands first, then decide.' }
       ];
-      case 'war_declared': return [
-        { leaning: 'war', decree: 'raise_militia', metric: 'safety',
-          effect: 'diplo:meet_field',
-          label: 'Raise every spear — meet ' + name + ' in the field.' },
-        { leaning: 'defence', decree: 'fortify', metric: 'safety',
-          effect: 'diplo:defend_village',
-          label: 'Defend the village — walls, towers and patience.' },
-        { leaning: 'wealth', decree: 'mine_gold', metric: 'relations',
-          effect: 'diplo:offer_tribute_peace',
-          label: 'Offer tribute for peace — gold is cheaper than graves.' },
-        { leaning: 'mercy', decree: 'rest', metric: 'relations',
-          effect: 'diplo:call_allies',
-          label: 'Call on your allies and comfort your people.' }
-      ];
-      case 'army_sighted': return [
-        { leaning: 'war', decree: 'raise_militia', metric: 'safety',
-          effect: 'diplo:meet_field',
-          label: 'Muster the militia — spears ready when they arrive.' },
-        { leaning: 'defence', decree: 'fortify', metric: 'safety',
-          effect: 'diplo:defend_village',
-          label: 'Bar the approaches and defend the stores.' },
-        { leaning: 'wealth', decree: 'mine_gold', metric: 'food',
-          effect: 'diplo:hide_stores_diplo',
-          label: 'Hide the stores — let their army find empty barns.' },
-        { leaning: 'mercy', decree: 'rest', metric: 'happiness',
-          effect: 'diplo:call_allies',
-          label: 'Send to your allies and steady your people.' }
-      ];
+      case 'war_declared':
+      case 'army_sighted': {
+        // v1.4: counsel speaks of the actual walls — man them,
+        // sally out, repair them, or raise a palisade in haste.
+        var wInf = SC.walls ? SC.walls.info(state, 0) : { tier: 0 };
+        var defenceOpt = wInf.tier > 0
+          ? { leaning: 'defence', decree: 'fortify', metric: 'safety',
+              effect: 'diplo:man_walls',
+              label: 'Man the walls — militia on the ' +
+                (wInf.tier >= 2 ? 'stone' : 'palisade') +
+                ', gates barred. Let ' + name + ' break on them.' }
+          : { leaning: 'defence', decree: 'raise_palisade',
+              metric: 'safety', effect: 'diplo:raise_palisade_now',
+              label: 'Raise a palisade and defend the village — ' +
+                'timber between your people and ' + name + '.' };
+        var thirdOpt = (wInf.breached > 0 || wInf.damaged >= 2)
+          ? { leaning: 'growth', decree: 'repair_walls', metric: 'safety',
+              effect: 'diplo:repair_walls_now',
+              label: 'Repair the walls at once — a gap is an ' +
+                'invitation ' + name + ' will accept.' }
+          : kind === 'war_declared'
+          ? { leaning: 'wealth', decree: 'mine_gold', metric: 'relations',
+              effect: 'diplo:offer_tribute_peace',
+              label: 'Offer tribute for peace — gold is cheaper than graves.' }
+          : { leaning: 'wealth', decree: 'mine_gold', metric: 'food',
+              effect: 'diplo:hide_stores_diplo',
+              label: 'Hide the stores — let their army find empty barns.' };
+        return [
+          { leaning: 'war', decree: 'raise_militia', metric: 'safety',
+            effect: 'diplo:meet_field',
+            label: wInf.tier > 0
+              ? 'Sally out — meet ' + name + ' in the field before ' +
+                'they reach the walls.'
+              : 'Raise every spear — meet ' + name + ' in the field.' },
+          defenceOpt,
+          thirdOpt,
+          { leaning: 'mercy', decree: 'rest', metric: 'relations',
+            effect: 'diplo:call_allies',
+            label: 'Call on your allies and comfort your people.' }
+        ];
+      }
       case 'betrayal': return [
         { leaning: 'war', decree: 'raise_militia', metric: 'relations',
           effect: 'diplo:declare_war',
@@ -1617,6 +1811,22 @@
       case 'defend_village':
         state.village.trauma = Math.max(0, state.village.trauma - 8);
         return 'The village braces behind its defences.';
+      case 'man_walls':
+        if (SC.walls) {
+          SC.walls.of(state, 0).manUntil =
+            state.time + CFG.DAY_SECONDS * (full ? 1.2 : 0.7);
+          var atk2 = SC.walls.attackTarget(state, 0,
+            { x: Math.floor(state.map.start.x), y: state.map.h - 3 });
+          if (atk2) SC.walls.of(state, 0).siegeGate = atk2.seg;
+        }
+        state.village.trauma = Math.max(0, state.village.trauma - 8);
+        return 'Militia man the walls, gates barred and watched.';
+      case 'raise_palisade_now':
+        if (SC.walls) SC.walls.startProject(state, 0, 'build');
+        return 'Builders rush to raise the palisade.';
+      case 'repair_walls_now':
+        if (SC.walls) SC.walls.startProject(state, 0, 'repair');
+        return 'Builders swarm the damaged wall with timber and stone.';
       case 'offer_tribute_peace': {
         var amt = Math.round(46 * scale);
         if (makePeace(state, 0, idx, 0, 'food', amt))
@@ -1837,6 +2047,7 @@
           lastAction: r.lastAction,
           research: r.research ? { known: r.research.known.slice(),
             current: r.research.current } : { known: [], current: null },
+          walls: SC.walls ? SC.walls.snapshotData(state)[r.index] : null,
           direction: directionHint(state, r.index),
           distance: Math.round(distance(state, 0, r.index))
         };
@@ -1859,6 +2070,7 @@
                  units: p.units.length, x: Math.round(p.x), y: Math.round(p.y) };
       }),
       playerStrength: strengthOf(state, 0),
+      playerWalls: SC.walls ? SC.walls.snapshotData(state)[0] : null,
       playerMilitia: militiaOf(state, 0),
       threatLevel: +d.threatLevel.toFixed(2),
       counts: d.counts,

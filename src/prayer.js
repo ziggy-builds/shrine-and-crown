@@ -94,7 +94,9 @@
   function periodicInterval(state) {
     // Stage 6 balance: was 1.35/1.8/2.6 days; harness measured
     // 1.35 prayers/day overall — counsel should feel meaningful.
-    var days = has(state, 'pious') ? 2.2
+    // v1.4: ambitious kings earn milestone/discovery prayers by
+    // scouting; a pious king's devotion must still out-pray them.
+    var days = has(state, 'pious') ? 2.0
              : state.king.faith >= 65 ? 2.7 : 3.7;
     return CFG.DAY_SECONDS * days * state.rng.range(0.9, 1.15);
   }
@@ -306,6 +308,19 @@
     list.push({ leaning: 'defence', decree: 'stockpile_stone', metric: 'stone',
       boost: { res: 'stone', amt: 35 },
       label: 'Prepare quietly — stockpile stone against hard times.' });
+    // v1.4: counsel can call for walls.
+    if (SC.walls) {
+      var wInf = SC.walls.info(state, 0);
+      if (wInf.tier === 0 && !wInf.project) list.push({
+        leaning: 'defence', decree: 'raise_palisade', metric: 'safety',
+        label: 'Ring the village in pointed timber — raise a palisade before trouble finds you.' });
+      else if (SC.walls.canUpgrade(state, 0)) list.push({
+        leaning: 'defence', decree: 'upgrade_walls', metric: 'safety',
+        label: 'Stone does not burn — rebuild the palisade as stone walls.' });
+      else if (wInf.breached > 0) list.push({
+        leaning: 'defence', decree: 'repair_walls', metric: 'safety',
+        label: 'A gap gapes in the wall — repair it before something walks through.' });
+    }
     list.push({ leaning: 'wealth', decree: 'stockpile_wood', metric: 'wood',
       boost: { res: 'wood', amt: 45 },
       label: 'Fill the stores — timber is wealth waiting to be spent.' });
@@ -506,7 +521,10 @@
   function detectTrigger(state) {
     var p = state.prayer, f = facts(state);
     var sinceResolved = state.time - p.lastResolvedAt;
-    var cooled = sinceResolved >= CFG.PRAYER.COOLDOWN_SECONDS;
+    // v1.4: the cooldown is the real prayer rate limiter (trade/event
+    // prayers saturate it) — a pious king returns to the shrine sooner.
+    var cooled = sinceResolved >= (has(state, 'pious')
+      ? CFG.PRAYER.COOLDOWN_SECONDS * 0.6 : CFG.PRAYER.COOLDOWN_SECONDS);
     // Founding prayer: early on day 1, so the god meets the system fast.
     if (!p.foundingDone && state.time >= CFG.PRAYER.FOUNDING_AT) {
       p.foundingDone = true;
@@ -521,6 +539,11 @@
     if (!cooled) return null;
     // Queued diplomacy moments get the next prayer slot; ordinary
     // triggers must not keep resetting the cooldown ahead of them.
+    // v1.4: but a periodic prayer overdue by half a day is the king's
+    // own devotion — diplomacy cannot starve it forever.
+    if (has(state, 'pious') &&
+        state.time >= p.nextPeriodicAt + CFG.DAY_SECONDS * 0.5)
+      return 'periodic';
     if (state.diplomacy && state.diplomacy.pendingPrayers &&
         state.diplomacy.pendingPrayers.length) return null;
     if (state.discovered.iron && !p.seen.iron) { p.seen.iron = true; return 'discovery_iron'; }
@@ -783,7 +806,17 @@
     if (p.history.length > 30) p.history.splice(0, p.history.length - 30);
     p.phase = 'none'; p.current = null; p.resolved++;
     p.lastResolvedAt = state.time;
-    p.nextPeriodicAt = state.time + periodicInterval(state);
+    // v1.4: a periodic (or founding) prayer resets the periodic
+    // timer fully; other prayers only push it part-way — trade/event
+    // prayers used to starve it forever, so a pious king never
+    // actually out-prayed anyone.
+    if (prayer.kind === 'periodic' || prayer.kind === 'founding' ||
+        p.nextPeriodicAt > 90000)
+      p.nextPeriodicAt = state.time + periodicInterval(state);
+    else
+      p.nextPeriodicAt = Math.max(p.nextPeriodicAt,
+        state.time + periodicInterval(state) *
+          (has(state, 'pious') ? 0.5 : 0.85));
     p.lastOutcome = outcome;
     if (k.actionPhase === 'wait' && k.waitT > 30) k.waitT = 2.5;
     return outcome;

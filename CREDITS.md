@@ -17,6 +17,8 @@ tunics, toon shading and Freestyle outlines
 ## World art
 Buildings, trees, rocks and farm rendered in Blender from our own
 models (`blender/make_world.py`), same toon+outline pipeline.
+Palisade/stone wall, corner and gate sprites likewise
+(`blender/make_walls.py`).
 
 ## Everything else
 Game code, design and writing: SHRINE & CROWN project (see README.md).

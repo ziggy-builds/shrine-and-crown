@@ -382,6 +382,21 @@
         for (var x = b.x - S; x < b.x + b.w + S; x++)
           occupied[x + ',' + y] = 1;
     });
+    // v1.4: wall segments are occupied ground; core buildings
+    // belong inside the ring, farms/sawmill outside it.
+    var wallRing = null;
+    if (SC.walls) {
+      var wv = SC.walls.of(state, idx);
+      wallRing = (wv.pending && wv.pending.ring) || wv.ring;
+      for (var vi3 = 0; vi3 <= (state.rivals || []).length; vi3++) {
+        var wv3 = SC.walls.of(state, vi3);
+        var segs3 = wv3.pending
+          ? wv3.segments.concat(wv3.pending.segments) : wv3.segments;
+        segs3.forEach(function (sg) {
+          occupied[sg.x + ',' + sg.y] = 1;
+        });
+      }
+    }
     function centreOf(b) { return { x: b.x + b.w / 2, y: b.y + b.h / 2 }; }
     var houses = mine.filter(function (b) { return b.type === 'house'; });
     var farms = mine.filter(function (b) { return b.type === 'farm'; });
@@ -459,6 +474,20 @@
         if (frontage) score += (CIVIC[type] || type === 'house') ? 9 : 5;
         else if (nearStreet <= 2.5 * S) score += 3;
         if (layout.street[doorX + ',' + doorY] || layout.plaza[doorX + ',' + doorY]) score += 4;
+        if (wallRing) {
+          var inRing = SC.walls.insideRing(wallRing,
+            Math.round(bx), Math.round(by));
+          if (type === 'farm' || type === 'sawmill') {
+            if (inRing) score -= 30; // fields/forest outside the walls
+          } else if (!inRing) {
+            score -= 60; // core inside — extend decree handles overflow
+          } else if (type === 'watchtower') {
+            // Towers hug the ring so they watch gates and corners.
+            var edgeD = Math.min(bx - wallRing.x0, wallRing.x1 - bx,
+                                 by - wallRing.y0, wallRing.y1 - by);
+            score += Math.max(0, 8 - edgeD) * 1.2;
+          }
+        }
         mine.forEach(function (b) { if (b.x === x0 || b.y === y0) score += 1.1; });
         function nearest(list) {
           var nd = 99;
@@ -565,6 +594,12 @@
     SC.king.updateMood(state);
     var decree = state.king.decree;
     if (!decree) return;
+    // v1.4: wall decrees start a segment-by-segment project.
+    var wallType = (SC.king.DECREES[decree.id] || {}).wall;
+    if (wallType && SC.walls) {
+      SC.walls.startProject(state, 0, wallType);
+      return;
+    }
     var buildType = (SC.king.DECREES[decree.id] || {}).build;
     if (!buildType) return;
     if (state.buildings.some(function (b) { return !b.done; })) return;
@@ -597,6 +632,11 @@
     else if (d === 'mine_iron') { w.iron = 2.8; w.wood = 0.6; w.food = 0.7; }
     else if (d === 'mine_gold') { w.gold = 2.8; w.wood = 0.6; w.food = 0.7; }
     else if (d === 'raise_militia') { w.food = 1.15; w.iron = 1.5; }
+    else if (d === 'raise_palisade' || d === 'extend_walls') {
+      w.wood = 2.5; w.stone = 0.5; w.food = 0.8;
+    }
+    else if (d === 'upgrade_walls') { w.stone = 2.5; w.wood = 1.4; w.food = 0.8; }
+    else if (d === 'repair_walls') { w.wood = 1.8; w.stone = 1.8; w.food = 0.85; }
     else if (d && d.indexOf('build_') === 0) {
       // v1.2: gather whatever the new building costs.
       var bdef = SC.king.DECREES[d];
@@ -606,6 +646,19 @@
         if (w[r] !== undefined) w[r] = Math.max(w[r], 2.1);
       });
       w.food = Math.max(w.food, 0.65);
+    }
+    // v1.4: a wall project starved of its material pulls gatherers
+    // off the farm — timber first, or the ring never closes.
+    if (SC.walls) {
+      var wp = SC.walls.of(state, 0).project;
+      if (wp && (wp.type === 'build' || wp.type === 'extend') &&
+          state.stock.wood < 25 && state.stock.food > 60) {
+        w.wood = Math.max(w.wood, 3.4); w.farm = Math.min(w.farm, 0.35);
+      }
+      if (wp && wp.type === 'upgrade' && state.stock.stone < 25 &&
+          state.stock.food > 60) {
+        w.stone = Math.max(w.stone, 3.4); w.farm = Math.min(w.farm, 0.4);
+      }
     }
     return w;
   }
@@ -685,6 +738,20 @@
     // eat, count in the population, and can fall in battle (rivals.js).
     if (p.militia) {
       p.job = 'Soldier';
+      // v1.4: during a siege (or when counsel manned the walls)
+      // militia hold the inside of the threatened gate.
+      var siegeGate = SC.walls ? SC.walls.of(state, 0).siegeGate : null;
+      if (siegeGate) {
+        var inside = SC.walls.gateInsideTile(state, 0, siegeGate);
+        p.task = { type: 'guard', phase: 'wait',
+                   label: '⚔️ Holding the gate' };
+        p.idleReason = 'manning the walls';
+        p.waitT = state.rng.range(3, 6);
+        if (inside) setPath(state, p, findPath(state, t.x, t.y,
+          clampTile(state, inside.x + state.rng.int(-2, 2)),
+          clampTileY(state, inside.y + state.rng.int(-1, 1))));
+        return;
+      }
       var towerB = state.buildings.filter(function (b) {
         return b.type === 'watchtower' && b.done;
       })[0];
@@ -744,6 +811,29 @@
       if (!setPath(state, p, findPathToBuilding(state, t.x, t.y, site))) {
         site.builderId = null; p.task = null;
       } else return;
+    }
+    // 1a) v1.4 wall project: builders hammer segment by segment.
+    // A royal project persists across decrees, but starving people
+    // gather food first. Builders stand beside the segment (the
+    // inside where possible) and gates always let them home, so
+    // nobody walls themselves out.
+    var wallProj = SC.walls ? SC.walls.of(state, 0).project : null;
+    if (SC.walls && wallProj &&
+        state.stock.food > (wallProj.type === 'repair' ? 15 : 40)) {
+      var wseg = SC.walls.claimWork(state, p);
+      if (wseg) {
+        p.job = 'Builder';
+        var wlabel = SC.walls.of(state, 0).project.type === 'repair'
+          ? 'Repairing the walls'
+          : SC.walls.of(state, 0).project.type === 'upgrade'
+          ? 'Raising stone walls' : 'Raising the palisade';
+        p.task = { type: 'wall', phase: 'go',
+                   segKey: wseg.x + ',' + wseg.y, label: wlabel };
+        if (!setPath(state, p,
+              findPathAdjacent(state, t.x, t.y, wseg.x, wseg.y))) {
+          wseg.builderId = null; p.task = null;
+        } else return;
+      }
     }
     // 1b) The king decreed rest & celebration: down tools (unless the
     // stores are truly empty — even a kind king feeds people first).
@@ -920,6 +1010,11 @@
         } else if (task.type === 'build') {
           task.phase = 'work'; task.label = 'Building the ' +
             (buildingOf(state, task.buildingId) || {}).name;
+        } else if (task.type === 'wall') {
+          task.phase = 'work';
+          task.label = SC.walls && SC.walls.of(state, 0).project &&
+            SC.walls.of(state, 0).project.type === 'repair'
+            ? 'Repairing the walls' : 'Hammering the wall into place';
         } else if (task.type === 'leave') {
           log(state, p.name + ' is gone beyond the wilds. Perhaps ' +
             'another village will treat them better.', 'unrest');
@@ -956,6 +1051,18 @@
              : (CFG.BUILDINGS[b.type].effect || '')), 'build');
           p.task = null;
           if (SC.people) SC.people.assignHomes(state);
+        }
+        return;
+      }
+      if (task.type === 'wall') {
+        var seg = SC.walls ? SC.walls.segmentByKey(state, task.segKey) : null;
+        var proj = SC.walls ? SC.walls.of(state, 0).project : null;
+        if (!seg || !proj) { p.task = null; return; }
+        seg.progress += dt * state.king.mods.pace * (p.paceMul || 1) *
+          (state.eventMods ? state.eventMods.paceMul : 1);
+        if (seg.progress >= SC.walls.workSecondsFor(state, seg)) {
+          SC.walls.finishSegment(state, 0, seg);
+          p.task = null; p.waitT = 0.2;
         }
         return;
       }
@@ -1136,6 +1243,7 @@
     SC.king.tickFaith(state, dt);
     if (SC.research) SC.research.tick(state, dt);
     if (SC.rivals) SC.rivals.tick(state, dt);
+    if (SC.walls) SC.walls.tick(state, dt);
     state.plannerT -= dt;
     if (state.plannerT <= 0) { state.plannerT = CFG.PLANNER.tickSeconds; planner(state); }
     state.peasants.slice().forEach(function (p) {
@@ -1156,7 +1264,8 @@
 
   SC.ai = {
     tick: tick, fastForward: fastForward, updateFog: updateFog,
-    findPath: findPath, planner: planner, decide: decide, tileOf: tileOf,
+    findPath: findPath, findPathAdjacent: findPathAdjacent,
+    planner: planner, decide: decide, tileOf: tileOf,
     kingGoToBuilding: kingGoTo, effectiveCost: effectiveCost,
     findSite: findSite, planSite: planSite, villageLayout: villageLayout
   };
