@@ -1,0 +1,70 @@
+#!/usr/bin/env node
+/* Headless interaction check: pause freezes time, speed buttons work,
+   New World reseeds, tapping the village selects something. */
+'use strict';
+const { spawn } = require('child_process');
+const fs = require('fs'); const path = require('path'); const crypto = require('crypto');
+const ROOT = path.join(__dirname, '..'); const PORT = 9341;
+const policy = path.join(process.env.HOME, 'workspace/devtests/webgl-policy.txt');
+const sha = crypto.createHash('sha256').update(fs.readFileSync(policy)).digest('hex');
+const chrome = spawn('/opt/meta-chromium/chrome', [
+  '--headless=new', '--no-sandbox', '--disable-gpu',
+  '--remote-debugging-port=' + PORT, '--user-data-dir=/tmp/sc-chrome-profile2',
+  '--hatch-webgl-allowed-domains-file=' + policy,
+  '--hatch-webgl-allowed-domains-sha256=' + sha, 'about:blank'
+], { stdio: 'ignore' });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+(async () => {
+  let targets;
+  for (let i = 0; i < 40; i++) {
+    try { targets = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
+      if (targets.length) break; } catch (e) {}
+    await sleep(250);
+  }
+  const ws = new WebSocket(targets.find(t => t.type === 'page').webSocketDebuggerUrl);
+  let id = 0; const pend = new Map(); const errors = [];
+  ws.onmessage = ev => { const m = JSON.parse(ev.data);
+    if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); }
+    if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.text); };
+  await new Promise(r => ws.onopen = r);
+  const send = (method, params = {}) => new Promise(res => {
+    const i = ++id; pend.set(i, res); ws.send(JSON.stringify({ id: i, method, params })); });
+  const evl = async expr => (await send('Runtime.evaluate',
+    { expression: expr, returnByValue: true })).result.result.value;
+  await send('Runtime.enable'); await send('Page.enable');
+  await send('Emulation.setDeviceMetricsOverride',
+    { width: 412, height: 915, deviceScaleFactor: 2, mobile: true });
+  await send('Page.navigate', { url: 'file://' + path.join(ROOT, 'index.html') + '?seed=99' });
+  await sleep(2000);
+  let pass = 0, fail = 0;
+  const check = (name, ok, detail) => { console.log((ok ? 'PASS ' : 'FAIL ') + name +
+    (detail !== undefined ? ' — ' + detail : '')); ok ? pass++ : fail++; };
+
+  await evl(`document.getElementById('btn-pause').click()`);
+  const t1 = await evl('window.__SC.state.time');
+  await sleep(1200);
+  const t2 = await evl('window.__SC.state.time');
+  check('pause freezes sim time', Math.abs(t2 - t1) < 0.01, t1.toFixed(2) + ' -> ' + t2.toFixed(2));
+  await evl(`document.querySelector('[data-speed="4"]').click()`);
+  await sleep(1500);
+  const t3 = await evl('window.__SC.state.time');
+  check('4x speed advances time fast', t3 - t2 > 3, '+' + (t3 - t2).toFixed(1) + 's in 1.5s real');
+  const seedBefore = await evl('window.__SC.state.seed');
+  await evl(`document.getElementById('btn-newworld').click()`);
+  await sleep(600);
+  const seedAfter = await evl('window.__SC.state.seed');
+  check('New World reseeds', seedAfter !== seedBefore, seedBefore + ' -> ' + seedAfter);
+  check('new world village intact',
+    await evl('window.__SC.snapshot().buildings.length') >= 5);
+  // tap centre of screen (village) via real input events
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: 206, y: 430, button: 'left', clickCount: 1 });
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 206, y: 430, button: 'left', clickCount: 1 });
+  await sleep(400);
+  const selVisible = await evl(`!document.getElementById('selection').classList.contains('hidden')`);
+  const selTitle = await evl(`document.getElementById('sel-title').textContent`);
+  check('tap selects a person/building', selVisible, selTitle);
+  check('no page exceptions', errors.length === 0, errors.join('; ') || 'none');
+  console.log(`RESULT: ${pass} passed, ${fail} failed`);
+  ws.close(); chrome.kill();
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error('FAIL', e); chrome.kill(); process.exit(1); });

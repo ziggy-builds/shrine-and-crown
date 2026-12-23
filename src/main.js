@@ -1,0 +1,254 @@
+/* SHRINE & CROWN — main.js
+   Boot, game loop, camera/input (drag pan, pinch/wheel zoom, tap inspect,
+   WASD/arrows). Exposes window.__SC test hooks (fastForward/snapshot). */
+(function () {
+  'use strict';
+  var SC = window.SC = window.SC || {};
+  var CFG = SC.CFG;
+
+  var canvas = document.getElementById('game');
+  var ctx = canvas.getContext('2d');
+  var minimap = document.getElementById('minimap');
+  var mmCtx = minimap.getContext('2d');
+  var view = { w: 0, h: 0 };
+  var state = null;
+  var cam = { x: 0, y: 0, zoom: 1.4 };
+  var speed = 1, paused = false;
+  var selected = null, followId = null;
+  var keys = {};
+
+  function layout() {
+    // Layout-viewport measures only; pixel heights set from JS (Cat's
+    // file viewer collapses viewport units and lies about orientation).
+    var w = document.documentElement.clientWidth || window.innerWidth;
+    var h = document.documentElement.clientHeight || window.innerHeight;
+    view.w = w; view.h = h;
+    document.body.style.width = w + 'px';
+    document.body.style.height = h + 'px';
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', layout);
+  window.addEventListener('orientationchange', function () { setTimeout(layout, 60); });
+
+  function centreOnVillage() {
+    var s = state.map.start;
+    cam.x = (s.x + 0.5) * CFG.TILE;
+    cam.y = (s.y + 0.5) * CFG.TILE;
+    // Frame ~15 tiles across on a phone, more on desktop.
+    cam.zoom = Math.max(0.85, Math.min(1.9, view.w / (15.5 * CFG.TILE)));
+    if (view.w > 700) cam.zoom = Math.min(1.7, view.w / (24 * CFG.TILE));
+  }
+  function clampCam() {
+    var m = state.map;
+    cam.x = Math.max(0, Math.min(m.w * CFG.TILE, cam.x));
+    cam.y = Math.max(0, Math.min(m.h * CFG.TILE, cam.y));
+    cam.zoom = Math.max(0.32, Math.min(3.2, cam.zoom));
+  }
+
+  function newWorld(seed) {
+    if (seed === undefined || seed === null || seed === '') {
+      seed = String(Math.floor(Math.random() * 900000) + 100000);
+    }
+    state = SC.economy.createGame(seed);
+    selected = null; followId = null;
+    centreOnVillage();
+    SC.ui.toast('A new world is born (seed ' + state.seed + '). Watch over them.');
+    SC.ui.update(state, selected, hooks);
+  }
+
+  var hooks = {
+    togglePause: function () {
+      paused = !paused;
+      SC.ui.setSpeedUI(speed, paused);
+    },
+    setSpeed: function (s) {
+      speed = s; paused = false;
+      SC.ui.setSpeedUI(speed, paused);
+    },
+    newWorld: function () { newWorld(); },
+    select: function (sel, follow) {
+      selected = sel;
+      followId = sel && follow && sel.kind === 'person' ? sel.id : null;
+      if (sel && state) SC.ui.update(state, selected, hooks);
+      if (!sel) SC.ui.update(state, null, hooks);
+    }
+  };
+
+  // ---------- input: pan / pinch / tap ----------
+  var pointers = new Map();
+  var dragStart = null, pinchStart = null, moved = 0, downAt = 0;
+  canvas.addEventListener('pointerdown', function (e) {
+    canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 1) {
+      dragStart = { x: e.clientX, y: e.clientY, camX: cam.x, camY: cam.y };
+      moved = 0; downAt = performance.now();
+    } else if (pointers.size === 2) {
+      var pts = Array.from(pointers.values());
+      pinchStart = { d: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y),
+                     zoom: cam.zoom };
+      dragStart = null;
+    }
+  });
+  canvas.addEventListener('pointermove', function (e) {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 2 && pinchStart) {
+      var pts = Array.from(pointers.values());
+      var d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      if (pinchStart.d > 0) cam.zoom = pinchStart.zoom * d / pinchStart.d;
+      clampCam();
+      return;
+    }
+    if (dragStart) {
+      var dx = e.clientX - dragStart.x, dy = e.clientY - dragStart.y;
+      moved = Math.max(moved, Math.hypot(dx, dy));
+      if (moved > 6) {
+        followId = null;
+        cam.x = dragStart.camX - dx / cam.zoom;
+        cam.y = dragStart.camY - dy / cam.zoom;
+        clampCam();
+      }
+    }
+  });
+  function pointerEnd(e) {
+    var wasTap = pointers.size === 1 && moved <= 6 &&
+                 performance.now() - downAt < 400;
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinchStart = null;
+    if (pointers.size === 0) dragStart = null;
+    if (wasTap) tapSelect(e.clientX, e.clientY);
+  }
+  canvas.addEventListener('pointerup', pointerEnd);
+  canvas.addEventListener('pointercancel', pointerEnd);
+  canvas.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    var before = screenToWorld(e.clientX, e.clientY);
+    cam.zoom *= e.deltaY < 0 ? 1.12 : 0.89;
+    clampCam();
+    var after = screenToWorld(e.clientX, e.clientY);
+    cam.x += before.x - after.x;
+    cam.y += before.y - after.y;
+    clampCam();
+  }, { passive: false });
+  minimap.addEventListener('pointerdown', function (e) {
+    var r = minimap.getBoundingClientRect();
+    var fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
+    cam.x = fx * state.map.w * CFG.TILE;
+    cam.y = fy * state.map.h * CFG.TILE;
+    followId = null;
+    clampCam();
+  });
+  window.addEventListener('keydown', function (e) {
+    keys[e.key.toLowerCase()] = true;
+    if (e.key === ' ') { e.preventDefault(); hooks.togglePause(); }
+    if (e.key === '1') hooks.setSpeed(1);
+    if (e.key === '2') hooks.setSpeed(2);
+    if (e.key === '4') hooks.setSpeed(4);
+  });
+  window.addEventListener('keyup', function (e) { keys[e.key.toLowerCase()] = false; });
+
+  function screenToWorld(px, py) {
+    return { x: cam.x + (px - view.w / 2) / cam.zoom,
+             y: cam.y + (py - view.h / 2) / cam.zoom };
+  }
+  function tapSelect(px, py) {
+    var w = screenToWorld(px, py);
+    var best = null, bestD = 1.1 * CFG.TILE;
+    state.peasants.concat([state.king]).forEach(function (p) {
+      var d = Math.hypot(p.x - w.x, p.y - 14 - w.y);
+      if (d < bestD) { bestD = d; best = { kind: 'person', id: p.id }; }
+    });
+    if (!best) {
+      var tx = Math.floor(w.x / CFG.TILE), ty = Math.floor(w.y / CFG.TILE);
+      state.buildings.forEach(function (b) {
+        if (tx >= b.x && tx < b.x + b.w && ty >= b.y - 1 && ty < b.y + b.h)
+          best = { kind: 'building', id: b.id };
+      });
+    }
+    hooks.select(best, false);
+  }
+
+  // ---------- loop ----------
+  var last = performance.now(), uiT = 0, mmT = 0;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    var dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    if (!state) return;
+    // keyboard pan
+    var pan = 520 / cam.zoom * dt;
+    if (keys['a'] || keys['arrowleft']) { cam.x -= pan; followId = null; }
+    if (keys['d'] || keys['arrowright']) { cam.x += pan; followId = null; }
+    if (keys['w'] || keys['arrowup']) { cam.y -= pan; followId = null; }
+    if (keys['s'] || keys['arrowdown']) { cam.y += pan; followId = null; }
+    clampCam();
+    if (!paused) {
+      var simDt = dt * speed, steps = Math.max(1, Math.ceil(simDt / 0.05));
+      for (var i = 0; i < steps; i++) SC.ai.tick(state, simDt / steps);
+    }
+    if (followId !== null) {
+      var p = state.peasants.concat([state.king])
+        .filter(function (q) { return q.id === followId; })[0];
+      if (p) { cam.x += (p.x - cam.x) * 0.12; cam.y += (p.y - cam.y) * 0.12; }
+    }
+    SC.render.render(ctx, view, state, cam, selected, now);
+    uiT -= dt; mmT -= dt;
+    if (uiT <= 0) { uiT = 0.25; SC.ui.update(state, selected, hooks); }
+    if (mmT <= 0) {
+      mmT = 0.5;
+      var size = minimap.width;
+      SC.render.renderMinimap(mmCtx, size, state, cam, view);
+    }
+  }
+
+  // ---------- boot + test hooks ----------
+  layout();
+  SC.ui.init(hooks);
+  SC.ui.setSpeedUI(speed, paused);
+  var params = new URLSearchParams(window.location.search);
+  SC.render.loadSprites(function () {
+    newWorld(params.get('seed') || undefined);
+    requestAnimationFrame(frame);
+  });
+  window.__SC = {
+    version: SC.VERSION,
+    get state() { return state; },
+    get cam() { return cam; },
+    fastForward: function (seconds) {
+      SC.ai.fastForward(state, seconds);
+      SC.ui.update(state, selected, hooks);
+      return snapshot();
+    },
+    newWorld: newWorld,
+    snapshot: snapshot
+  };
+  function snapshot() {
+    var explored = 0;
+    for (var i = 0; i < state.explored.length; i++) explored += state.explored[i];
+    return {
+      version: SC.VERSION, seed: state.seed, day: state.day,
+      stock: { food: Math.floor(state.stock.food), wood: Math.floor(state.stock.wood),
+               stone: Math.floor(state.stock.stone) },
+      population: SC.economy.population(state),
+      housing: SC.economy.housingCap(state),
+      king: state.king.name,
+      peasants: state.peasants.map(function (p) {
+        return { name: p.name, job: p.job,
+                 task: p.task ? p.task.label : 'Idle: ' + p.idleReason,
+                 carry: p.carry };
+      }),
+      buildings: state.buildings.map(function (b) {
+        return { type: b.type, done: b.done,
+                 progress: b.done ? 1 : +(b.progress / b.buildSeconds).toFixed(2) };
+      }),
+      stats: state.stats, exploredTiles: explored,
+      logTail: state.log.slice(-5).map(function (e) { return e.msg; })
+    };
+  }
+})();

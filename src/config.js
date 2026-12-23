@@ -1,0 +1,36 @@
+/* SHRINE & CROWN — config.js
+   All tuning numbers in one place. Stage 1 only. */
+(function () {
+  'use strict';
+  var SC = (typeof window !== 'undefined' ? window : globalThis).SC =
+    (typeof window !== 'undefined' ? window : globalThis).SC || {};
+  SC.VERSION = 'SHRINE & CROWN — Stage 1 v1';
+  SC.CFG = {
+    MAP_W: 96, MAP_H: 96, TILE: 32,
+    DAY_SECONDS: 90,               // one in-game day at 1x
+    START_STOCK: { food: 120, wood: 80, stone: 40 },
+    START_PEASANTS: 5,
+    PEASANT_SPEED: 58,             // world px / second
+    KING_SPEED: 42,
+    SIGHT_PEASANT: 5, SIGHT_KING: 5, SIGHT_BUILDING: 6,
+    EAT_PER_PERSON_DAY: 7,         // food eaten per person per day
+    CARRY: { wood: 8, stone: 6, food: 8, farmFood: 12 },
+    WORK_SECONDS: 4.5,             // one gather action
+    FARM_WORK_SECONDS: 9,          // one farm harvest cycle
+    NODE_AMOUNT: { tree: 40, pine: 40, stone: 60, iron: 80, gold: 60 },
+    // What the village planner tries to keep in stock. Needs are scored
+    // against these targets, so gatherers switch jobs as stocks move.
+    STOCK_TARGETS: { food: 140, wood: 100, stone: 55 },
+    BUILDINGS: {
+      townhall: { name: 'Town Hall', w: 3, h: 2, cost: {}, buildSeconds: 0, housing: 0 },
+      house:    { name: 'House',     w: 2, h: 2, cost: { wood: 40, stone: 10 }, buildSeconds: 42, housing: 4 },
+      shrine:   { name: 'Shrine',    w: 2, h: 2, cost: {}, buildSeconds: 0, housing: 0 },
+      farm:     { name: 'Farm',      w: 3, h: 2, cost: { wood: 30 }, buildSeconds: 24, housing: 0 }
+    },
+    PLANNER: { maxFarms: 2, maxHouses: 5, tickSeconds: 4 }
+  };
+  // Terrain codes
+  SC.T = { GRASS: 0, FERTILE: 1, WATER: 2, SAND: 3 };
+  // Resource node codes (sit on top of terrain)
+  SC.N = { NONE: 0, TREE: 1, PINE: 2, STONE: 3, IRON: 4, GOLD: 5 };
+})();

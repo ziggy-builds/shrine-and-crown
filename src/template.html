@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>SHRINE &amp; CROWN — Stage 1 v1</title>
+<style>/*__CSS__*/</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="topbar">
+  <div id="title">SHRINE &amp; CROWN <span id="version">Stage 1 v1</span></div>
+  <div id="resources">
+    <span class="res" id="res-food" title="Food">🍞 <b>–</b></span>
+    <span class="res" id="res-wood" title="Wood">🪵 <b>–</b></span>
+    <span class="res" id="res-stone" title="Stone">🪨 <b>–</b></span>
+    <span class="res" id="res-pop" title="Population / housing">👥 <b>–</b></span>
+    <span class="res" id="res-day" title="Day">☀️ <b>Day 1</b></span>
+  </div>
+  <div id="seedline">Seed <b id="seed">–</b> · You watch. You do not command.</div>
+</div>
+
+<div id="minimap-wrap">
+  <canvas id="minimap" width="96" height="96"></canvas>
+  <div id="minimap-label">The known world</div>
+</div>
+
+<div id="controls">
+  <button id="btn-pause" class="ctl" aria-label="Pause or resume">⏸</button>
+  <button class="ctl speed active" data-speed="1">1×</button>
+  <button class="ctl speed" data-speed="2">2×</button>
+  <button class="ctl speed" data-speed="4">4×</button>
+  <button id="btn-newworld" class="ctl wide" aria-label="New world">🌍 New</button>
+</div>
+
+<div id="selection" class="hidden">
+  <button id="sel-close" aria-label="Close">✕</button>
+  <div id="sel-title">–</div>
+  <div id="sel-body">–</div>
+</div>
+
+<div id="sheet">
+  <div id="sheet-head">
+    <button class="tab active" data-tab="king">👑 King</button>
+    <button class="tab" data-tab="people">👥 People</button>
+    <button class="tab" data-tab="log">📜 Log</button>
+    <button class="tab" data-tab="help">❓ Help</button>
+    <button id="sheet-toggle" aria-label="Collapse panel">▾</button>
+  </div>
+  <div id="sheet-body">
+    <div class="panel" id="panel-king"></div>
+    <div class="panel hidden" id="panel-people"></div>
+    <div class="panel hidden" id="panel-log"></div>
+    <div class="panel hidden" id="panel-help">
+      <p><b>You are the god. You watch — you do not command.</b> Nobody here
+      takes orders from you. The king and his people run their own lives.</p>
+      <p>🖱️ <b>Drag</b> to look around · <b>scroll / pinch</b> to zoom ·
+      <b>tap</b> a person or building to inspect them · <b>WASD / arrows</b> pan ·
+      <b>Space</b> pauses.</p>
+      <p>Your villagers gather food, wood and stone, scout through the fog,
+      and build farms and houses on their own. The event log explains why.</p>
+      <p>Iron and gold exist out in the wilds, but nobody mines them yet.</p>
+      <p class="dim">Stage 1 of 6: map, village, gathering &amp; building.
+      Coming later — king traits (2), shrine prayers &amp; your divine advice (3),
+      happiness &amp; rebellion (4), rival villages (5), saving &amp; polish (6).</p>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="hidden"></div>
+
+<script>/*__JS__*/</script>
+</body>
+</html>
