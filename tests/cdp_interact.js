@@ -56,13 +56,28 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('New World reseeds', seedAfter !== seedBefore, seedBefore + ' -> ' + seedAfter);
   check('new world village intact',
     await evl('window.__SC.snapshot().buildings.length') >= 5);
-  // tap centre of screen (village) via real input events
-  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: 206, y: 430, button: 'left', clickCount: 1 });
-  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 206, y: 430, button: 'left', clickCount: 1 });
+  // tap the king himself via real input events (project world -> screen)
+  const kp = JSON.parse(await evl(`JSON.stringify((() => {
+    const st = window.__SC.state, cam = window.__SC.cam;
+    return { x: (st.king.x - cam.x) * cam.zoom + 206,
+             y: (st.king.y - 14 - cam.y) * cam.zoom + 457 };
+  })())`));
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: kp.x, y: kp.y, button: 'left', clickCount: 1 });
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: kp.x, y: kp.y, button: 'left', clickCount: 1 });
   await sleep(400);
   const selVisible = await evl(`!document.getElementById('selection').classList.contains('hidden')`);
   const selTitle = await evl(`document.getElementById('sel-title').textContent`);
-  check('tap selects a person/building', selVisible, selTitle);
+  check('tap selects the king', selVisible && /King/.test(selTitle), selTitle);
+  const decreeText = await evl(`document.getElementById('decree').textContent`);
+  check('decree chip shows current decree', /Decree:/.test(decreeText), decreeText);
+  const forced = await evl(
+    `JSON.stringify(window.__SC.forceKing(['greedy','paranoid','industrious']).king)`);
+  const fk = JSON.parse(forced);
+  check('forceKing hook re-crowns with given traits',
+    fk.traits.join() === 'greedy,paranoid,industrious' && /the Gilded/.test(fk.name),
+    fk.name + ' [' + fk.traits.join(',') + '] faith ' + fk.faith);
+  check('snapshot king has goals/decree fields',
+    fk.goals && fk.goals.defend > fk.goals.content, JSON.stringify(fk.goals));
   check('no page exceptions', errors.length === 0, errors.join('; ') || 'none');
   console.log(`RESULT: ${pass} passed, ${fail} failed`);
   ws.close(); chrome.kill();

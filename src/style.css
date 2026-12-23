@@ -1,4 +1,4 @@
-/* SHRINE & CROWN — Stage 1 UI. Phone-first, big tap targets.
+/* SHRINE & CROWN — Stage 2 UI. Phone-first, big tap targets.
    Heights are set from JS at runtime (viewport units collapse in Cat's
    file viewer); CSS here only uses % of the JS-sized body. */
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -37,7 +37,7 @@ button { font-family: inherit; cursor: pointer; }
 .ctl.active { background: #7a5a14; color: #fff; border-color: #ffd34d; }
 .ctl.wide { font-size: 14px; }
 
-#selection { position: absolute; left: 8px; bottom: 196px; width: min(300px, 78%);
+#selection { position: absolute; left: 8px; bottom: 242px; width: min(300px, 78%);
   background: rgba(24,18,10,0.92); border: 1px solid #ffd34d; border-radius: 12px;
   padding: 10px 34px 10px 12px; }
 #sel-close { position: absolute; right: 4px; top: 4px; width: 34px; height: 34px;
@@ -56,7 +56,7 @@ button { font-family: inherit; cursor: pointer; }
   border-color: rgba(255,211,77,0.4); }
 #sheet-toggle { width: 48px; height: 44px; border-radius: 10px; font-size: 18px;
   color: #ffd34d; background: rgba(255,255,255,0.06); border: none; }
-#sheet-body { height: 132px; overflow-y: auto; padding: 8px 12px 12px;
+#sheet-body { height: 178px; overflow-y: auto; padding: 8px 12px 12px;
   font-size: 14px; line-height: 1.45; -webkit-overflow-scrolling: touch; }
 #sheet.collapsed #sheet-body { display: none; }
 .panel p { margin: 4px 0 8px; }
@@ -88,9 +88,32 @@ button { font-family: inherit; cursor: pointer; }
 @media (min-width: 700px) {
   #sheet { left: auto; width: 430px; right: 10px; bottom: 10px;
     border-radius: 16px; border: 1px solid rgba(255,211,77,0.55); }
-  #sheet-body { height: 210px; }
+  #sheet-body { height: 256px; }
   #selection { bottom: 24px; }
   #minimap { width: 128px; height: 128px; }
   #controls { top: 182px; }
   #title { font-size: 20px; }
 }
+
+/* Stage 2: decree chip, trait chips, king bars */
+#decree-line { font-size: 12.5px; color: #ffe9a8; margin-top: 5px;
+  background: rgba(255,211,77,0.13); border: 1px solid rgba(255,211,77,0.35);
+  border-radius: 8px; padding: 3px 8px; }
+#decree-line b { color: #ffd34d; }
+.trait-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0 4px; }
+.trait-chip { min-height: 38px; padding: 6px 11px; border-radius: 999px;
+  font-size: 13.5px; font-weight: 700; color: #ffe9a8;
+  background: rgba(255,211,77,0.14); border: 1px solid rgba(255,211,77,0.55); }
+.trait-chip:active, .trait-chip.sel { background: #7a5a14; color: #fff; }
+#trait-desc { font-size: 13px; color: #e8dcc0; min-height: 18px; margin: 2px 0 6px; }
+.bar-row { display: flex; align-items: center; gap: 8px; margin: 4px 0;
+  font-size: 12.5px; }
+.bar-row .bar-label { width: 118px; flex: none; color: #cbbfa5; }
+.bar-track { flex: 1; height: 11px; border-radius: 6px;
+  background: rgba(255,255,255,0.12); overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 6px; }
+.bar-row .bar-val { width: 30px; flex: none; text-align: right; font-weight: 700; color: #fff; }
+.log-line.decree { color: #ffe9a8; }
+.log-line.king { color: #f3c6ff; }
+.king-head { font-size: 17px; margin-top: 2px; }
+.king-head b { color: #ffd34d; }

@@ -50,6 +50,7 @@
 
   SC.rng = { make: makeRng, hashSeed: hashSeed };
   SC.names = {
+    kingFirst: KING_NAMES,
     peasant: function (rng, used) {
       var pool = FIRST.filter(function (n) { return used.indexOf(n) < 0; });
       return pool.length ? rng.pick(pool) : rng.pick(FIRST);

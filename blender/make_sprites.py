@@ -288,6 +288,50 @@ def build_farm():
     for sy in (-d/2, d/2):
         box("frail", (0, sy, 0.36), (w, 0.05, 0.07), WOOD)
 
+def build_watchtower():
+    # Stage 2 fortify building: stone foot, timber legs + braces, plank
+    # platform with railings, pyramid roof, banner, glowing brazier.
+    box("base", (0, 0, 0.14), (1.55, 1.55, 0.28), STONE)
+    box("base2", (0, 0, 0.36), (1.30, 1.30, 0.18), STONE_D)
+    for sx in (-0.52, 0.52):
+        for sy in (-0.52, 0.52):
+            box("leg", (sx, sy, 1.25), (0.17, 0.17, 1.65), TIMBER)
+    # cross braces front/back/sides
+    for sy in (-0.52, 0.52):
+        box("brace", (0, sy, 1.25), (1.45, 0.09, 0.13), WOOD,
+            rot=(0, math.radians(38), 0))
+        box("brace2", (0, sy, 1.25), (1.45, 0.09, 0.13), WOOD,
+            rot=(0, math.radians(-38), 0))
+    for sx in (-0.52, 0.52):
+        box("braceS", (sx, 0, 1.25), (0.09, 1.45, 0.13), WOOD,
+            rot=(math.radians(38), 0, 0))
+    # ladder up the front
+    for sx in (-0.20, 0.20):
+        box("ladderrail", (sx, -0.72, 1.05), (0.07, 0.07, 1.85), WOOD_D,
+            rot=(math.radians(10), 0, 0))
+    for i in range(6):
+        box("rung", (0, -0.72 - i * 0.055, 0.35 + i * 0.30), (0.44, 0.06, 0.06), WOOD)
+    # platform + railing
+    box("platform", (0, 0, 2.14), (1.70, 1.70, 0.16), WOOD_D)
+    for sx in (-0.82, 0.82):
+        for sy in (-0.82, 0.82):
+            box("railpost", (sx, sy, 2.48), (0.09, 0.09, 0.55), TIMBER)
+    box("railF", (0, -0.82, 2.72), (1.72, 0.07, 0.09), TIMBER)
+    box("railB", (0, 0.82, 2.72), (1.72, 0.07, 0.09), TIMBER)
+    box("railL", (-0.82, 0, 2.72), (0.07, 1.72, 0.09), TIMBER)
+    box("railR", (0.82, 0, 2.72), (0.07, 1.72, 0.09), TIMBER)
+    # roof posts + pyramid roof
+    for sx in (-0.68, 0.68):
+        for sy in (-0.68, 0.68):
+            box("roofpost", (sx, sy, 2.78), (0.11, 0.11, 1.10), TIMBER)
+    pyramid_roof("roof", (0, 0, 3.30), 1.72, 1.72, 0.72, ROOF_R)
+    ball("finial", (0, 0, 4.16), (0.09,) * 3, GOLD)
+    cyl("flagpole", (0, 0, 4.32), 0.022, 0.5, WOOD_D, verts=6)
+    box("banner", (0.22, 0, 4.42), (0.44, 0.02, 0.26), mat("bannerblue", (0.12, 0.28, 0.62)))
+    # brazier on the platform corner
+    cyl("brazier", (0.55, -0.55, 2.36), 0.15, 0.26, STONE_D, verts=8)
+    ball("flame", (0.55, -0.55, 2.60), (0.11, 0.11, 0.18), GLOW)
+
 SPRITES = [
     # name, builder, ortho_scale, target centre height (camera aim z)
     ("townhall", build_townhall, 4.6, 1.55),
@@ -303,6 +347,7 @@ SPRITES = [
     ("peasant2", lambda: build_person((0.16, 0.34, 0.62)), 2.3, 0.88),
     ("peasant3", lambda: build_person((0.20, 0.50, 0.26)), 2.3, 0.88),
     ("farm",     build_farm,     3.6, 0.35),
+    ("watchtower", build_watchtower, 5.2, 2.05),
 ]
 
 # ---------- camera + lights (shared) ----------

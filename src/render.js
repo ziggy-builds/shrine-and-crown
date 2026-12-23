@@ -9,7 +9,7 @@
   var images = {};
   var SPRITE_DRAW = {
     // width in tiles (height follows image aspect); anchor = bottom centre
-    townhall: 3.5, house: 2.35, shrine: 2.3, farm: 3.2,
+    townhall: 3.5, house: 2.35, shrine: 2.3, farm: 3.2, watchtower: 1.85,
     tree: 1.55, pine: 1.3, rock: 1.3, iron: 1.3, gold: 1.3,
     king: 0.95, peasant1: 0.85, peasant2: 0.85, peasant3: 0.85
   };
@@ -169,6 +169,16 @@
         drawSprite(ctx, p.sprite, pcx, pbase - bobY, tilePx);
         ctx.restore();
         var topY = pbase - bobY - tilePx * (p.isKing ? 1.32 : 1.18);
+        // Stage 2 state icons: praying king, resting/celebrating peasants.
+        var stateIcon = p.isKing && p.action === 'shrine' && p.actionPhase === 'wait' ? '🙏'
+          : !p.isKing && p.job === 'Celebrating' ? '🎉'
+          : !p.isKing && p.job === 'Resting' ? '💤'
+          : p.isKing && p.job === 'Napping' ? '💤' : null;
+        if (stateIcon && tilePx >= 22) {
+          ctx.font = '15px system-ui, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+          ctx.fillText(stateIcon, pcx + tilePx * 0.42, topY + 4);
+        }
         if (p.carry) {
           var colors = { food: '#e8a33d', wood: '#8a5a2b', stone: '#9aa0a8' };
           var letters = { food: 'F', wood: 'W', stone: 'S' };

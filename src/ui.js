@@ -5,7 +5,7 @@
   'use strict';
   var SC = window.SC = window.SC || {};
   function $(id) { return document.getElementById(id); }
-  var lastPeopleSig = '', lastLogLen = -1, toastTimer = null;
+  var lastPeopleSig = '', lastLogLen = -1, toastTimer = null, lastKingSig = '';
 
   var DOT = { peasant1: '#c94f42', peasant2: '#4a7fc9', peasant3: '#4fae62', king: '#ffd34d' };
 
@@ -33,15 +33,34 @@
       });
     });
     $('btn-newworld').addEventListener('click', function () { hooks.newWorld(); });
+    // Trait chips: tap to read what the trait does (phone-first).
+    $('panel-king').addEventListener('click', function (e) {
+      var chip = e.target.closest ? e.target.closest('.trait-chip') : null;
+      if (!chip) return;
+      var t = SC.king.TRAITS[chip.dataset.trait];
+      if (!t) return;
+      document.querySelectorAll('.trait-chip').forEach(function (c) {
+        c.classList.toggle('sel', c === chip);
+      });
+      var desc = $('trait-desc');
+      if (desc) desc.innerHTML = '<b>' + t.icon + ' ' + t.name + ':</b> ' + esc(t.desc);
+    });
     $('sel-close').addEventListener('click', function () { hooks.select(null); });
   }
 
-  function toast(msg) {
+  function toast(msg, ms) {
     var el = $('toast');
     el.textContent = msg;
     el.classList.remove('hidden');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.classList.add('hidden'); }, 3400);
+    toastTimer = setTimeout(function () { el.classList.add('hidden'); }, ms || 3400);
+  }
+  function bar(label, val, color) {
+    var v = Math.max(0, Math.min(100, Math.round(val)));
+    return '<div class="bar-row"><span class="bar-label">' + label + '</span>' +
+      '<span class="bar-track"><span class="bar-fill" style="display:block;width:' +
+      v + '%;background:' + color + '"></span></span>' +
+      '<span class="bar-val">' + v + '</span></div>';
   }
 
   function setSpeedUI(speed, paused) {
@@ -68,16 +87,50 @@
     $('res-day').querySelector('b').textContent = 'Day ' + state.day + ' ' + clock;
     $('seed').textContent = state.seed;
 
-    // King panel (Stage 1 placeholder — traits/prayer are Stages 2–3)
+    // Current decree, glanceable in the top bar.
     var k = state.king;
-    $('panel-king').innerHTML =
-      '<p style="font-size:17px;margin-top:2px"><b style="color:#ffd34d">👑 ' +
-      esc(k.name) + '</b> · mood: <b>' + esc(k.mood) + '</b></p>' +
-      '<p>He runs the village himself — building, gathering and scouting are ' +
-      'his people’s decisions, not yours. He has visited your shrine ' +
-      k.shrineVisits + (k.shrineVisits === 1 ? ' time' : ' times') + '.</p>' +
-      '<p class="dim">Stage 2 gives him random traits (pious, greedy, warlike…). ' +
-      'Stage 3 lets him pray at the shrine and ask your advice. For now: watch.</p>';
+    $('decree').textContent = k.decree
+      ? 'Decree: ' + k.decree.icon + ' ' + k.decree.label
+      : 'The king takes stock of his village…';
+
+    // King panel (Stage 2): traits, mood, faith, goal drives, decree.
+    // Rebuilt only when something material changes, so a tapped trait
+    // description is not wiped by the 4x/second UI refresh.
+    var kingSig = [k.name, k.traits.join(','), k.mood, k.moodReason,
+      Math.round(k.faith), k.goals.grow, k.goals.defend, k.goals.content,
+      k.decree ? k.decree.id + k.decree.sinceTime : '-', k.shrineVisits,
+      k.decisions].join('|');
+    if (kingSig !== lastKingSig) {
+      lastKingSig = kingSig;
+      var chips = k.traits.map(function (id) {
+        var t = SC.king.TRAITS[id];
+        return '<button class="trait-chip" data-trait="' + id + '">' +
+          t.icon + ' ' + t.name + '</button>';
+      }).join('');
+      $('panel-king').innerHTML =
+        '<p class="king-head"><b>👑 ' + esc(k.name) + '</b> · ' + esc(k.mood) + '</p>' +
+        '<div class="trait-chips">' + chips + '</div>' +
+        '<p id="trait-desc" class="dim">Tap a trait to see how it bends his rule.</p>' +
+        bar('🙏 Faith in you', k.faith, '#ffd34d') +
+        bar('🌱 Grow', k.goals.grow, '#7ed957') +
+        bar('🛡️ Defend', k.goals.defend, '#6db3f2') +
+        bar('💛 Contentment', k.goals.content, '#ff9ecb') +
+        '<p style="margin:5px 0 2px">' + esc(k.moodReason) + '</p>' +
+        '<p style="margin-top:7px"><b>Current decree:</b> ' +
+        (k.decree ? k.decree.icon + ' ' + esc(k.decree.label) +
+          '<br><span class="dim">Why: ' + esc(k.decree.why) + '</span>'
+          : 'none yet — he is taking stock.') + '</p>' +
+        '<p class="dim">Ruling since Day ' + k.rulingSinceDay + ' · ' +
+        k.decisions + ' decrees issued · shrine visits: ' + k.shrineVisits +
+        ' · <span id="king-next"></span><br>' +
+        'Faith is real, but prayers come in Stage 3 — for now he decides alone. ' +
+        'Research, trade and war do not exist yet.</p>';
+    }
+    var nextEl = $('king-next');
+    if (nextEl) {
+      var secs = Math.max(0, k.nextDecisionAt - state.time);
+      nextEl.textContent = 'next decision in ~' + Math.ceil(secs) + 's';
+    }
 
     // People list (rebuild only when something visibly changed)
     var sig = state.peasants.map(function (p) {
@@ -138,9 +191,15 @@
       if (!p) { box.classList.add('hidden'); return; }
       title = (p.isKing ? '👑 ' : '') + p.name;
       body = p.isKing
-        ? 'Mood: <b>' + esc(p.mood) + '</b><br>He wanders his village and ' +
-          'sometimes stands at your shrine. Traits arrive in Stage 2; ' +
-          'prayer and your advice in Stage 3.'
+        ? p.traits.map(function (id) {
+            return SC.king.TRAITS[id].icon + ' ' + SC.king.TRAITS[id].name;
+          }).join(' · ') +
+          '<br>Mood: <b>' + esc(p.mood) + '</b> — ' + esc(p.moodReason) +
+          '<br>' + esc(p.job) + (p.decree
+            ? '<br>Decree: <b>' + p.decree.icon + ' ' + esc(p.decree.label) + '</b>'
+            : '') +
+          '<br><span class="dim">Faith in you: ' + Math.round(p.faith) +
+          ' — prayers come in Stage 3.</span>'
         : 'Job: <b>' + esc(p.job) + '</b><br>' + esc(taskLabel(p)) +
           (p.carry ? '<br>Carrying ' + p.carry.amt + ' ' + p.carry.res + ' to the town hall.' : '') +
           '<br><span class="dim">Inspect only — you cannot give orders.</span>';
@@ -159,8 +218,11 @@
         body = 'Home sweet home. Housing: <b>' + SC.economy.population(state) +
           ' people / room for ' + SC.economy.housingCap(state) + '</b>.';
       } else if (b.type === 'shrine') {
-        body = 'Your shrine. The king comes here to think.<br>' +
-          '<span class="dim">In Stage 3 he will pray here — and you will answer.</span>';
+        body = 'Your shrine. The king kneels here in prayer.<br>' +
+          '<span class="dim">In Stage 3 you will answer him.</span>';
+      } else if (b.type === 'watchtower') {
+        body = 'A watchtower, raised by royal decree. Its watch pushes ' +
+          'back the fog further than any other building.';
       } else if (b.type === 'farm') {
         body = 'Crops grow on fertile land. A farmer harvests food here and ' +
           'hauls it to the town hall.';

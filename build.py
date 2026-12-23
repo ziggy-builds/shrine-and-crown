@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
-"""Bundle SHRINE & CROWN Stage 1 into ONE self-contained HTML file.
+"""Bundle SHRINE & CROWN Stage 2 into ONE self-contained HTML file.
 Concatenates src/*.js (plain scripts on window.SC, no ES modules),
 inlines src/style.css, and embeds assets/sprites/*.png as base64 data URIs.
-Outputs: index.html (here) and ~/workspace/Shrine-and-Crown-Stage1-v1.html
+Outputs: index.html (here) and ~/workspace/Shrine-and-Crown-Stage2-v1.html
+(The Stage 1 delivery file is left untouched.)
 The result works opened directly as file:// — zero dependencies, no server.
 """
 import base64, os, shutil, sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-MODULES = ["config.js", "rng.js", "mapgen.js", "economy.js", "ai.js",
+MODULES = ["config.js", "rng.js", "mapgen.js", "king.js", "economy.js", "ai.js",
            "render.js", "ui.js", "main.js"]
 SPRITES = ["townhall", "house", "shrine", "tree", "pine", "rock", "iron",
-           "gold", "king", "peasant1", "peasant2", "peasant3", "farm"]
+           "gold", "king", "peasant1", "peasant2", "peasant3", "farm", "watchtower"]
 
 def read(path):
     with open(os.path.join(ROOT, path), encoding="utf-8") as f:
@@ -40,7 +41,7 @@ def main():
     out = os.path.join(ROOT, "index.html")
     with open(out, "w", encoding="utf-8") as f:
         f.write(html)
-    versioned = os.path.expanduser("~/workspace/Shrine-and-Crown-Stage1-v1.html")
+    versioned = os.path.expanduser("~/workspace/Shrine-and-Crown-Stage2-v1.html")
     shutil.copyfile(out, versioned)
     print(f"sprites: {len(SPRITES)} PNGs, {total // 1024} KB raw")
     print(f"built {out} ({os.path.getsize(out) // 1024} KB)")

@@ -1,10 +1,10 @@
 /* SHRINE & CROWN — config.js
-   All tuning numbers in one place. Stage 1 only. */
+   All tuning numbers in one place. Stage 2: king AI + traits. */
 (function () {
   'use strict';
   var SC = (typeof window !== 'undefined' ? window : globalThis).SC =
     (typeof window !== 'undefined' ? window : globalThis).SC || {};
-  SC.VERSION = 'SHRINE & CROWN — Stage 1 v1';
+  SC.VERSION = 'SHRINE & CROWN — Stage 2 v1';
   SC.CFG = {
     MAP_W: 96, MAP_H: 96, TILE: 32,
     DAY_SECONDS: 90,               // one in-game day at 1x
@@ -18,16 +18,20 @@
     WORK_SECONDS: 4.5,             // one gather action
     FARM_WORK_SECONDS: 9,          // one farm harvest cycle
     NODE_AMOUNT: { tree: 40, pine: 40, stone: 60, iron: 80, gold: 60 },
-    // What the village planner tries to keep in stock. Needs are scored
-    // against these targets, so gatherers switch jobs as stocks move.
+    // Base stock targets. Stage 2: each king's traits scale these
+    // (greedy hoards, generous shares) — see king.js computeMods.
     STOCK_TARGETS: { food: 140, wood: 100, stone: 55 },
     BUILDINGS: {
       townhall: { name: 'Town Hall', w: 3, h: 2, cost: {}, buildSeconds: 0, housing: 0 },
       house:    { name: 'House',     w: 2, h: 2, cost: { wood: 40, stone: 10 }, buildSeconds: 42, housing: 4 },
       shrine:   { name: 'Shrine',    w: 2, h: 2, cost: {}, buildSeconds: 0, housing: 0 },
-      farm:     { name: 'Farm',      w: 3, h: 2, cost: { wood: 30 }, buildSeconds: 24, housing: 0 }
+      farm:     { name: 'Farm',      w: 3, h: 2, cost: { wood: 30 }, buildSeconds: 24, housing: 0 },
+      watchtower:{ name: 'Watchtower', w: 2, h: 2, cost: { wood: 50, stone: 30 }, buildSeconds: 52, housing: 0 }
     },
-    PLANNER: { maxFarms: 2, maxHouses: 5, tickSeconds: 4 }
+    PLANNER: { maxFarms: 2, maxHouses: 5, maxWatchtowers: 1, tickSeconds: 1 },
+    // Stage 2 king brain: base seconds between decrees (~6 in-game hours;
+    // trait modifiers stretch/shrink this a lot — lazy vs industrious).
+    KING: { DECISION_SECONDS: 22, REST_SECONDS: 16 }
   };
   // Terrain codes
   SC.T = { GRASS: 0, FERTILE: 1, WATER: 2, SAND: 3 };

@@ -78,6 +78,14 @@ async function main() {
   console.log('version:', await evl('window.__SC && window.__SC.version'));
   console.log('initial:', JSON.stringify(await evl('window.__SC.snapshot()')));
   await shot('phone-start.png', 412, 915, 2);
+  // Tap a trait chip in the King panel
+  console.log('trait chip:', await evl(
+    `document.querySelector('.trait-chip').textContent`));
+  await evl(`document.querySelector('.trait-chip').click()`);
+  await sleep(400);
+  console.log('trait desc:', await evl(
+    `document.getElementById('trait-desc').textContent`));
+  await shot('phone-king.png', 412, 915, 2);
 
   console.log('after FF 200s:', JSON.stringify(await evl('window.__SC.fastForward(200)')));
   await sleep(600);
@@ -93,6 +101,14 @@ async function main() {
   await evl(`document.querySelector('[data-tab="log"]').click()`);
   await sleep(400);
   await shot('phone-log.png', 412, 915, 2);
+
+  // Force a fortifying king and verify the watchtower rises + renders.
+  await evl(`window.__SC.forceKing(['greedy','paranoid','industrious'])`);
+  console.log('paranoid king FF:', JSON.stringify(
+    (await evl('window.__SC.fastForward(300)')).buildings));
+  await evl(`document.querySelector('[data-tab="king"]').click()`);
+  await sleep(500);
+  await shot('phone-watchtower.png', 412, 915, 2);
 
   console.log('console errors:', errors.length ? errors : 'NONE');
   ws.close();

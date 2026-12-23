@@ -1,8 +1,9 @@
 /* SHRINE & CROWN — ai.js
-   Village planner + peasant task AI + placeholder king wandering + fog.
-   Stage 1 decision-making is goal/need scoring against stock targets.
-   Stage 2 seam: the king's traits will weight these same scores.
-   Stage 5 seam: rival villages will run this same planner on their state.
+   King decree execution + peasant task AI + king movement + fog.
+   Stage 2: the king's brain (king.js) issues decrees; this module makes
+   the village obey them — job weights, construction, scouting, rest —
+   and walks the king around his realm (shrine, patrol, naps).
+   Stage 5 seam: rival villages will run this same machinery on their state.
    Pure logic: browser + Node (no DOM, no rendering). */
 (function () {
   'use strict';
@@ -91,7 +92,8 @@
   function followPath(state, p, dt) {
     if (!p.path || p.pathI >= p.path.length) { p.moving = false; return true; }
     var hungry = state.stock.food <= 0 && !p.isKing;
-    var speed = p.speed * (hungry ? 0.6 : 1);
+    var pace = p.isKing ? 1 : state.king.mods.pace; // cruel drives, lazy drifts
+    var speed = p.speed * pace * (hungry ? 0.6 : 1);
     var target = p.path[p.pathI];
     var cx = (target.x + 0.5) * CFG.TILE, cy = (target.y + 0.5) * CFG.TILE;
     var dx = cx - p.x, dy = cy - p.y, dist = Math.hypot(dx, dy);
@@ -139,7 +141,8 @@
     }
     state.buildings.forEach(function (b) {
       reveal(b.x + Math.floor(b.w / 2), b.y + Math.floor(b.h / 2),
-             b.type === 'townhall' ? 8 : CFG.SIGHT_BUILDING);
+             b.type === 'townhall' ? 8
+             : b.type === 'watchtower' && b.done ? 11 : CFG.SIGHT_BUILDING);
     });
     state.peasants.concat([state.king]).forEach(function (p) {
       var t = tileOf(p);
@@ -245,40 +248,54 @@
     if (nearest) { nearest.task = null; nearest.waitT = 0; }
     return b;
   }
+  // Stage 2: the Stage 1 planner is gone — the KING decides (king.js).
+  // This tick runs his brain, then executes the building part of his
+  // current decree when the village can afford it. Job-level obedience
+  // (gather weights, scouting, rest) happens in decide() below.
   function planner(state) {
-    var under = state.buildings.some(function (b) { return !b.done; });
-    if (under) return;
-    var farms = state.buildings.filter(function (b) { return b.type === 'farm'; }).length;
-    var houses = state.buildings.filter(function (b) { return b.type === 'house'; }).length;
-    var cap = SC.economy.housingCap(state), pop = SC.economy.population(state);
-    // 1) First farm, as early as possible — food security.
-    if (farms < 1 && canAfford(state, CFG.BUILDINGS.farm.cost)) {
-      if (startConstruction(state, 'farm', 'A farm means steady food instead of foraging.')) return;
-    }
-    // 2) Housing when it gets tight.
-    if (cap - pop <= 2 && houses < CFG.PLANNER.maxHouses &&
-        canAfford(state, CFG.BUILDINGS.house.cost)) {
-      if (startConstruction(state, 'house',
-        'Housing is tight (' + pop + ' people, room for ' + cap + ').')) return;
-    }
-    // 3) More farms while food is not comfortable.
-    if (farms >= 1 && farms < CFG.PLANNER.maxFarms && state.stock.food < 150 &&
-        canAfford(state, CFG.BUILDINGS.farm.cost)) {
-      if (startConstruction(state, 'farm', 'More mouths will need more food.')) return;
-    }
-    // 4) Grow housing ahead of need when rich in wood (capped in Stage 1:
-    //    population does not grow yet, so a building spree would be silly).
-    if (houses < CFG.PLANNER.maxHouses && state.stock.wood >= 95 &&
-        canAfford(state, CFG.BUILDINGS.house.cost)) {
-      startConstruction(state, 'house', 'Timber is plentiful, so the village grows.');
-    }
+    SC.king.tickBrain(state);
+    SC.king.updateMood(state);
+    var decree = state.king.decree;
+    if (!decree) return;
+    var buildType = (SC.king.DECREES[decree.id] || {}).build;
+    if (!buildType) return;
+    if (state.buildings.some(function (b) { return !b.done; })) return;
+    var cap = SC.king.caps(state)[buildType];
+    var have = state.buildings.filter(function (b) { return b.type === buildType; }).length;
+    if (have >= cap) return;
+    if (!canAfford(state, CFG.BUILDINGS[buildType].cost)) return; // gather first
+    startConstruction(state, buildType, 'By decree of ' + state.king.name + '.');
   }
 
   // ---------- peasant decisions ----------
   var JOB_FOR = { wood: 'Woodcutter', stone: 'Stone miner', food: 'Forager', farm: 'Farmer' };
   function needScore(state, res) {
-    var target = CFG.STOCK_TARGETS[res];
+    // Targets are the KING's: a greedy king is never satisfied, a
+    // generous one stops hoarding early (king.js computeMods).
+    var target = state.king.mods.stockTargets[res];
     return Math.max(0, (target - state.stock[res]) / target);
+  }
+  // How hard the current decree pushes each gathering job.
+  function decreeJobWeights(state) {
+    var w = { wood: 1, stone: 1, food: 1, farm: 1, scout: 0 };
+    var d = state.king.decree && state.king.decree.id;
+    if (d === 'stockpile_food') { w.food = 2.3; w.farm = 2.3; w.wood = 0.55; w.stone = 0.45; }
+    else if (d === 'stockpile_wood') { w.wood = 2.4; w.stone = 0.5; w.food = 0.7; }
+    else if (d === 'stockpile_stone') { w.stone = 2.6; w.wood = 0.6; w.food = 0.7; }
+    else if (d === 'build_farm') { w.wood = 1.9; w.food = 0.9; }
+    else if (d === 'build_house') { w.wood = 2.0; w.stone = 1.5; w.food = 0.7; }
+    else if (d === 'fortify') { w.stone = 2.4; w.wood = 1.8; w.food = 0.65; }
+    else if (d === 'scout') { w.scout = 1; w.food = 0.8; }
+    return w;
+  }
+  function restTask(state, p, label) {
+    var t = tileOf(p);
+    p.job = label === 'Celebrating' ? 'Celebrating' : 'Resting';
+    p.task = { type: 'rest', phase: 'wait', label: label + ' by the town hall' };
+    p.idleReason = 'the king decreed rest';
+    p.waitT = state.rng.range(4, 8);
+    state.stats.rests++;
+    setPath(state, p, findPathToBuilding(state, t.x, t.y, townHall(state)));
   }
   function decide(state, p) {
     var t = tileOf(p);
@@ -295,7 +312,23 @@
         site.builderId = null; p.task = null;
       } else return;
     }
-    // 2) Score gathering jobs by need, shared between workers.
+    // 1b) The king decreed rest & celebration: down tools (unless the
+    // stores are truly empty — even a kind king feeds people first).
+    if (state.time < state.celebrateUntil && state.stock.food > 35) {
+      restTask(state, p, 'Celebrating');
+      return;
+    }
+    var weights = decreeJobWeights(state);
+    // 1c) Scout decree: send up to 2-3 scouts even if work is waiting.
+    if (weights.scout && state.stock.food > 30) {
+      var scouts = state.peasants.filter(function (q) {
+        return q !== p && q.task && q.task.type === 'scout';
+      }).length;
+      var wantScouts = (SC.king.has(state.king, 'ambitious') ||
+                        SC.king.has(state.king, 'paranoid')) ? 3 : 2;
+      if (scouts < wantScouts && scout(state, p)) return;
+    }
+    // 2) Score gathering jobs by need x the king's decree, shared out.
     var counts = { wood: 0, stone: 0, food: 0, farm: 0 };
     state.peasants.forEach(function (q) {
       if (q !== p && q.task && counts[q.task.res] !== undefined) counts[q.task.res]++;
@@ -303,15 +336,16 @@
     });
     var farms = state.buildings.filter(function (b) { return b.type === 'farm' && b.done; });
     var options = [
-      { res: 'wood', score: needScore(state, 'wood') * 1.0 },
-      { res: 'stone', score: needScore(state, 'stone') * 0.8 },
-      { res: 'food', score: needScore(state, 'food') * 1.15 }
+      { res: 'wood', score: needScore(state, 'wood') * 1.0 * weights.wood },
+      { res: 'stone', score: needScore(state, 'stone') * 0.8 * weights.stone },
+      { res: 'food', score: needScore(state, 'food') * 1.15 * weights.food }
     ];
     options.forEach(function (o) { o.score = o.score / (1 + counts[o.res] * 0.9); });
     options.sort(function (a, b) { return b.score - a.score; });
 
     // A farmer beats foraging once a farm exists and food is wanted.
-    if (farms.length && counts.farm < farms.length && needScore(state, 'food') > 0.08) {
+    if (farms.length && counts.farm < farms.length &&
+        needScore(state, 'food') * weights.farm > 0.08) {
       var farm = farms[counts.farm % farms.length];
       p.job = 'Farmer';
       p.task = { type: 'farm', phase: 'go', buildingId: farm.id, res: 'food',
@@ -340,8 +374,9 @@
       if (setPath(state, p, path)) { maybeLogSwitch(state, p, res); return; }
       p.task = null;
     }
-    // 3) Nothing needed / nothing known: scout the fog, else rest at home.
-    if (scout(state, p)) return;
+    // 3) Nothing needed: scout the fog (how eagerly depends on the king),
+    // else rest at home.
+    if (state.rng.chance(state.king.mods.idleScout) && scout(state, p)) return;
     p.job = 'Idle';
     p.idleReason = 'stores are full and the near wilds are mapped';
     p.task = { type: 'rest', phase: 'wait', label: 'Resting by the town hall' };
@@ -365,7 +400,9 @@
     var m = state.map, t = tileOf(p);
     var best = null, bestD = 1e9;
     for (var tries = 0; tries < 140; tries++) {
-      var a = state.rng.range(0, Math.PI * 2), d = state.rng.range(10, 34);
+      var a = state.rng.range(0, Math.PI * 2);
+      var range = state.king.mods.scout; // cautious close, ambitious far
+      var d = state.rng.range(range[0], range[1]);
       var x = Math.round(m.start.x + Math.cos(a) * d);
       var y = Math.round(m.start.y + Math.sin(a) * d);
       if (x < 2 || y < 2 || x >= m.w - 2 || y >= m.h - 2) continue;
@@ -401,6 +438,11 @@
     state.stats.trips++;
     p.carry = null;
     p.task = null;
+    if (state.rng.chance(state.king.mods.restBreak)) {
+      p.waitT = state.rng.range(2, 4.5);
+      p.idleReason = 'taking a short rest the king allows';
+      state.stats.rests++;
+    }
   }
 
   function tickPeasant(state, p, dt) {
@@ -415,7 +457,8 @@
         if (task.phase === 'haul') { deposit(state, p); return; }
         if (task.type === 'gather' || task.type === 'farm') {
           task.phase = 'work';
-          p.workT = task.type === 'farm' ? CFG.FARM_WORK_SECONDS : CFG.WORK_SECONDS;
+          p.workT = (task.type === 'farm' ? CFG.FARM_WORK_SECONDS : CFG.WORK_SECONDS) /
+            state.king.mods.pace;
           task.label = task.type === 'farm' ? 'Tending the crops'
             : task.res === 'wood' ? 'Chopping wood'
             : task.res === 'stone' ? 'Mining stone' : 'Gathering food';
@@ -437,13 +480,14 @@
       if (task.type === 'build') {
         var b = buildingOf(state, task.buildingId);
         if (!b || b.done) { p.task = null; return; }
-        b.progress += dt;
+        b.progress += dt * state.king.mods.pace;
         if (b.progress >= b.buildSeconds) {
           b.done = true; b.builderId = null; state.stats.built++;
           SC.economy.rebuildBlocked(state);
           log(state, p.name + ' finished the ' + b.name.toLowerCase() + '. ' +
             (b.type === 'farm' ? 'Food will grow here now.'
              : b.type === 'house' ? 'Room for ' + SC.economy.housingCap(state) + ' people now.'
+             : b.type === 'watchtower' ? 'Its watch pushes back the fog.'
              : ''), 'build');
           p.task = null;
         }
@@ -476,42 +520,108 @@
     }
   }
 
-  // ---------- king (Stage 1 placeholder: wanders & observes) ----------
+  // ---------- the king in the world (Stage 2) ----------
+  // He walks his realm according to his nature: pious kings kneel at the
+  // shrine, warlike/paranoid kings patrol, ambitious kings inspect the
+  // building site, lazy kings nap. A shrine decree sends him to pray —
+  // but there is no prayer/advice UI yet (Stage 3); the log says so.
+  function kingGoTo(state, k, building) {
+    var t = tileOf(k);
+    var path = findPathToBuilding(state, t.x, t.y, building);
+    if (path) { setPath(state, k, path); return true; }
+    return false;
+  }
+  function buildingByType(state, type) {
+    return state.buildings.filter(function (b) { return b.type === type; })[0];
+  }
+  function arriveShrine(state, k) {
+    k.shrineVisits++;
+    k.lastShrineVisitAt = state.time;
+    k.faith = Math.min(100, k.faith + 1.6);
+    k.actionPhase = 'wait'; k.waitT = SC.king.has(k, 'pious') ? 6 : 4;
+    k.job = 'Praying at the shrine';
+    if (k.shrineVisits === 1 || state.time - k.lastShrineLogAt > 40) {
+      k.lastShrineLogAt = state.time;
+      log(state, '🙏 ' + k.name + ' kneels at your shrine in prayer. ' +
+        '(In Stage 3, you will answer.)', 'god');
+    }
+  }
   function tickKing(state, dt) {
     var k = state.king, m = state.map;
-    k.mood = SC.economy.kingMood(state);
     if (k.path && k.pathI < k.path.length) {
-      if (followPath(state, k, dt)) k.waitT = state.rng.range(2, 6);
+      if (followPath(state, k, dt)) {
+        if (k.action === 'shrine') arriveShrine(state, k);
+        else {
+          k.actionPhase = 'wait';
+          k.waitT = state.rng.range(2, 6) *
+            (SC.king.has(k, 'lazy') ? 2.2 : 1);
+          if (k.action === 'nap') k.job = 'Napping';
+          else if (k.action === 'inspect') k.job = 'Inspecting the works';
+          else if (k.action === 'patrol') k.job = 'Patrolling';
+          else k.job = 'Ruling';
+        }
+      }
       return;
     }
     k.moving = false;
-    k.waitT -= dt;
-    if (k.waitT > 0) return;
-    // Visit the shrine now and then; otherwise stroll the village.
-    var shrine = state.buildings.filter(function (b) { return b.type === 'shrine'; })[0];
+    if (k.actionPhase === 'wait') {
+      k.waitT -= dt;
+      if (k.waitT > 0 && !k.pendingShrine) return;
+      k.actionPhase = 'idle'; k.action = 'wander'; k.job = 'Ruling';
+    }
+    // A shrine decree (or a pious whim) sends him to pray first.
+    var shrine = buildingByType(state, 'shrine');
+    var shrineCooldown = SC.king.has(k, 'pious') ? 26 : 60;
+    if (shrine && (k.pendingShrine ||
+        (state.time - k.lastShrineVisitAt > shrineCooldown &&
+         state.rng.chance(k.mods.shrine)))) {
+      k.pendingShrine = false;
+      if (kingGoTo(state, k, shrine)) {
+        k.action = 'shrine'; k.actionPhase = 'go'; k.job = 'Going to the shrine';
+        return;
+      }
+    }
     var t = tileOf(k), path = null;
-    if (shrine && state.rng.chance(0.18)) {
-      path = findPathToBuilding(state, t.x, t.y, shrine);
-      if (path) {
-        k.shrineVisits++;
-        if (k.shrineVisits === 1)
-          log(state, k.name + ' stands at your shrine, thinking. ' +
-            '(He will pray — and you will answer — in Stage 3.)', 'god');
+    var site = state.buildings.filter(function (b) { return !b.done; })[0];
+    if (site && (SC.king.has(k, 'ambitious') || SC.king.has(k, 'industrious')) &&
+        state.rng.chance(0.55)) {
+      if (kingGoTo(state, k, site)) {
+        k.action = 'inspect'; k.actionPhase = 'go'; k.job = 'Inspecting the works';
+        return;
       }
     }
-    if (!path) {
-      for (var tries = 0; tries < 12 && !path; tries++) {
-        var x = m.start.x + state.rng.int(-6, 6), y = m.start.y + state.rng.int(-5, 5);
-        if (walkable(state, x, y)) path = findPath(state, t.x, t.y, x, y);
+    if (SC.king.has(k, 'lazy') && state.rng.chance(0.45)) {
+      var th = townHall(state);
+      if (th && kingGoTo(state, k, th)) {
+        k.action = 'nap'; k.actionPhase = 'go'; k.job = 'Off for a nap';
+        return;
       }
     }
-    if (path && path.length) setPath(state, k, path);
-    else k.waitT = 2;
+    var patrol = SC.king.has(k, 'warlike') || SC.king.has(k, 'paranoid');
+    var tower = buildingByType(state, 'watchtower');
+    if (patrol && tower && tower.done && state.rng.chance(0.4)) {
+      if (kingGoTo(state, k, tower)) {
+        k.action = 'patrol'; k.actionPhase = 'go'; k.job = 'Patrolling';
+        return;
+      }
+    }
+    var radius = patrol ? 10 : 6;
+    for (var tries = 0; tries < 12 && !path; tries++) {
+      var x = m.start.x + state.rng.int(-radius, radius);
+      var y = m.start.y + state.rng.int(-radius + 1, radius - 1);
+      if (walkable(state, x, y)) path = findPath(state, t.x, t.y, x, y);
+    }
+    if (path && path.length) {
+      setPath(state, k, path);
+      k.action = patrol ? 'patrol' : 'wander'; k.actionPhase = 'go';
+      k.job = patrol ? 'Patrolling' : 'Ruling';
+    } else { k.waitT = 2; k.actionPhase = 'wait'; }
   }
 
   // ---------- main tick ----------
   function tick(state, dt) {
     SC.economy.tickEconomy(state, dt);
+    SC.king.tickFaith(state, dt);
     state.plannerT -= dt;
     if (state.plannerT <= 0) { state.plannerT = CFG.PLANNER.tickSeconds; planner(state); }
     state.peasants.forEach(function (p) { tickPeasant(state, p, dt); });

@@ -57,7 +57,8 @@
     state = SC.economy.createGame(seed);
     selected = null; followId = null;
     centreOnVillage();
-    SC.ui.toast('A new world is born (seed ' + state.seed + '). Watch over them.');
+    SC.ui.toast('👑 ' + state.king.name + ' takes the throne — ' +
+      SC.king.traitNames(state.king).join(', ') + '.', 5200);
     SC.ui.update(state, selected, hooks);
   }
 
@@ -226,6 +227,12 @@
       return snapshot();
     },
     newWorld: newWorld,
+    // Test hook: re-crown the king with specific traits (divergence tests).
+    forceKing: function (traits) {
+      var ok = SC.king.applyTraits(state, traits);
+      if (ok) SC.ui.update(state, selected, hooks);
+      return ok ? snapshot() : null;
+    },
     snapshot: snapshot
   };
   function snapshot() {
@@ -237,7 +244,20 @@
                stone: Math.floor(state.stock.stone) },
       population: SC.economy.population(state),
       housing: SC.economy.housingCap(state),
-      king: state.king.name,
+      king: {
+        name: state.king.name, firstName: state.king.firstName,
+        epithet: state.king.epithet, traits: state.king.traits.slice(),
+        mood: state.king.mood, moodReason: state.king.moodReason,
+        faith: Math.round(state.king.faith),
+        goals: { grow: state.king.goals.grow, defend: state.king.goals.defend,
+                 content: state.king.goals.content },
+        decree: state.king.decree ? { id: state.king.decree.id,
+          label: state.king.decree.label, why: state.king.decree.why } : null,
+        decisions: state.king.decisions,
+        decreeCounts: state.king.decreeCounts,
+        shrineVisits: state.king.shrineVisits,
+        nextDecisionIn: Math.max(0, +(state.king.nextDecisionAt - state.time).toFixed(1))
+      },
       peasants: state.peasants.map(function (p) {
         return { name: p.name, job: p.job,
                  task: p.task ? p.task.label : 'Idle: ' + p.idleReason,
