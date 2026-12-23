@@ -241,7 +241,8 @@
               lastDecisionAt: -999, mood: 'Content', moodReason: 'A new reign begins.',
               action: 'wander', actionPhase: 'idle', pendingShrine: false,
               lastMoodLogAt: -999, lastShrineLogAt: -999, rulingSinceDay: 1,
-              lastRestAt: -999, decreeHistory: [], lastShrineVisitAt: -999 };
+              lastRestAt: -999, decreeHistory: [], lastShrineVisitAt: -999,
+              age: 26 + rng.int(0, 15), health: 92 };
     return deriveKing(k, traitIds);
   }
 
@@ -256,6 +257,7 @@
     k.pendingShrine = false; k.lastRestAt = -999; k.decreeHistory = [];
     if (state.stats) { state.stats.decrees = 0; state.stats.restDecrees = 0; }
     if (SC.prayer && SC.prayer.reset) SC.prayer.reset(state);
+    if (SC.people && SC.people.syncChronicle) SC.people.syncChronicle(state);
     return true;
   }
 
@@ -283,7 +285,20 @@
     var foodDays = s.food / Math.max(1, pop * SC.CFG.EAT_PER_PERSON_DAY);
     var building = state.buildings.some(function (b) { return !b.done; });
     var mood, reason;
-    if (s.food < 18) {
+    var unrest = state.village ? state.village.unrest : 0;
+    if (unrest >= 82) {
+      mood = (has(k, 'cruel') || has(k, 'warlike')) ? 'Furious' : 'Worried';
+      reason = 'The people have given him an ultimatum — unrest ' +
+        Math.round(unrest) + '. The crown itself is at stake.';
+    } else if (unrest >= 60) {
+      mood = 'Worried';
+      reason = 'Whispers of plotting reach the town hall (unrest ' +
+        Math.round(unrest) + ').';
+    } else if (state.village && state.village.avgHappiness < 42) {
+      mood = 'Worried';
+      reason = 'His people are miserable (happiness ' +
+        Math.round(state.village.avgHappiness) + ') and he knows it.';
+    } else if (s.food < 18) {
       mood = (has(k, 'cruel') || has(k, 'warlike')) ? 'Furious' : 'Worried';
       reason = 'The stores are nearly empty — hunger threatens the village.';
     } else if (housing <= pop) {
@@ -343,13 +358,35 @@
   function caps(state) {
     var k = state.king, P = SC.CFG.PLANNER;
     return {
-      farm: Math.min(3, P.maxFarms + k.mods.caps.farm),
-      house: Math.min(7, P.maxHouses + k.mods.caps.house),
+      farm: Math.min(4, P.maxFarms + k.mods.caps.farm),
+      house: Math.min(10, P.maxHouses + k.mods.caps.house),
       watchtower: Math.min(2, P.maxWatchtowers + k.mods.caps.watchtower)
     };
   }
+  // Stock targets scale with population (Stage 4 growth): a village of
+  // 18 needs deeper stores than a village of 6.
+  function stockTarget(state, res) {
+    var pop = SC.economy.population(state);
+    var scale = res === 'food' ? clamp(pop / 7, 1, 2.4)
+                               : clamp(pop / 9, 1, 2.1);
+    return Math.round(state.king.mods.stockTargets[res] * scale);
+  }
   function stockFrac(state, res) {
-    return state.stock[res] / Math.max(1, state.king.mods.stockTargets[res]);
+    return state.stock[res] / Math.max(1, stockTarget(state, res));
+  }
+  // How much the king cares when his people are unhappy. Kind kings
+  // react early; cruel/stubborn kings may ignore unrest until it bites.
+  function responsiveness(k) {
+    var r = 1;
+    if (has(k, 'kind')) r += 0.55;
+    if (has(k, 'generous')) r += 0.45;
+    if (has(k, 'cautious')) r += 0.3;
+    if (has(k, 'pious')) r += 0.15;
+    if (has(k, 'cruel')) r -= 0.68;
+    if (has(k, 'stubborn')) r -= 0.42;
+    if (has(k, 'greedy')) r -= 0.3;
+    if (has(k, 'warlike')) r -= 0.18;
+    return clamp(r, 0.18, 1.9);
   }
 
   // Score every candidate decree: need x goal drive x trait weights.
@@ -368,18 +405,27 @@
     exploredFrac /= state.explored.length;
 
     var need = {};
-    // Farms: first farm is near-mandatory for every king; later farms by food.
+    var unrest = state.village ? state.village.unrest : 0;
+    var avgHappy = state.village ? state.village.avgHappiness : 65;
+    var resp = responsiveness(k);
+    // Farms: first farm is near-mandatory; growing villages need more.
+    var farmsWanted = Math.max(1, Math.ceil(pop / 8));
     need.build_farm = farms >= cap.farm ? 0
       : farms === 0 ? 4.4
+      : farms < farmsWanted ? clamp(1.7 - foodFrac, 0.5, 1.7)
+      : foodFrac > 0.75 ? 0.08
       : clamp(1.5 - foodFrac, 0.12, 1.4);
     need.build_house = houses >= cap.house ? 0
-      : housing - pop <= 2 ? 1.9
-      : clamp(0.35 + (housing - pop <= 6 ? 0.45 : 0) +
-              (s.wood > 110 ? 0.35 : 0), 0.1, 1.2);
+      : housing - pop <= 0 ? 3.4
+      : housing - pop <= 2 ? 2.3
+      : housing - pop <= 5 ? 0.85
+      : housing - pop <= 8 ? 0.22
+      : 0.05; // spare roofs aplenty: even ambitious kings build other things
     if (has(k, 'cautious') && foodFrac < 0.85) need.build_house *= 0.35;
     need.fortify = towers >= cap.watchtower
       ? clamp(0.8 - stockFrac(state, 'stone'), 0.05, 0.7)
       : 0.55 + (towers === 0 ? 0.45 : 0);
+    if (state.village && state.village.safety < 42) need.fortify += 0.7;
     need.stockpile_food = clamp(1.45 - foodFrac * 1.25, 0.04, 1.6) +
       (s.food < 45 ? 0.9 : 0);
     need.stockpile_wood = clamp(1.3 - stockFrac(state, 'wood') * 1.15, 0.04, 1.4);
@@ -388,6 +434,11 @@
     need.rest = s.food < 40 ? 0.05
       : 0.26 + (state.dayFrac > 0.62 ? 0.18 : 0) +
         (foodFrac > 0.9 ? 0.25 : 0);
+    // Stage 4: unrest and misery pull the king toward mercy — if he cares.
+    if (unrest > 28) need.rest += (unrest - 28) / 38 * resp;
+    if (avgHappy < 50) need.rest += (50 - avgHappy) / 42 * resp;
+    if (unrest > 45) need.stockpile_food += (unrest - 45) / 55 * resp;
+    if (unrest > 55 && housing - pop <= 3) need.build_house += 0.8 * resp;
     // Even generous kings don't feast back-to-back.
     var sinceRest = state.time - k.lastRestAt;
     if (sinceRest < 50) need.rest *= 0.15;
@@ -450,11 +501,11 @@
         ? 'a watchtower will push back the fog and watch the approaches'
         : 'stone and timber must be ready before trouble comes',
       stockpile_food: 'the stores hold ' + Math.floor(s.food) + ' food and he wants ' +
-        k.mods.stockTargets.food,
+        stockTarget(state, 'food'),
       stockpile_wood: 'timber stands at ' + Math.floor(s.wood) + ' and he wants ' +
-        k.mods.stockTargets.wood,
+        stockTarget(state, 'wood'),
       stockpile_stone: 'stone stands at ' + Math.floor(s.stone) + ' and he wants ' +
-        k.mods.stockTargets.stone,
+        stockTarget(state, 'stone'),
       scout: 'too much of the world is still dark on the map',
       rest: 'the people have earned a breath',
       shrine: 'he seeks your counsel in silence'
@@ -514,7 +565,9 @@
     // Followed counsel holds the decree for its duration.
     if (k.decree && k.decree.counselUntil > state.time) return false;
     var critical = state.stock.food < 22 ||
-      SC.economy.housingCap(state) <= SC.economy.population(state);
+      SC.economy.housingCap(state) <= SC.economy.population(state) ||
+      (state.village && state.village.unrest >= 80 &&
+       k.decree && k.decree.id !== 'rest');
     var sinceLast = state.time - k.lastDecisionAt;
     var earlyAt = 7 * k.mods.decision;
     if (state.time >= k.nextDecisionAt ||
@@ -532,6 +585,7 @@
     validTraitSet: validTraitSet, oppositeOf: oppositeOf,
     traitNames: traitNames, has: has, caps: caps,
     chooseDecree: chooseDecree, issueDecree: issueDecree, setTraits: setTraits,
-    tickBrain: tickBrain, updateMood: updateMood, tickFaith: tickFaith
+    tickBrain: tickBrain, updateMood: updateMood, tickFaith: tickFaith,
+    stockTarget: stockTarget, responsiveness: responsiveness
   };
 })();

@@ -1,19 +1,19 @@
-# SHRINE & CROWN — Stage 3 v1
+# SHRINE & CROWN — Stage 4 v1
 
 A 2D top-down god simulation for the web browser. You are the god. You
 watch over a small civilization — **you never control anyone directly.**
 The king and his people run their own lives; when the king prays at
 your shrine, you may offer counsel — or stay silent.
 
-**Stage 3 of 6 is built: shrine prayers and divine influence** (on top
-of Stage 1's map/village and Stage 2's king AI and traits). Stages
-4–6 are *not* built yet (see
-roadmap below); the code leaves clean module seams for them and the
-in-game panels say so honestly.
+**Stage 4 of 6 is built: happiness, rebellion and events** (on top of
+Stage 1's map/village, Stage 2's king AI and traits, and Stage 3's
+shrine prayers). Stages 5–6 are *not* built yet (see roadmap below);
+the code leaves clean module seams for them and the in-game panels say
+so honestly.
 
 ## Play it
 
-Open `index.html` (or `~/workspace/Shrine-and-Crown-Stage3-v1.html`) in any
+Open `index.html` (or `~/workspace/Shrine-and-Crown-Stage4-v1.html`) in any
 browser — phone or desktop. It is one self-contained file: no server, no
 CDN, no dependencies, works from `file://`.
 
@@ -23,7 +23,7 @@ CDN, no dependencies, works from `file://`.
 - **⏸ / 1× / 2× / 4×** speed controls · **🌍 New** generates a new world
 - `?seed=12345` in the URL reproduces a specific world (seed is shown in-game)
 
-### What happens in Stage 3
+### What happens in Stage 4
 
 - A 96×96-tile random map per seed: grass, fertile land, lakes + a river,
   sand shores, forests, stone / iron / gold deposits. The start is
@@ -81,7 +81,50 @@ CDN, no dependencies, works from `file://`.
   Cruel), War → Warlike, Devotion → Pious (+faith), Wealth → Greedy
   (loses Generous), Growth → Ambitious (loses Cautious). Announced in
   log + outcome; epithet follows; opposite pairs never violated;
-  traits capped at 6. Three followed counsels minimum — no mind control.
+  traits capped at 5. Three followed counsels minimum — no mind control.
+- **People (Stage 4).** Every peasant has an age (**1 in-game day = 1
+  year**), 2 personal traits (hardy/frail, cheerful/gloomy,
+  devout/sceptical, loyal/rebellious, family-minded/solitary — real
+  effects on pace, happiness, loyalty, births, disease resistance), a
+  home house, family links, needs (food/shelter/safety), happiness and
+  loyalty 0–100 with a named main reason ("Full stores", "Fears the
+  king", "Homeless"…). The People panel shows age/job/trait/status
+  icons plus happiness + loyalty mini-bars; the top bar shows village
+  happiness 😊 and unrest ✊; the King panel adds village bars and the
+  chronicle of reigns. Adults pair up (❤️), children are born when
+  housed, fed and reasonably happy (smaller sprite, follow parents,
+  don't work, grow up at 14), travelers may join, and people die of
+  old age, starvation or disease — logged with cause, family grief,
+  and a grave marker where they fell. Population cap 40.
+- **Unrest & rebellion (Stage 4).** Misery climbs a ladder: complain
+  💬 → refuse work ✊ → leave 🧳 → plot 🤫. Village unrest rises with
+  low happiness/loyalty, famine, overcrowding and cruel rule; it falls
+  when people are fed, housed, rested and kindly ruled. Warning
+  thresholds — 25 grumbling, 45 open complaints, 65 whispers of
+  plotting, 82 ultimatum — hit the log, banner and King panel, and
+  unrest sends the king to pray: feast/rest counsel genuinely calms
+  the village, a crackdown buys quiet at loyalty's price. The king's
+  brain weighs unrest too (kind/cautious kings react early,
+  cruel/stubborn ones may ignore it). Unrest ≥90 sustained means
+  **rebellion**: peasants march on the town hall, the king is deposed,
+  and a new ruler with new random 3–5 traits takes the throne —
+  trust halves toward 50, unrest resets low, the chronicle records
+  both reigns. The king also ages and can die; succession is the same
+  path. The game never ends.
+- **Events (Stage 4).** Roughly one notable event every 1.5–3 days
+  (first ~day 3), weighted by season/population/stores, banner + log +
+  lasting effects: drought (yield ×0.45), harsh winter (food use up,
+  work slower, snow tint), disease (sick 🤒 peasants, spreads, can
+  kill), fire (a building burns 🔥, water nearby helps, may be
+  destroyed), bandits (steal food/wood, safety crashes; watchtowers
+  and warlike kings reduce losses), good harvest, travelers (join if
+  there's room, else trade/gift), resource discovery (fog revealed +
+  minimap ping). Seasons turn every 4 days. Major events send the
+  king to pray with event-specific counsel (bandits: fight / pay /
+  hide the stores; disease: quarantine & rest / blessing / expel the
+  sick; drought/winter: ration / stockpile; fire: rebuild /
+  fire-watch / comfort) — effects are real and judged by the Stage 3
+  track record.
 - Peasants work the decree: woodcutting, stone mining, foraging, farming,
   building, scouting, hauling, resting. Construction shows a ghost +
   scaffold + progress bar; finished farms yield food, houses raise the
@@ -97,15 +140,13 @@ CDN, no dependencies, works from `file://`.
 
 1. ✅ **Map, village, peasants gathering and building**
 2. ✅ **King AI and traits** (3–5 random traits that visibly change behaviour)
-3. ✅ **Shrine prayers and divine influence** (advice, faith, being ignored) ← this build
-4. ⬜ Happiness, rebellion and random events
+3. ✅ **Shrine prayers and divine influence** (advice, faith, being ignored)
+4. ✅ **Happiness, rebellion and events** (families, growth, succession) ← this build
 5. ⬜ Rival villages, trade, alliances and war
 6. ⬜ Balancing, saving/loading and polish
 
-Not in Stage 3, by design: peasant
-happiness/loyalty/families/death, rebellion, events, rival villages,
-research/trade/war decrees (no systems behind them yet), save/load,
-iron/gold mining.
+Not in Stage 4, by design: rival villages, research/trade/war decrees
+(no systems behind them yet), save/load, iron/gold mining.
 
 ## Project layout
 
@@ -119,7 +160,9 @@ shrine-and-crown/
     rng.js       seeded RNG (mulberry32) + name pools
     mapgen.js    random map + survival guarantee at the start
     king.js      traits, king generation, goals/mood/faith, decree brain
+    people.js    ages/traits/families, happiness/loyalty, unrest, succession
     prayer.js    prayer triggers, counsel options, compliance, trust, shaping
+    events.js    random events, seasons, event counsel + effects
     economy.js   game state, stockpiles, buildings, eating, day cycle, log
     ai.js        decree execution, peasant task AI, king movement, fog, BFS
     render.js    Canvas2D: tiles, water, sprites, fog, minimap (browser only)
@@ -132,6 +175,7 @@ shrine-and-crown/
     test_stage1.js  Node tests: map/village/sim (Stage 1, still passing)
     test_stage2.js  Node tests: 1000 kings, trait divergence, decree log
     test_stage3.js  Node tests: prayer triggers, compliance rates, shaping
+    test_stage4.js  Node tests: growth, kind-vs-cruel, ladder, rebellion, events
     cdp_shots.js    headless-Chrome screenshots + console-error check
     cdp_interact.js headless pause/speed/new-world/tap-select checks
   shots/         verification screenshots
@@ -139,9 +183,9 @@ shrine-and-crown/
 
 Modules are plain scripts on a `window.SC` namespace (no ES modules), so
 bundling is simple concatenation and the pure-logic modules
-(config/rng/mapgen/king/prayer/economy/ai) also load under Node.
-Stage seams are marked in comments:
-peasant happiness/loyalty, rival villages reusing the king brain + ai.
+(config/rng/mapgen/king/people/prayer/events/economy/ai) also load under Node.
+Stage seams are marked in comments: rival villages (Stage 5) will
+reuse the king brain + ai + people model.
 
 ## Rebuild
 
@@ -150,15 +194,16 @@ peasant happiness/loyalty, rival villages reusing the king brain + ai.
 ~/workspace/blender/blender-4.5.2-linux-x64/blender -b --python blender/make_sprites.py
 #    then trim transparent borders + optimise (PIL), e.g. crop to getbbox()
 
-# 2) Bundle the single-file game (also writes ~/workspace/Shrine-and-Crown-Stage3-v1.html)
+# 2) Bundle the single-file game (also writes ~/workspace/Shrine-and-Crown-Stage4-v1.html)
 python3 build.py
 
 # 3) Verify
 node tests/test_stage1.js     # 44 checks: map guarantee x60 seeds, village, sim
 node tests/test_stage2.js     # 21 checks: 1000 kings, divergence, decree why-log
 node tests/test_stage3.js     # 29 checks: prayers, compliance, trust, shaping
+node tests/test_stage4.js     # 58 checks: growth, divergence, ladder, events
 node tests/cdp_shots.js 777   # headless Chrome: errors + phone/desktop shots
-node tests/cdp_interact.js    # pause/speed/new-world/tap/prayer-tap/resume
+node tests/cdp_interact.js    # 19 checks: pause/speed/tap/prayer/Stage 4 hooks
 ```
 
 Sprites are simple low-poly models built in code (town hall, house, shrine,
@@ -174,8 +219,18 @@ All numbers live in `src/config.js` (trait numbers in `src/king.js`).
 A day is 90 s at 1×; each person eats 7 food/day; gather trips carry
 8 wood / 6 stone / 8 food (farm harvest 12). The king decrees roughly
 every 22 s before trait modifiers (industrious ≈ 10 s, lazy+stubborn
-can exceed 2 minutes). Building caps: 2 farms / 5 houses / 1 watchtower
-before trait bonuses (hard caps 3/7/2). Divergence is test-proven: on
+can exceed 2 minutes). Building caps: 3 farms / 7 houses / 1 watchtower
+before trait bonuses (hard caps 4/10/2), raised in Stage 4 because
+population now grows (cap 40; births ~0.30/couple/day before trait and
+mood scaling, 2.6-day cooldown, housing-capped). Unrest thresholds
+25/45/65/82, rebellion at ≥90 sustained 9 s. Events every 1.5–2.9
+days after ~day 2.6. Balance is test-proven: a kind+generous+pious
+king on seed 777 grows 6 → 10 people in 12 days (4 births, happiness
+93, unrest 0, no deaths); the same seed under a cruel+warlike+
+ambitious king with silence from above sits at happiness 42, loyalty
+31, unrest 66 by day 12 — complaints, refusals, plotting, but no
+routine rebellion under decent kings (3 natural-king seeds × 15 days:
+pop 7–11, unrest 0, food holds). Divergence is test-proven: on
 the same seed over 4 days a greedy+paranoid+industrious king gathered
 192 stone and issued 34 decrees with 0 rest decrees, a
 kind+generous+pious king gathered 30 stone, issued 4 rest decrees and

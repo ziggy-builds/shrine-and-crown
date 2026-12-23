@@ -147,6 +147,30 @@ async function main() {
   await sleep(500);
   await shot('phone-watchtower.png', 412, 915, 2);
 
+  // Stage 4 moments: people bars, event banner, unrest warning, chronicle.
+  await evl(`window.__SC.fastForward(700)`);
+  await evl(`document.querySelector('[data-tab="people"]').click()`);
+  await sleep(500);
+  console.log('people snapshot:', JSON.stringify(
+    (await evl('window.__SC.snapshot()')).village));
+  await shot('phone-people-bars.png', 412, 915, 2);
+  await evl(`window.__SC.forceEvent('bandits')`);
+  await sleep(400);
+  console.log('banner:', await evl(
+    `document.getElementById('event-banner').textContent`));
+  await shot('phone-event-banner.png', 412, 915, 2);
+  await evl(`window.__SC.setUnrest(72)`);
+  await evl(`document.querySelector('[data-tab="king"]').click()`);
+  await sleep(400);
+  await shot('phone-unrest.png', 412, 915, 2);
+  await evl(`window.__SC.killKing('old age')`);
+  await sleep(400);
+  await evl(`document.getElementById('sheet-body').scrollTop = 9999`);
+  await sleep(400);
+  console.log('chronicle:', JSON.stringify(
+    (await evl('window.__SC.snapshot()')).chronicle));
+  await shot('phone-chronicle.png', 412, 915, 2);
+
   console.log('console errors:', errors.length ? errors : 'NONE');
   ws.close();
   chrome.kill();

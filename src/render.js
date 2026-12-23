@@ -111,6 +111,9 @@
     state.buildings.forEach(function (b) {
       drawables.push({ kind: 'building', b: b, baseY: (b.y + b.h) * TILE });
     });
+    (state.graves || []).forEach(function (g) {
+      drawables.push({ kind: 'grave', g: g, baseY: (g.y + 0.85) * TILE });
+    });
     state.peasants.concat([state.king]).forEach(function (p) {
       drawables.push({ kind: 'person', p: p, baseY: p.y + 6 });
     });
@@ -121,6 +124,16 @@
         var cx = sx((d.tx + 0.5) * TILE), baseY = sy(d.baseY);
         shadow(ctx, cx, baseY - tilePx * 0.06, tilePx * 0.34);
         drawSprite(ctx, d.name, cx, baseY, tilePx);
+      } else if (d.kind === 'grave') {
+        var gx = sx((d.g.x + 0.5) * TILE), gy = sy((d.g.y + 0.85) * TILE);
+        shadow(ctx, gx, gy, tilePx * 0.18);
+        ctx.fillStyle = '#aeb6c2';
+        ctx.fillRect(gx - 2, gy - tilePx * 0.42, 4, tilePx * 0.42);
+        ctx.fillRect(gx - tilePx * 0.14, gy - tilePx * 0.34, tilePx * 0.28, 3.5);
+        ctx.fillStyle = 'rgba(90,70,50,0.8)';
+        ctx.beginPath();
+        ctx.ellipse(gx, gy - 1, tilePx * 0.2, tilePx * 0.07, 0, 0, Math.PI * 2);
+        ctx.fill();
       } else if (d.kind === 'building') {
         var b = d.b;
         var bcx = sx((b.x + b.w / 2) * TILE), bbase = sy((b.y + b.h) * TILE) + tilePx * 0.12;
@@ -160,6 +173,26 @@
             ctx.fill();
           }
           drawSprite(ctx, b.type, bcx, bbase, tilePx);
+          if (b.burningUntil && state.time < b.burningUntil) {
+            // Stage 4 fire: glow + flames.
+            var flick = 0.6 + 0.4 * Math.sin((nowMs || 0) / 90);
+            var fgrad = ctx.createRadialGradient(bcx, bbase - tilePx * 0.7, 4,
+                                                 bcx, bbase - tilePx * 0.7,
+                                                 tilePx * 1.9);
+            fgrad.addColorStop(0, 'rgba(255,150,50,' + (0.55 * flick).toFixed(2) + ')');
+            fgrad.addColorStop(1, 'rgba(255,80,20,0)');
+            ctx.fillStyle = fgrad;
+            ctx.beginPath();
+            ctx.arc(bcx, bbase - tilePx * 0.7, tilePx * 1.9, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.font = Math.round(tilePx * 0.8) + 'px system-ui, sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+            ctx.fillText('🔥', bcx, bbase - tilePx * 1.15);
+          } else if (b.hp !== undefined && b.hp < 70) {
+            ctx.font = '14px system-ui, sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+            ctx.fillText('💔', bcx + tilePx * 0.55, bbase - tilePx * 1.3);
+          }
         }
         if (selected && selected.kind === 'building' && selected.id === b.id) {
           ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 2.5;
@@ -178,13 +211,20 @@
           ctx.ellipse(pcx, pbase - 2, tilePx * 0.4, tilePx * 0.16, 0, 0, Math.PI * 2);
           ctx.stroke();
         }
+        var isChild = !p.isKing && p.age !== undefined && p.age < CFG.PEOPLE.ADULT_AGE;
+        var personTile = isChild ? tilePx * 0.62 : tilePx;
         ctx.save();
         if (p.facing < 0) { ctx.translate(pcx, 0); ctx.scale(-1, 1); ctx.translate(-pcx, 0); }
-        drawSprite(ctx, p.sprite, pcx, pbase - bobY, tilePx);
+        drawSprite(ctx, p.sprite, pcx, pbase - bobY, personTile);
         ctx.restore();
-        var topY = pbase - bobY - tilePx * (p.isKing ? 1.32 : 1.18);
+        var topY = pbase - bobY - personTile * (p.isKing ? 1.32 : 1.18);
         // Stage 2 state icons: praying king, resting/celebrating peasants.
         var stateIcon = p.isKing && p.action === 'shrine' && p.actionPhase === 'wait' ? '🙏'
+          : !p.isKing && p.sick ? '🤒'
+          : !p.isKing && (p.status === 'refusing' || p.status === 'marching') ? '✊'
+          : !p.isKing && p.status === 'plotting' ? '🤫'
+          : !p.isKing && p.status === 'complaining' ? '💬'
+          : !p.isKing && p.leaving ? '🧳'
           : !p.isKing && p.job === 'Celebrating' ? '🎉'
           : !p.isKing && p.job === 'Resting' ? '💤'
           : p.isKing && p.job === 'Napping' ? '💤' : null;
@@ -205,7 +245,7 @@
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           ctx.fillText(letters[p.carry.res], pcx + tilePx * 0.34, topY + 8.5);
         }
-        if (tilePx >= 26 || p.isKing ||
+        if ((tilePx >= 26 && !isChild) || tilePx >= 40 || p.isKing ||
             (selected && selected.kind === 'person' && selected.id === p.id)) {
           ctx.font = (p.isKing ? 'bold ' : '') + '11px system-ui, sans-serif';
           ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
@@ -250,6 +290,14 @@
       ctx.fillStyle = 'rgba(16,24,64,' + (night * 0.22).toFixed(3) + ')';
       ctx.fillRect(0, 0, view.w, view.h);
     }
+    var harshWinter = state.events && state.events.active.some(function (e) {
+      return e.kind === 'winter';
+    });
+    if (harshWinter || state.season === 'Winter') {
+      ctx.fillStyle = harshWinter ? 'rgba(210,230,255,0.20)'
+                                  : 'rgba(210,230,255,0.10)';
+      ctx.fillRect(0, 0, view.w, view.h);
+    }
     if (frac > 0.68 && frac <= 0.82) { // dusk warmth
       ctx.fillStyle = 'rgba(255,140,50,0.07)';
       ctx.fillRect(0, 0, view.w, view.h);
@@ -277,6 +325,14 @@
     state.peasants.concat([state.king]).forEach(function (p) {
       ctx.fillRect(p.x / CFG.TILE * cell - 1, p.y / CFG.TILE * cell - 1, 2, 2);
     });
+    if (state.ping && state.time <= state.ping.until) {
+      var pr = 4 + 3 * Math.sin((Date.now() % 700) / 700 * Math.PI * 2);
+      ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc((state.ping.x + 0.5) * cell, (state.ping.y + 0.5) * cell,
+              Math.max(2, pr), 0, Math.PI * 2);
+      ctx.stroke();
+    }
     // viewport rectangle
     var vw = view.w / cam.zoom / CFG.TILE * cell, vh = view.h / cam.zoom / CFG.TILE * cell;
     ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1.2;

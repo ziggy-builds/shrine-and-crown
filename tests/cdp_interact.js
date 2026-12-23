@@ -111,6 +111,22 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('snapshot exposes prayer/trust/axes',
     await evl(`window.__SC.snapshot().prayer.trust`) !== undefined &&
     await evl(`window.__SC.snapshot().king.axes.mercy`) !== undefined);
+  // Stage 4 hooks + snapshot sections.
+  check('snapshot exposes people/village/events/chronicle',
+    await evl(`window.__SC.snapshot().people.length`) >= 5 &&
+    await evl(`window.__SC.snapshot().village.unrest`) !== undefined &&
+    await evl(`Array.isArray(window.__SC.snapshot().events.history)`) &&
+    await evl(`window.__SC.snapshot().chronicle.length`) >= 1);
+  check('forceEvent works',
+    await evl(`!!window.__SC.forceEvent('harvest')`) &&
+    await evl(`window.__SC.snapshot().events.history.some(e => e.kind === 'harvest')`));
+  check('setUnrest works',
+    await evl(`window.__SC.setUnrest(55).village.unrest`) === 55);
+  const kingBefore = await evl(`window.__SC.snapshot().king.name`);
+  const afterKill = await evl(`window.__SC.killKing('old age')`);
+  check('killKing succession changes king + chronicle',
+    afterKill.king.name !== kingBefore && afterKill.chronicle.length >= 2,
+    kingBefore + ' -> ' + afterKill.king.name);
   check('no page exceptions', errors.length === 0, errors.join('; ') || 'none');
   console.log(`RESULT: ${pass} passed, ${fail} failed`);
   ws.close(); chrome.kill();

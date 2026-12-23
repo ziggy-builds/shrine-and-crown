@@ -93,6 +93,12 @@
     if (!p.path || p.pathI >= p.path.length) { p.moving = false; return true; }
     var hungry = state.stock.food <= 0 && !p.isKing;
     var pace = p.isKing ? 1 : state.king.mods.pace; // cruel drives, lazy drifts
+    if (!p.isKing) {
+      pace *= p.paceMul || 1;                       // personal traits
+      if (p.sick) pace *= 0.55;
+      else if (p.status === 'complaining') pace *= 0.82;
+      if (state.eventMods) pace *= state.eventMods.paceMul; // winter cold
+    }
     var speed = p.speed * pace * (hungry ? 0.6 : 1);
     var target = p.path[p.pathI];
     var cx = (target.x + 0.5) * CFG.TILE, cy = (target.y + 0.5) * CFG.TILE;
@@ -240,7 +246,7 @@
       ' (' + costText(def.cost) + '). ' + reason, 'build');
     var nearest = null, nd = 1e9;
     state.peasants.forEach(function (p) {
-      if (p.carry) return;
+      if (p.carry || (SC.people && !SC.people.ableToWork(p))) return;
       var d = Math.hypot(p.x - (site.x + def.w / 2) * CFG.TILE,
                          p.y - (site.y + def.h / 2) * CFG.TILE);
       if (d < nd) { nd = d; nearest = p; }
@@ -253,6 +259,7 @@
   // current decree when the village can afford it. Job-level obedience
   // (gather weights, scouting, rest) happens in decide() below.
   function planner(state) {
+    if (state.village && state.village.rebellion) return; // mob decides now
     SC.king.tickBrain(state);
     SC.king.updateMood(state);
     var decree = state.king.decree;
@@ -272,7 +279,7 @@
   function needScore(state, res) {
     // Targets are the KING's: a greedy king is never satisfied, a
     // generous one stops hoarding early (king.js computeMods).
-    var target = state.king.mods.stockTargets[res];
+    var target = SC.king.stockTarget(state, res);
     return Math.max(0, (target - state.stock[res]) / target);
   }
   // How hard the current decree pushes each gathering job.
@@ -294,12 +301,79 @@
     p.task = { type: 'rest', phase: 'wait', label: label + ' by the town hall' };
     p.idleReason = 'the king decreed rest';
     p.waitT = state.rng.range(4, 8);
-    state.stats.rests++;
+    if (!SC.people || SC.people.isAdult(p)) state.stats.rests++;
     setPath(state, p, findPathToBuilding(state, t.x, t.y, townHall(state)));
+  }
+  function clampTile(state, x) { return Math.max(1, Math.min(state.map.w - 2, x)); }
+  function clampTileY(state, y) { return Math.max(1, Math.min(state.map.h - 2, y)); }
+  function goHome(state, p, label, job) {
+    var t = tileOf(p);
+    var home = SC.people ? SC.people.homeBuilding(state, p) : null;
+    p.job = job || p.job;
+    p.task = { type: 'home', phase: 'wait', label: label };
+    p.idleReason = label.toLowerCase();
+    p.waitT = state.rng.range(3, 7);
+    setPath(state, p, findPathToBuilding(state, t.x, t.y, home || townHall(state)));
   }
   function decide(state, p) {
     var t = tileOf(p);
-    // 1) Construction needs a builder (one per site).
+    // Stage 4: people first, jobs second.
+    if (p.status === 'marching') {
+      p.job = 'Rebelling';
+      p.task = { type: 'march', phase: 'go', label: 'Marching on the town hall' };
+      p.idleReason = 'marching on the town hall';
+      setPath(state, p, findPathToBuilding(state, t.x, t.y, townHall(state)));
+      return;
+    }
+    if (p.leaving) {
+      var m = state.map;
+      var ex = p.x < m.w * CFG.TILE / 2 ? 2 : m.w - 3;
+      var ey = Math.max(2, Math.min(m.h - 3, t.y));
+      p.job = 'Leaving';
+      p.task = { type: 'leave', phase: 'go', label: 'Leaving the village' };
+      p.idleReason = 'leaving the village for good';
+      if (!setPath(state, p, findPath(state, t.x, t.y, ex, ey)) &&
+          !setPath(state, p, findPathAdjacent(state, t.x, t.y, ex, ey))) {
+        // No road out (water): they slip away regardless.
+        if (SC.people) SC.people.removePerson(state, p, 'left');
+      }
+      return;
+    }
+    if (SC.people && SC.people.isChild(p)) {
+      var parent = p.parentIds.length
+        ? SC.people.personById(state, p.parentIds[0]) : null;
+      p.job = 'Child';
+      p.task = { type: 'child', phase: 'wait',
+                 label: parent ? 'Playing near ' + parent.name : 'Playing near home' };
+      p.idleReason = 'playing near home';
+      p.waitT = state.rng.range(2.5, 6);
+      var dest = parent ? tileOf(parent) : null;
+      var homeB = SC.people.homeBuilding(state, p);
+      if (dest && state.rng.chance(0.6))
+        setPath(state, p, findPath(state, t.x, t.y,
+          clampTile(state, dest.x + state.rng.int(-1, 1)),
+          clampTileY(state, dest.y + state.rng.int(-1, 1))));
+      else if (homeB)
+        setPath(state, p, findPathToBuilding(state, t.x, t.y, homeB));
+      return;
+    }
+    if (p.sick) { goHome(state, p, 'Sick in bed', 'Sick'); return; }
+    if (p.status === 'refusing') {
+      goHome(state, p, 'Refusing to work', 'Refusing');
+      p.idleReason = 'refusing to work until things improve';
+      return;
+    }
+    if (state.time < (p.fleeUntil || 0)) {
+      goHome(state, p, 'Fleeing to safety', 'Fleeing');
+      return;
+    }
+    // 1) Construction needs a builder (one per site, able adults only).
+    state.buildings.forEach(function (b) {
+      if (!b.done && b.builderId !== null && b.builderId !== p.id) {
+        var builder = SC.people ? SC.people.personById(state, b.builderId) : null;
+        if (!builder || !SC.people.ableToWork(builder)) b.builderId = null;
+      }
+    });
     var site = state.buildings.filter(function (b) {
       return !b.done && (b.builderId === null || b.builderId === p.id);
     })[0];
@@ -326,6 +400,7 @@
       }).length;
       var wantScouts = (SC.king.has(state.king, 'ambitious') ||
                         SC.king.has(state.king, 'paranoid')) ? 3 : 2;
+      if (state.peasants.length > 12) wantScouts += 1;
       if (scouts < wantScouts && scout(state, p)) return;
     }
     // 2) Score gathering jobs by need x the king's decree, shared out.
@@ -438,7 +513,8 @@
     state.stats.trips++;
     p.carry = null;
     p.task = null;
-    if (state.rng.chance(state.king.mods.restBreak)) {
+    if ((!SC.people || SC.people.isAdult(p)) &&
+        state.rng.chance(state.king.mods.restBreak)) {
       p.waitT = state.rng.range(2, 4.5);
       p.idleReason = 'taking a short rest the king allows';
       state.stats.rests++;
@@ -458,13 +534,23 @@
         if (task.type === 'gather' || task.type === 'farm') {
           task.phase = 'work';
           p.workT = (task.type === 'farm' ? CFG.FARM_WORK_SECONDS : CFG.WORK_SECONDS) /
-            state.king.mods.pace;
+            (state.king.mods.pace * (p.paceMul || 1) *
+             (state.eventMods ? state.eventMods.paceMul : 1));
           task.label = task.type === 'farm' ? 'Tending the crops'
             : task.res === 'wood' ? 'Chopping wood'
             : task.res === 'stone' ? 'Mining stone' : 'Gathering food';
         } else if (task.type === 'build') {
           task.phase = 'work'; task.label = 'Building the ' +
             (buildingOf(state, task.buildingId) || {}).name;
+        } else if (task.type === 'leave') {
+          log(state, p.name + ' is gone beyond the wilds. Perhaps ' +
+            'another village will treat them better.', 'unrest');
+          if (SC.people) SC.people.removePerson(state, p, 'left');
+          return;
+        } else if (task.type === 'march' || task.type === 'home' ||
+                   task.type === 'child') {
+          task.phase = 'wait';
+          if (!p.waitT || p.waitT <= 0) p.waitT = state.rng.range(2, 5);
         } else { p.task = null; p.waitT = state.rng.range(0.2, 1); }
       }
       return;
@@ -480,7 +566,8 @@
       if (task.type === 'build') {
         var b = buildingOf(state, task.buildingId);
         if (!b || b.done) { p.task = null; return; }
-        b.progress += dt * state.king.mods.pace;
+        b.progress += dt * state.king.mods.pace * (p.paceMul || 1) *
+          (state.eventMods ? state.eventMods.paceMul : 1);
         if (b.progress >= b.buildSeconds) {
           b.done = true; b.builderId = null; state.stats.built++;
           SC.economy.rebuildBlocked(state);
@@ -490,18 +577,23 @@
              : b.type === 'watchtower' ? 'Its watch pushes back the fog.'
              : ''), 'build');
           p.task = null;
+          if (SC.people) SC.people.assignHomes(state);
         }
         return;
       }
       p.workT -= dt;
       if (p.workT > 0) return;
       if (task.type === 'farm') {
-        p.carry = { res: 'food', amt: CFG.CARRY.farmFood };
+        var yieldMul = state.eventMods ? state.eventMods.yieldMul : 1;
+        p.carry = { res: 'food',
+                    amt: Math.max(2, Math.round(CFG.CARRY.farmFood * yieldMul)) };
         haulHome(state, p);
         return;
       }
       // gather
       var amt = CFG.CARRY[task.res];
+      if (task.res === 'food' && state.eventMods)
+        amt = Math.max(2, Math.round(amt * state.eventMods.yieldMul));
       if (task.res !== 'food') {
         var i = idx(state, task.tx, task.ty);
         if (m.nodeAmt[i] <= 0 || m.node[i] === N.NONE) { p.task = null; return; }
@@ -548,6 +640,11 @@
   }
   function tickKing(state, dt) {
     var k = state.king, m = state.map;
+    if (state.village && state.village.rebellion) {
+      if (k.path && k.pathI < k.path.length) followPath(state, k, dt);
+      else { k.moving = false; k.job = 'Facing the mob'; }
+      return;
+    }
     // Stage 3: on his way to pray / kneeling — prayer.js drives this.
     if (state.prayer && (state.prayer.phase === 'going' ||
                          state.prayer.phase === 'kneeling' ||
@@ -639,11 +736,15 @@
       if (state.prayer.phase === 'open') return;
     }
     SC.economy.tickEconomy(state, dt);
+    if (SC.events) SC.events.tick(state, dt);
+    if (SC.people) SC.people.tick(state, dt);
     if (SC.prayer) SC.prayer.tick(state, dt);
     SC.king.tickFaith(state, dt);
     state.plannerT -= dt;
     if (state.plannerT <= 0) { state.plannerT = CFG.PLANNER.tickSeconds; planner(state); }
-    state.peasants.forEach(function (p) { tickPeasant(state, p, dt); });
+    state.peasants.slice().forEach(function (p) {
+      if (state.peasants.indexOf(p) >= 0) tickPeasant(state, p, dt);
+    });
     tickKing(state, dt);
     state.fogT -= dt;
     if (state.fogT <= 0) { state.fogT = 0.25; updateFog(state); }

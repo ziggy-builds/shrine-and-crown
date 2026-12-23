@@ -3,20 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>SHRINE &amp; CROWN — Stage 3 v1</title>
+<title>SHRINE &amp; CROWN — Stage 4 v1</title>
 <style>/*__CSS__*/</style>
 </head>
 <body>
 <canvas id="game"></canvas>
 
 <div id="topbar">
-  <div id="title">SHRINE &amp; CROWN <span id="version">Stage 3 v1</span></div>
+  <div id="title">SHRINE &amp; CROWN <span id="version">Stage 4 v1</span></div>
   <div id="resources">
     <span class="res" id="res-food" title="Food">🍞 <b>–</b></span>
     <span class="res" id="res-wood" title="Wood">🪵 <b>–</b></span>
     <span class="res" id="res-stone" title="Stone">🪨 <b>–</b></span>
     <span class="res" id="res-pop" title="Population / housing">👥 <b>–</b></span>
     <span class="res" id="res-day" title="Day">☀️ <b>Day 1</b></span>
+    <span class="res" id="res-happy" title="Village happiness">😊 <b>–</b></span>
+    <span class="res" id="res-unrest" title="Unrest">✊ <b>–</b></span>
   </div>
   <div id="decree-line">👑 <b id="decree">The king takes stock of his village…</b></div>
   <div id="seedline">Seed <b id="seed">–</b> · You watch. You do not command.</div>
@@ -72,15 +74,31 @@
       depending on his faith, his traits, and how well your past counsel
       turned out. Followed counsel is judged after a day, and sustained
       counsel slowly <b>reshapes who he is</b>.</p>
+      <p>👥 <b>Your people are people.</b> Each has an age (1 in-game day
+      = 1 year), personal traits, a home, family, needs, happiness and
+      loyalty. Fed, housed, rested people pair up and children are born;
+      the village grows. The sick, the starving and the old can die.</p>
+      <p>✊ <b>Unrest is the warning.</b> Miserable people complain, then
+      refuse work, then leave — and if unrest boils long enough they
+      march on the town hall and depose the king. Watch the ✊ meter:
+      grumbling → complaints → plotting → ultimatum. A kind king reacts;
+      a cruel one may not. Your counsel at the shrine can feast them
+      back to loyalty — or crack down and buy quiet at loyalty's price.
+      If the king falls or dies, a new ruler with new traits takes the
+      throne and the chronicle remembers both reigns.</p>
+      <p>🌦️ <b>Fate visits:</b> droughts, harsh winters, disease, fires
+      and bandits — but also good harvests, travelers who join, and
+      discoveries in the fog. Major events send the king to pray, with
+      counsel that truly matters. Seasons turn every 4 days.</p>
       <p>Iron and gold exist out in the wilds, but nobody mines them yet.</p>
-      <p class="dim">Stage 3 of 6: shrine prayers &amp; divine influence.
-      Coming later — happiness &amp; rebellion (4), rival villages (5),
-      saving &amp; polish (6).</p>
+      <p class="dim">Stage 4 of 6: happiness, rebellion &amp; events.
+      Coming later — rival villages (5), saving &amp; polish (6).</p>
     </div>
   </div>
 </div>
 
 <div id="toast" class="hidden"></div>
+<div id="event-banner" class="hidden"></div>
 
 <div id="prayer" class="hidden" role="dialog" aria-label="The king prays">
   <div id="prayer-card"></div>

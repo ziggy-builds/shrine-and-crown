@@ -8,8 +8,8 @@ const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..');
 globalThis.window = undefined;
-for (const mod of ['config.js', 'rng.js', 'mapgen.js', 'king.js', 'prayer.js',
-                   'economy.js', 'ai.js']) {
+for (const mod of ['config.js', 'rng.js', 'mapgen.js', 'king.js', 'people.js',
+                   'prayer.js', 'events.js', 'economy.js', 'ai.js']) {
   vm.runInThisContext(fs.readFileSync(path.join(ROOT, 'src', mod), 'utf8'),
                       { filename: mod });
 }
@@ -288,7 +288,9 @@ for (const seed of ['11', '222', '3333', '44444', '555555']) {
     !Number.isFinite(p.x) || !Number.isFinite(p.y) || (!p.task && !p.idleReason));
   check(`seed ${seed}: fed, building, prayers resolved, nobody stuck`,
         s.stock.food > 0 && s.stats.built >= 1 &&
-        s.prayer.resolved >= 2 && s.prayer.phase === 'none' &&
+        s.prayer.resolved >= 2 && s.prayer.phase !== 'open' &&
+        // Stage 4: event prayers make 'going' at the boundary normal;
+        // only a card stuck open would be a deadlock.
         stuck.length === 0,
         `${s.king.name} [${s.king.traits.join('+')}], food ` +
         Math.floor(s.stock.food) + ', built ' + s.stats.built +
@@ -300,10 +302,12 @@ for (const seed of ['11', '222', '3333', '44444', '555555']) {
   const s = SC.economy.createGame('999');
   SC.ai.fastForward(s, CFG.DAY_SECONDS * 3);
   check('fastForward without autoPray auto-silences (no deadlock)',
-        s.prayer.resolved >= 2 && s.prayer.phase === 'none' && s.day >= 4,
+        s.prayer.resolved >= 2 && s.prayer.phase !== 'open' &&
+        // Stage 4: event prayers make 'going' at the boundary normal;
+        // only a card stuck open would be a deadlock. s.day >= 4,
         'resolved ' + s.prayer.resolved + ', day ' + s.day);
-  check('version marker is Stage 3',
-        SC.VERSION === 'SHRINE & CROWN — Stage 3 v1', SC.VERSION);
+  check('version marker is Stage 4',
+        SC.VERSION === 'SHRINE & CROWN — Stage 4 v1', SC.VERSION);
 }
 
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);

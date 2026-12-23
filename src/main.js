@@ -257,6 +257,29 @@
       return ok;
     },
     answerPrayer: function (choice) { return hooks.answerPrayer(choice); },
+    // Stage 4 hooks (harmless in production): events, unrest, succession.
+    forceEvent: function (kind) {
+      var ok = SC.events.forceEvent(state, kind);
+      SC.ui.update(state, selected, hooks);
+      return ok;
+    },
+    setUnrest: function (n) {
+      SC.people.setUnrest(state, n);
+      SC.ui.update(state, selected, hooks);
+      return snapshot();
+    },
+    killKing: function (cause) {
+      SC.people.killKing(state, cause || 'old age');
+      selected = null;
+      SC.ui.update(state, selected, hooks);
+      return snapshot();
+    },
+    forceSuccession: function (reason) {
+      SC.people.succession(state, reason || 'deposed by rebellion');
+      selected = null;
+      SC.ui.update(state, selected, hooks);
+      return snapshot();
+    },
     get autoPray() { return autoPraySetting; },
     set autoPray(v) {
       autoPraySetting = v;
@@ -287,7 +310,9 @@
         shrineVisits: state.king.shrineVisits,
         nextDecisionIn: Math.max(0, +(state.king.nextDecisionAt - state.time).toFixed(1)),
         trust: state.prayer ? Math.round(state.prayer.trust) : null,
-        axes: state.prayer ? state.prayer.axes : null
+        axes: state.prayer ? state.prayer.axes : null,
+        age: Math.floor(state.king.age || 0),
+        health: Math.round(state.king.health || 100)
       },
       prayer: state.prayer ? {
         phase: state.prayer.phase,
@@ -310,6 +335,43 @@
         return { name: p.name, job: p.job,
                  task: p.task ? p.task.label : 'Idle: ' + p.idleReason,
                  carry: p.carry };
+      }),
+      // Stage 4 snapshot sections.
+      people: state.peasants.map(function (p) {
+        return {
+          id: p.id, name: p.name, age: +p.age.toFixed(1), job: p.job,
+          traits: (p.personTraits || []).slice(),
+          homeId: p.homeId, partnerId: p.partnerId,
+          childrenIds: (p.childrenIds || []).slice(),
+          needs: { food: Math.round(p.needs.food),
+                   shelter: Math.round(p.needs.shelter),
+                   safety: Math.round(p.needs.safety) },
+          happiness: Math.round(p.happiness), loyalty: Math.round(p.loyalty),
+          health: Math.round(p.health), sick: !!p.sick, status: p.status,
+          happinessReason: p.happinessReason,
+          task: p.task ? p.task.label : 'Idle: ' + p.idleReason
+        };
+      }),
+      village: state.village ? {
+        pop: SC.economy.population(state), housing: SC.economy.housingCap(state),
+        avgHappiness: Math.round(state.village.avgHappiness),
+        avgLoyalty: Math.round(state.village.avgLoyalty),
+        unrest: Math.round(state.village.unrest),
+        unrestLevel: state.village.unrestLevel,
+        safety: Math.round(state.village.safety),
+        season: state.season
+      } : null,
+      events: state.events ? {
+        active: state.events.active.map(function (e) {
+          return { kind: e.kind, endsAtDay: e.endsAtDay };
+        }),
+        history: state.events.history.map(function (e) {
+          return { kind: e.kind, day: e.day, text: e.text };
+        })
+      } : null,
+      chronicle: (state.chronicle || []).map(function (r) {
+        return { name: r.name, traits: r.traits.slice(), fromDay: r.fromDay,
+                 toDay: r.toDay, end: r.end };
       }),
       buildings: state.buildings.map(function (b) {
         return { type: b.type, done: b.done,

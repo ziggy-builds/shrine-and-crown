@@ -1,10 +1,10 @@
 /* SHRINE & CROWN — config.js
-   All tuning numbers in one place. Stage 3: shrine prayers + divine influence. */
+   All tuning numbers in one place. Stage 4: happiness, rebellion, events, families. */
 (function () {
   'use strict';
   var SC = (typeof window !== 'undefined' ? window : globalThis).SC =
     (typeof window !== 'undefined' ? window : globalThis).SC || {};
-  SC.VERSION = 'SHRINE & CROWN — Stage 3 v1';
+  SC.VERSION = 'SHRINE & CROWN — Stage 4 v1';
   SC.CFG = {
     MAP_W: 96, MAP_H: 96, TILE: 32,
     DAY_SECONDS: 90,               // one in-game day at 1x
@@ -28,7 +28,11 @@
       farm:     { name: 'Farm',      w: 3, h: 2, cost: { wood: 30 }, buildSeconds: 24, housing: 0 },
       watchtower:{ name: 'Watchtower', w: 2, h: 2, cost: { wood: 50, stone: 30 }, buildSeconds: 52, housing: 0 }
     },
-    PLANNER: { maxFarms: 2, maxHouses: 5, maxWatchtowers: 1, tickSeconds: 1 },
+    PLANNER: { maxFarms: 3, maxHouses: 7, maxWatchtowers: 1, tickSeconds: 1 },
+    // Stage 4 people: 1 in-game day = 1 year of age. Population is
+    // capped for performance; houses/farms caps rise with growth.
+    PEOPLE: { POP_CAP: 40, ADULT_AGE: 14, BIRTH_COOLDOWN_DAYS: 2.6 },
+    EVENTS: { FIRST_AT_DAY: 2.6, MIN_GAP_DAYS: 1.5, MAX_GAP_DAYS: 2.9 },
     // Stage 2 king brain: base seconds between decrees (~6 in-game hours;
     // trait modifiers stretch/shrink this a lot — lazy vs industrious).
     KING: { DECISION_SECONDS: 22, REST_SECONDS: 16 },

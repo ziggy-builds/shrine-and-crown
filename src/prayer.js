@@ -92,8 +92,8 @@
   }
 
   function periodicInterval(state) {
-    var days = has(state, 'pious') ? 1.05
-             : state.king.faith >= 65 ? 1.45 : 2.1;
+    var days = has(state, 'pious') ? 1.35
+             : state.king.faith >= 65 ? 1.8 : 2.6;
     return CFG.DAY_SECONDS * days * state.rng.range(0.9, 1.15);
   }
 
@@ -115,7 +115,12 @@
       mood: state.king.mood,
       rests: state.stats.rests,
       shrineVisits: state.king.shrineVisits,
-      faith: Math.round(state.king.faith)
+      faith: Math.round(state.king.faith),
+      happiness: state.village ? Math.round(state.village.avgHappiness) : 65,
+      loyalty: state.village ? Math.round(state.village.avgLoyalty) : 60,
+      unrest: state.village ? Math.round(state.village.unrest) : 0,
+      safety: state.village ? Math.round(state.village.safety) : 58,
+      sick: state.peasants.filter(function (q) { return q.sick; }).length
     };
   }
   // His voice: the trait that colours how he speaks to his god.
@@ -140,7 +145,7 @@
   }
   var SITUATIONS = {
     founding: { title: 'The founding prayer', body: function (f) {
-      return 'Five souls follow me, and the stores hold ' + f.food +
+      return (f.pop - 1) + ' souls follow me, and the stores hold ' + f.food +
         ' food, ' + f.wood + ' wood and ' + f.stone + ' stone. ' +
         'How shall I begin my reign — feed them, house them, wall them, ' +
         'or send them into the wilds?'; } },
@@ -181,6 +186,27 @@
       return 'Gold, god — gold glinting in a rock face, found by my ' +
         'scouts. We cannot dig it yet. Tell me: is this a blessing, ' +
         'or a temptation?'; } },
+    unrest: { title: 'The people are turning', body: function (f) {
+      return 'Unrest stands at ' + f.unrest + ' and happiness at ' +
+        f.happiness + '. They complain, they down tools, they whisper. ' +
+        'God, how do I hold my crown without losing my people?'; } },
+    event_bandits: { title: 'Bandits at the stores', body: function (f) {
+      return 'Bandits raided us and linger for more. Stores hold ' +
+        f.food + ' food; safety feels like ' + f.safety + ' in a hundred. ' +
+        'Fight, pay, hide — or comfort my frightened people?'; } },
+    event_disease: { title: 'Sickness in the village', body: function (f) {
+      return f.sick + ' of my people lie sick and happiness is ' +
+        f.happiness + '. Tell me how a king fights an enemy he cannot see.'; } },
+    event_drought: { title: 'The dry earth', body: function (f) {
+      return 'No rain, god. Yields are halved and stores hold ' + f.food +
+        ' food for ' + f.pop + ' mouths. How do we endure the drought?'; } },
+    event_fire: { title: 'Ashes and embers', body: function (f) {
+      return 'Fire took hold in my village. Happiness is ' + f.happiness +
+        ' and the smell of smoke is everywhere. What comes first now?'; } },
+    event_winter: { title: 'The bitter cold', body: function (f) {
+      return 'Winter bites hard: ' + f.food + ' food, ' + f.wood +
+        ' wood, ' + f.pop + ' souls to keep warm and fed. Guide me ' +
+        'through the cold.'; } },
     periodic: { title: 'Seeking guidance', body: function (f) {
       return 'I come for counsel. We are ' + f.pop + ' people with room ' +
         'for ' + f.housing + '; stores hold ' + f.food + ' food, ' +
@@ -191,7 +217,13 @@
   // ---------- advice options ----------
   // Each template: leaning, the decree it forces, counsel line (second
   // person), the metric it will be judged by, optional stockpile boost.
+  var CUSTOM_KINDS = { unrest: 1, event_bandits: 1, event_disease: 1,
+                       event_drought: 1, event_fire: 1, event_winter: 1 };
   function templates(state, f, kind) {
+    if (CUSTOM_KINDS[kind] && SC.events && SC.events.counselOptions) {
+      var custom = SC.events.counselOptions(state, kind);
+      if (custom && custom.length) return custom;
+    }
     var cap = SC.king.caps(state);
     var count = function (t) {
       return state.buildings.filter(function (b) { return b.type === t; }).length;
@@ -250,13 +282,20 @@
       return t;
     }).sort(function (a, b) { return b.score - a.score; });
     var picked = [], usedLeaning = {};
-    cands.forEach(function (t) {
+    if (CUSTOM_KINDS[kind]) {
+      // Curated event/unrest counsel: keep the set as designed (each
+      // option carries a real effect), distinct leanings by construction.
+      cands.slice(0, 4).forEach(function (t) {
+        if (!usedLeaning[t.leaning]) { picked.push(t); usedLeaning[t.leaning] = 1; }
+      });
+    } else cands.forEach(function (t) {
       if (picked.length >= 4 || usedLeaning[t.leaning]) return;
       picked.push(t); usedLeaning[t.leaning] = 1;
     });
     // At least sometimes, counsel that cuts against his nature — so
     // ignoring you is a real, meaningful choice.
-    if (!picked.some(function (t) { return t.align <= -1; })) {
+    if (!CUSTOM_KINDS[kind] &&
+        !picked.some(function (t) { return t.align <= -1; })) {
       var conflict = cands.filter(function (t) {
         return t.align <= -1 && !usedLeaning[t.leaning];
       })[0];
@@ -268,7 +307,8 @@
                leaningLabel: LEANINGS[t.leaning].label,
                icon: LEANINGS[t.leaning].icon,
                decree: t.decree, label: t.label, metric: t.metric,
-               boost: t.boost || null, align: t.align };
+               boost: t.boost || null, effect: t.effect || null,
+               align: t.align };
     });
   }
 
@@ -301,6 +341,18 @@
       k.action = 'prayer'; k.actionPhase = 'go'; k.job = 'Going to pray';
     }
     return true;
+  }
+  // Stage 4: events/unrest ask for a prayer. Crises may break the
+  // cooldown (but not pile onto a just-finished prayer); ordinary
+  // requests wait for the cooldown. Returns false if he is busy.
+  function requestPrayer(state, kind, crisis) {
+    if (!state.prayer) initState(state);
+    var p = state.prayer;
+    if (p.phase !== 'none' || !p.foundingDone) return false;
+    var since = state.time - p.lastResolvedAt;
+    if (crisis ? since < 35 : since < CFG.PRAYER.COOLDOWN_SECONDS) return false;
+    if (!SITUATIONS[kind]) kind = 'periodic';
+    return startPrayer(state, kind);
   }
   function forcePrayer(state, kind) {
     if (!state.prayer) initState(state);
@@ -364,9 +416,12 @@
       return state.time - (p.lastKindAt[kind] || -999) >
         CFG.DAY_SECONDS * 1.5;
     };
+    if (f.unrest >= 65 && repeatOk('unrest')) return 'unrest';
     if (f.food < 50 && repeatOk('food_low')) return 'food_low';
     if (f.housing <= f.pop && repeatOk('housing_full')) return 'housing_full';
-    var targets = state.king.mods.stockTargets;
+    var targets = { food: SC.king.stockTarget(state, 'food'),
+                    wood: SC.king.stockTarget(state, 'wood'),
+                    stone: SC.king.stockTarget(state, 'stone') };
     var noConstruction = !state.buildings.some(function (b) { return !b.done; });
     if (noConstruction && f.food >= targets.food * 0.98 &&
         f.wood >= targets.wood * 0.98 && f.stone >= targets.stone * 0.98 &&
@@ -415,7 +470,9 @@
     var f = facts(state);
     return { food: f.food, wood: f.wood, stone: f.stone,
              housing: f.housing - f.pop, buildings: f.buildings,
-             explored: f.explored, rests: f.rests, faith: f.faith }[metric];
+             explored: f.explored, rests: f.rests, faith: f.faith,
+             happiness: f.happiness, unrest: f.unrest, safety: f.safety,
+             pop: f.pop }[metric];
   }
   function applyBoost(state, boost, seconds, scale) {
     clearBoost(state);
@@ -480,7 +537,7 @@
       return id !== t.remove && id !== t.gain;
     });
     traits.unshift(t.gain); // dominant: epithet follows
-    if (traits.length > 6) traits = traits.slice(0, 6);
+    if (traits.length > 5) traits = traits.slice(0, 5); // kings carry 3-5 traits
     p.boost = null; // mods are recomputed below; boost does not carry
     SC.king.setTraits(state, traits);
     if (axis === 'devotion') {
@@ -534,6 +591,9 @@
         log(state, '👑 ' + outcome.text, 'god');
       } else {
         var duration = forceDecree(state, option, roll.outcome);
+        var effectMsg = (option.effect && SC.events &&
+                         SC.events.applyCounselEffect)
+          ? SC.events.applyCounselEffect(state, option, roll.outcome) : '';
         var transformMsg = applyShaping(state, option, roll.outcome);
         outcome = { result: roll.outcome, prayerKind: prayer.kind,
           title: roll.outcome === 'follow' ? 'He obeys gladly'
@@ -543,6 +603,7 @@
             : k.name + ' bows, but only half his heart is in it: ' + why +
               '. The decree will be brief. ') +
             'Decree: ' + SC.king.DECREES[option.decree].label + '.' +
+            (effectMsg ? ' ' + effectMsg : '') +
             (transformMsg ? ' ✨ ' + transformMsg : ''),
           decree: option.decree, score: roll.score, duration: duration,
           transform: transformMsg };
@@ -570,8 +631,11 @@
   // ---------- judging past counsel ----------
   var JUDGE = { // [goodGain, badLoss] per metric, over ~1 in-game day
     food: [6, -18], wood: [10, -25], stone: [8, -20], housing: [1, -1],
-    buildings: [1, -1], explored: [60, 5], rests: [2, 0], faith: [2, -4]
+    buildings: [1, -1], explored: [60, 5], rests: [2, 0], faith: [2, -4],
+    happiness: [3, -8], safety: [4, -10], pop: [1, -1]
   };
+  // Metrics where DOWN is good: [goodDrop, badRise].
+  var JUDGE_INVERSE = { unrest: [-8, 12] };
   function processJudgements(state, force) {
     var p = state.prayer;
     if (!p) return;
@@ -581,8 +645,14 @@
       p.judgements.splice(i, 1);
       var now = metricValue(state, j.metric);
       var gain = now - j.baseline;
-      var th = JUDGE[j.metric] || [1, -1];
-      var verdict = gain >= th[0] ? 'good' : gain <= th[1] ? 'bad' : 'neutral';
+      var verdict;
+      if (JUDGE_INVERSE[j.metric]) {
+        var ith = JUDGE_INVERSE[j.metric];
+        verdict = gain <= ith[0] ? 'good' : gain >= ith[1] ? 'bad' : 'neutral';
+      } else {
+        var th = JUDGE[j.metric] || [1, -1];
+        verdict = gain >= th[0] ? 'good' : gain <= th[1] ? 'bad' : 'neutral';
+      }
       var trustDelta = verdict === 'good' ? 7 : verdict === 'bad' ? -7 : 1;
       var faithDelta = verdict === 'good' ? 4 : verdict === 'bad' ? -4 : 0;
       p.trust = clamp(p.trust + trustDelta, 0, 100);
@@ -590,7 +660,9 @@
       var metricName = { food: 'food in store', wood: 'wood in store',
         stone: 'stone in store', housing: 'spare housing',
         buildings: 'finished buildings', explored: 'known tiles',
-        rests: 'rest breaks taken', faith: 'his faith' }[j.metric];
+        rests: 'rest breaks taken', faith: 'his faith',
+        happiness: 'village happiness', unrest: 'unrest',
+        safety: 'village safety', pop: 'population' }[j.metric];
       log(state, verdict === 'good'
         ? '✨ Your counsel bore fruit: ' + metricName + ' went ' +
           j.baseline + ' → ' + now + ' since “' + j.label + '” ' +
@@ -658,7 +730,8 @@
     LEANINGS: LEANINGS, AXES: AXES, AXIS_LABEL: AXIS_LABEL,
     SITUATIONS: SITUATIONS,
     initState: initState, reset: reset, tick: tick,
-    forcePrayer: forcePrayer, answer: answer, arrive: arrive,
+    forcePrayer: forcePrayer, requestPrayer: requestPrayer,
+    answer: answer, arrive: arrive,
     compliance: compliance, alignment: alignment,
     processJudgements: processJudgements, facts: facts,
     kingAtShrine: kingAtShrine

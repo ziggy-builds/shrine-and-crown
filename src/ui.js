@@ -143,7 +143,26 @@
     setRes('res-pop', SC.economy.population(state) + '/' + SC.economy.housingCap(state), false);
     var clock = state.dayFrac < 0.22 ? '🌙 night' : state.dayFrac < 0.5 ? '☀️ morning'
               : state.dayFrac < 0.75 ? '☀️ afternoon' : '🌇 dusk';
-    $('res-day').querySelector('b').textContent = 'Day ' + state.day + ' ' + clock;
+    var seasonIcon = { Spring: '🌱', Summer: '☀️', Autumn: '🍂', Winter: '❄️' }[state.season] || '';
+    $('res-day').querySelector('b').textContent =
+      'Day ' + state.day + ' ' + seasonIcon + ' ' + (state.season || '') + ' ' + clock;
+    // Stage 4: village happiness + unrest, glanceable.
+    var vil = state.village;
+    if (vil) {
+      setRes('res-happy', Math.round(vil.avgHappiness), vil.avgHappiness < 42);
+      setRes('res-unrest', Math.round(vil.unrest), false);
+      var un = $('res-unrest');
+      un.classList.toggle('hot', vil.unrest >= 65);
+      un.classList.toggle('warm', vil.unrest >= 35 && vil.unrest < 65);
+    }
+    // Event / warning banner (distinct from the decree chip + toast).
+    var bannerEl = $('event-banner');
+    if (state.banner && state.time <= state.banner.until) {
+      bannerEl.textContent = state.banner.text;
+      bannerEl.className = state.banner.kind || 'event';
+    } else {
+      bannerEl.className = 'hidden';
+    }
     $('seed').textContent = state.seed;
 
     // Current decree, glanceable in the top bar.
@@ -161,7 +180,11 @@
       k.decree ? k.decree.id + k.decree.sinceTime : '-', k.shrineVisits,
       k.decisions, pr ? Math.round(pr.trust) : 0,
       pr ? SC.prayer.AXES.map(function (a) { return pr.axes[a]; }).join(',') : '',
-      pr ? pr.history.length : 0].join('|');
+      pr ? pr.history.length : 0,
+      vil ? Math.round(vil.unrest) + ',' + Math.round(vil.avgHappiness) +
+            ',' + Math.round(vil.avgLoyalty) : '',
+      state.chronicle ? state.chronicle.length : 0,
+      Math.floor(k.age || 0)].join('|');
     if (kingSig !== lastKingSig) {
       lastKingSig = kingSig;
       var chips = k.traits.map(function (id) {
@@ -170,7 +193,8 @@
           t.icon + ' ' + t.name + '</button>';
       }).join('');
       $('panel-king').innerHTML =
-        '<p class="king-head"><b>👑 ' + esc(k.name) + '</b> · ' + esc(k.mood) + '</p>' +
+        '<p class="king-head"><b>👑 ' + esc(k.name) + '</b> · ' + esc(k.mood) +
+        ' <span class="dim">age ' + Math.floor(k.age || 0) + '</span></p>' +
         '<div class="trait-chips">' + chips + '</div>' +
         '<p id="trait-desc" class="dim">Tap a trait to see how it bends his rule.</p>' +
         bar('🙏 Faith in you', k.faith, '#ffd34d') +
@@ -178,6 +202,16 @@
         bar('🌱 Grow', k.goals.grow, '#7ed957') +
         bar('🛡️ Defend', k.goals.defend, '#6db3f2') +
         bar('💛 Contentment', k.goals.content, '#ff9ecb') +
+        (vil ? bar('😊 Village happiness', vil.avgHappiness, '#ffd34d') +
+               bar('🛡️ Village loyalty', vil.avgLoyalty, '#8ad8a8') +
+               bar('✊ Unrest', vil.unrest,
+                   vil.unrest >= 65 ? '#ff6b5c' : vil.unrest >= 35 ? '#ffb35c' : '#a8c8ff') +
+               '<p class="dim" style="margin:1px 0 4px">' +
+               (vil.unrest >= 82 ? '✊ ULTIMATUM — the crown is at stake!'
+                : vil.unrest >= 65 ? '🤫 Whispers of plotting…'
+                : vil.unrest >= 45 ? '💬 Open complaints against the king.'
+                : vil.unrest >= 25 ? '💬 Grumbling spreads.'
+                : 'The village is calm.') + '</p>' : '') +
         '<p style="margin:5px 0 2px">' + esc(k.moodReason) + '</p>' +
         '<p style="margin-top:7px"><b>Current decree:</b> ' +
         (k.decree ? k.decree.icon + ' ' + esc(k.decree.label) +
@@ -202,7 +236,16 @@
               }).join('')
             : '<p class="dim">No counsel given yet — he will pray soon.</p>')
           : '') +
-        '<p class="dim">Research, trade and war do not exist yet.</p>';
+        (state.chronicle && state.chronicle.length
+          ? '<p style="margin:7px 0 2px"><b>Chronicle of reigns</b></p>' +
+            state.chronicle.slice().reverse().map(function (r) {
+              return '<div class="chronicle-line">👑 ' + esc(r.name) +
+                ' <span class="dim">(' + esc(r.traits.join(', ')) + ')</span>' +
+                '<br>Day ' + r.fromDay + (r.toDay ? '–' + r.toDay : '–now') +
+                ' · ' + esc(r.end) + '</div>';
+            }).join('')
+          : '') +
+        '<p class="dim">Rival villages, research and trade do not exist yet.</p>';
     }
     var nextEl = $('king-next');
     if (nextEl) {
@@ -210,20 +253,45 @@
       nextEl.textContent = 'next decision in ~' + Math.ceil(secs) + 's';
     }
 
-    // People list (rebuild only when something visibly changed)
+    // People list (Stage 4: age, traits, happiness/loyalty bars, status)
     var sig = state.peasants.map(function (p) {
-      return p.name + '|' + p.job + '|' + taskLabel(p) + '|' +
-        (p.carry ? p.carry.res + p.carry.amt : '');
-    }).join(';');
+      return [p.id, p.name, Math.floor(p.age), p.job, taskLabel(p),
+              Math.round(p.happiness / 4), Math.round(p.loyalty / 4),
+              p.status, p.sick ? 1 : 0, p.partnerId || 0,
+              p.carry ? p.carry.res + p.carry.amt : ''].join('|');
+    }).join(';') + '#' + (vil ? Math.round(vil.unrest) : 0);
     if (sig !== lastPeopleSig) {
       lastPeopleSig = sig;
-      var html = '<p class="dim" style="margin-top:2px">Tap someone to follow and inspect them. You cannot give orders.</p>';
-      state.peasants.forEach(function (p) {
+      var html = '<p class="dim" style="margin-top:2px">Tap someone to follow ' +
+        'and inspect them. You cannot give orders.' +
+        (vil ? ' Village happiness <b>' + Math.round(vil.avgHappiness) +
+               '</b> · loyalty <b>' + Math.round(vil.avgLoyalty) +
+               '</b> · unrest <b>' + Math.round(vil.unrest) + '</b>.' : '') +
+        '</p>';
+      var sorted = state.peasants.slice().sort(function (a, b) {
+        return (b.age - a.age);
+      });
+      sorted.forEach(function (p) {
+        var icons = (p.sick ? '🤒' : '') +
+          (p.status === 'complaining' ? '💬' : '') +
+          (p.status === 'refusing' || p.status === 'marching' ? '✊' : '') +
+          (p.status === 'plotting' ? '🤫' : '') +
+          (p.partnerId ? '❤️' : '') +
+          (p.leaving ? '🧳' : '');
+        var traitIcons = (p.personTraits || []).map(function (id) {
+          return SC.people.PERSON_TRAITS[id].icon;
+        }).join('');
         html += '<button class="person-row" data-id="' + p.id + '">' +
           '<span class="person-dot" style="background:' + DOT[p.sprite] + '"></span>' +
-          '<span><span class="who">' + esc(p.name) + '</span> · ' + esc(p.job) +
+          '<span><span class="who">' + esc(p.name) + '</span> · age ' +
+          Math.floor(p.age) + ' · ' + esc(p.job) +
+          ' <span class="status-icons">' + traitIcons + icons + '</span>' +
           '<br><span class="what">' + esc(taskLabel(p)) +
           (p.carry ? ' · carrying ' + p.carry.amt + ' ' + p.carry.res : '') +
+          ' — ' + esc(p.happinessReason || '') + '</span>' +
+          '<span class="mini-bars">' +
+          miniBar('😊', p.happiness, '#ffd34d') +
+          miniBar('🛡️', p.loyalty, '#8ad8a8') +
           '</span></span></button>';
       });
       var panel = $('panel-people');
@@ -248,6 +316,12 @@
 
     updateSelection(state, selected);
   }
+  function miniBar(icon, val, color) {
+    var v = Math.max(0, Math.min(100, Math.round(val)));
+    return '<span class="mini-bar">' + icon +
+      '<span class="mini-track"><span class="mini-fill" style="width:' +
+      v + '%;background:' + color + '"></span></span>' + v + '</span>';
+  }
   function setRes(id, val, low) {
     var el = $(id);
     el.querySelector('b').textContent = val;
@@ -259,6 +333,22 @@
     });
   }
 
+  function familyLine(state, p) {
+    var bits = [];
+    var partner = SC.people ? SC.people.personById(state, p.partnerId) : null;
+    if (partner) bits.push('partner ' + partner.name);
+    var kids = (p.childrenIds || []).map(function (id) {
+      var c = SC.people.personById(state, id); return c ? c.name : null;
+    }).filter(Boolean);
+    if (kids.length) bits.push('children ' + kids.join(', '));
+    var parents = (p.parentIds || []).map(function (id) {
+      var c = SC.people.personById(state, id); return c ? c.name : null;
+    }).filter(Boolean);
+    if (parents.length) bits.push('parents ' + parents.join(' & '));
+    var home = SC.people ? SC.people.homeBuilding(state, p) : null;
+    bits.push(home ? 'lives in a house' : 'homeless');
+    return '<br>❤️ ' + esc(bits.join(' · '));
+  }
   function updateSelection(state, selected) {
     var box = $('selection');
     if (!selected) { box.classList.add('hidden'); return; }
@@ -276,16 +366,34 @@
           '<br>' + esc(p.job) + (p.decree
             ? '<br>Decree: <b>' + p.decree.icon + ' ' + esc(p.decree.label) + '</b>'
             : '') +
+          '<br>Age ' + Math.floor(p.age || 0) +
+          (state.village ? ' · unrest <b>' + Math.round(state.village.unrest) +
+            '</b> · village happiness ' +
+            Math.round(state.village.avgHappiness) : '') +
           '<br><span class="dim">Faith in you: ' + Math.round(p.faith) +
           (state.prayer ? ' · trust in your counsel: ' +
             Math.round(state.prayer.trust) : '') + '.</span>'
-        : 'Job: <b>' + esc(p.job) + '</b><br>' + esc(taskLabel(p)) +
+        : 'Age ' + Math.floor(p.age || 0) + ' · ' +
+          (p.personTraits || []).map(function (id) {
+            var t = SC.people.PERSON_TRAITS[id];
+            return t.icon + ' ' + t.name;
+          }).join(' · ') +
+          '<br>Job: <b>' + esc(p.job) + '</b> — ' + esc(taskLabel(p)) +
           (p.carry ? '<br>Carrying ' + p.carry.amt + ' ' + p.carry.res + ' to the town hall.' : '') +
+          '<br>😊 Happiness <b>' + Math.round(p.happiness) + '</b> (' +
+          esc(p.happinessReason || '') + ') · 🛡️ loyalty <b>' +
+          Math.round(p.loyalty) + '</b> · health ' + Math.round(p.health) +
+          (p.sick ? ' 🤒 sick' : '') +
+          '<br><span class="need-row">Needs — food ' + Math.round(p.needs.food) +
+          ' · shelter ' + Math.round(p.needs.shelter) +
+          ' · safety ' + Math.round(p.needs.safety) + '</span>' +
+          familyLine(state, p) +
           '<br><span class="dim">Inspect only — you cannot give orders.</span>';
     } else if (selected.kind === 'building') {
       var b = state.buildings.filter(function (q) { return q.id === selected.id; })[0];
       if (!b) { box.classList.add('hidden'); return; }
-      title = b.name + (b.done ? '' : ' (under construction)');
+      title = b.name + (b.done ? '' : ' (under construction)') +
+        (b.burningUntil && state.time < b.burningUntil ? ' 🔥 BURNING' : '');
       if (!b.done) {
         body = 'Progress: <b>' + Math.floor(100 * b.progress / b.buildSeconds) + '%</b>' +
           '<br>A builder is raising it plank by plank.';
@@ -294,8 +402,15 @@
           'Stores: ' + Math.floor(state.stock.food) + ' food · ' +
           Math.floor(state.stock.wood) + ' wood · ' + Math.floor(state.stock.stone) + ' stone.';
       } else if (b.type === 'house') {
+        var occupants = state.peasants.filter(function (q) {
+          return q.homeId === b.id;
+        }).map(function (q) { return q.name; });
         body = 'Home sweet home. Housing: <b>' + SC.economy.population(state) +
-          ' people / room for ' + SC.economy.housingCap(state) + '</b>.';
+          ' people / room for ' + SC.economy.housingCap(state) + '</b>.' +
+          '<br>Lives here: ' + (occupants.length ? esc(occupants.join(', '))
+                                                  : 'nobody yet') + '.' +
+          (b.hp !== undefined && b.hp < 90
+            ? '<br>Condition: ' + Math.round(b.hp) + '%' : '');
       } else if (b.type === 'shrine') {
         body = 'Your shrine. When the king kneels here in prayer, ' +
           'you may answer him — or stay silent.';
