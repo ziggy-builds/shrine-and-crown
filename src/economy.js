@@ -138,6 +138,7 @@
     if (SC.rivals) SC.rivals.initState(state); // Stage 5 neighbours
     if (SC.research) { SC.research.initState(state); SC.research.initRivals(state); }
     if (SC.walls) SC.walls.ensure(state); // v1.4: no walls yet, by design
+    if (SC.living) SC.living.initState(state); // v1.5 animals
     log(state, 'You watch. You do not command — but when he prays at ' +
       'your shrine, you may answer… or stay silent.', 'god');
     if (SC.ai && SC.ai.updateFog) SC.ai.updateFog(state, true);

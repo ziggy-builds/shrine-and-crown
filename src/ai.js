@@ -154,6 +154,8 @@
     var speed = p.speed * pace * (hungry ? 0.6 : 1);
     if (!p.isKing && p.task && p.task.type === 'scout' && SC.research &&
         SC.research.has(state, 'cartography')) speed *= 1.25;
+    if (!p.isKing && p.task && p.task.type === 'scout')
+      speed *= SC.buildings.effects(state, 0).scoutSpeed; // stables horses
     var target = p.path[p.pathI];
     var cx = (target.x + 0.5) * CFG.TILE, cy = (target.y + 0.5) * CFG.TILE;
     var dx = cx - p.x, dy = cy - p.y, dist = Math.hypot(dx, dy);
@@ -338,7 +340,7 @@
   // Ideal centre distance in v1.3 tiles (legacy saves halve these).
   var ZONE_IDEAL = { house: 11, farm: 17, watchtower: 17, granary: 10,
     sawmill: 17, smithy: 15, market: 7.6, tavern: 8.4, barracks: 16,
-    well: 10, library: 8 };
+    well: 10, library: 8, stables: 15, dock: 14, quarry: 18, mine: 18 };
   var CIVIC = { market: 1, tavern: 1, library: 1, granary: 1 };
 
   function villageLayout(state, idx) {
@@ -363,7 +365,28 @@
       for (x = cx - (S - 1); x <= cx + (S - 1); x++) street[x + ',' + y] = 1;
     for (x = cx - 8 * S; x <= cx + 8 * S; x++)
       for (y = cy + 5 * S; y <= cy + 5 * S + S; y++) street[x + ',' + y] = 1;
-    var layout = { cx: cx, cy: cy, plaza: plaza, street: street, scale: S };
+    // v1.5 layout v2: side lanes parallel to the main street and
+    // east-west lanes through the housing blocks, plus garden plots
+    // behind the residential ring. Streets are a hierarchy now —
+    // main street, cross street, lanes — not one dirt cross.
+    var lane = {}, garden = {};
+    [-7, 7].forEach(function (off) {
+      for (y = cy - 6 * S; y <= cy + 11 * S; y++)
+        lane[(cx + off * S) + ',' + y] = 1;
+    });
+    [-3, 9].forEach(function (off) {
+      for (x = cx - 8 * S; x <= cx + 8 * S; x++)
+        lane[x + ',' + (cy + off * S)] = 1;
+    });
+    for (x = cx - 9 * S; x <= cx + 9 * S; x++)
+      for (y = cy - 7 * S; y <= cy + 12 * S; y++) {
+        var gd = Math.hypot(x - cx, y - cy);
+        if (gd > 7.5 * S && gd < 13 * S &&
+            (((x * 31 + y * 17) >>> 0) % 5 === 0))
+          garden[x + ',' + y] = 1;
+      }
+    var layout = { cx: cx, cy: cy, plaza: plaza, street: street,
+                   lane: lane, garden: garden, scale: S };
     state._layoutCache[idx] = layout;
     return layout;
   }
@@ -408,7 +431,7 @@
     // Local tree-density prefix sum (sawmill siting) — O(1) per
     // candidate instead of rescanning a 34x30 window each time.
     var treePS = null, psX0 = 0, psY0 = 0, psW = 0;
-    if (type === 'sawmill') {
+    if (type === 'sawmill' || type === 'house') {
       var pad = 6 * S, RR = 20 * S + pad;
       psX0 = Math.max(0, cx - RR); psY0 = Math.max(0, cy - RR);
       var psX1 = Math.min(m.w - 1, cx + RR), psY1 = Math.min(m.h - 1, cy + RR);
@@ -448,7 +471,8 @@
           if (m.node[i] !== N.NONE) { ok = false; break; }
           if (occupied[tx + ',' + ty]) { ok = false; break; }
           if (layout.plaza[tx + ',' + ty]) { ok = false; break; }
-          if (pass === 0 && layout.street[tx + ',' + ty]) { ok = false; break; }
+          if (pass === 0 && (layout.street[tx + ',' + ty] ||
+              (layout.lane && layout.lane[tx + ',' + ty]))) { ok = false; break; }
           if (m.terrain[i] === T.FERTILE) fertile++;
         }
         if (!ok) continue;
@@ -464,7 +488,8 @@
         var frontage = false;
         for (var fy = y0 - 1; fy <= y0 + def.h; fy++)
         for (var fx = x0 - 1; fx <= x0 + def.w; fx++)
-          if (layout.street[fx + ',' + fy] || layout.plaza[fx + ',' + fy]) frontage = true;
+          if (layout.street[fx + ',' + fy] || layout.plaza[fx + ',' + fy] ||
+              (layout.lane && layout.lane[fx + ',' + fy])) frontage = true;
         var bx = x0 + def.w / 2, by = y0 + def.h / 2;
         var dist = Math.hypot(bx - cx, by - cy);
         var nearStreet = Math.min(Math.abs(bx - (cx - 0.5)), Math.abs(by - (cy + 6 * S)));
@@ -478,9 +503,12 @@
           var inRing = SC.walls.insideRing(wallRing,
             Math.round(bx), Math.round(by));
           if (type === 'farm' || type === 'sawmill') {
-            if (inRing) score -= 30; // fields/forest outside the walls
+            if (inRing) score -= 160; // fields/forest outside the walls
+          } else if (type === 'stables' || type === 'quarry' ||
+                     type === 'mine' || type === 'dock') {
+            if (inRing) score -= 18; // industrial edge, outside preferred
           } else if (!inRing) {
-            score -= 60; // core inside — extend decree handles overflow
+            score -= 140; // core inside — extend decree handles overflow
           } else if (type === 'watchtower') {
             // Towers hug the ring so they watch gates and corners.
             var edgeD = Math.min(bx - wallRing.x0, wallRing.x1 - bx,
@@ -516,6 +544,9 @@
           score -= fertile * (type === 'well' ? 2 : 5) / (S * S);
         }
         if (type === 'house') {
+          var hTrees = treesIn(x0 - 4 * S, y0 - 4 * S,
+                               x0 + def.w + 4 * S, y0 + def.h + 4 * S);
+          score -= Math.max(0, hTrees - 10) * 0.22;
           if (houses.length) {
             score -= Math.abs(nearest(houses) - 3.6 * S) * 2.6 / S;
             score -= Math.max(0, avgDist(houses) - 7 * S) * 1.4 / S;
@@ -529,9 +560,23 @@
         if (type === 'sawmill') {
           var trees = treesIn(x0 - 5 * S, y0 - 5 * S,
                               x0 + def.w + 5 * S, y0 + def.h + 5 * S);
-          score += Math.min(20, trees * 1.15 / S);
+          score += Math.min(38, trees * 2.2 / S);
           if (houses.length && nearest(houses) < 4 * S)
             score -= (4 * S - nearest(houses)) * 1.8 / S;
+        }
+        if (type === 'stables') {
+          // Industrial/residential edge: near farms, away from plaza.
+          if (farms.length) score -= Math.abs(nearest(farms) - 5 * S) * 1.5 / S;
+          if (dist < 6 * S) score -= 6;
+        }
+        if (type === 'dock') {
+          var waterNear = 0;
+          for (var wy = y0 - 2; wy <= y0 + def.h + 1; wy++)
+            for (var wx = x0 - 2; wx <= x0 + def.w + 1; wx++)
+              if (wx >= 0 && wy >= 0 && wx < m.w && wy < m.h &&
+                  m.terrain[wy * m.w + wx] === T.WATER) waterNear++;
+          score += waterNear * 2.4;
+          if (!waterNear) score -= 60;
         }
         if (type === 'smithy' || type === 'barracks' || type === 'watchtower') {
           score += Math.min(dist, 9 * S) * 0.9 / S;
@@ -566,12 +611,44 @@
     return Object.keys(cost).map(function (k) { return cost[k] + ' ' + k; }).join(', ');
   }
   function startConstruction(state, type, reason) {
-    var site = findSite(state, type);
+    var site = null, deposit = null;
+    if ((type === 'quarry' || type === 'mine') && SC.living) {
+      // v1.5: mines are built OVER a discovered deposit.
+      var ress = type === 'quarry' ? ['stone'] : ['iron', 'gold'];
+      for (var ri = 0; ri < ress.length && !site; ri++) {
+        if (SC.living.hasMine(state, 0, ress[ri]) ||
+            SC.living.mineUnderConstruction(state, 0, ress[ri])) continue;
+        var ds = SC.living.depositSite(state, 0, ress[ri]);
+        if (ds) {
+          site = ds;
+          deposit = { res: ress[ri], amt: ds.amt, maxAmt: ds.amt,
+                      tx: ds.tx, ty: ds.ty };
+        }
+      }
+      if (!site) return false;
+    } else {
+      site = findSite(state, type);
+    }
     if (!site) return false;
     var def = CFG.BUILDINGS[type];
     var cost = effectiveCost(state, type);
     payCost(state, cost);
     var b = SC.economy.addBuilding(state, type, site.x, site.y, false);
+    if (deposit) {
+      b.deposit = deposit;
+      // The seam now lives in the mine's reserve; clear covered
+      // deposit tiles so nobody scratches bare rock beside it.
+      var mm = state.map;
+      for (var dy2 = 0; dy2 < b.h; dy2++)
+        for (var dx2 = 0; dx2 < b.w; dx2++) {
+          var ii = (b.y + dy2) * mm.w + b.x + dx2;
+          if (mm.node[ii] !== N.TREE && mm.node[ii] !== N.PINE) {
+            mm.node[ii] = N.NONE; mm.nodeAmt[ii] = 0;
+          }
+        }
+      SC.economy.rebuildBlocked(state);
+      state._depositCache = {};
+    }
     log(state, 'The village begins building a ' + def.name.toLowerCase() +
       ' (' + costText(cost) + '). ' + reason, 'build');
     var nearest = null, nd = 1e9;
@@ -611,7 +688,7 @@
   }
 
   // ---------- peasant decisions ----------
-  var JOB_FOR = { wood: 'Woodcutter', stone: 'Stone miner', food: 'Forager', farm: 'Farmer', iron: 'Iron miner', gold: 'Gold miner' };
+  var JOB_FOR = { wood: 'Woodcutter', stone: 'Stone miner', food: 'Forager', farm: 'Farmer', iron: 'Iron miner', gold: 'Gold miner', hunt: 'Hunter', fish: 'Fisherman' };
   function needScore(state, res) {
     // Targets are the KING's: a greedy king is never satisfied, a
     // generous one stops hoarding early (king.js computeMods).
@@ -620,7 +697,7 @@
   }
   // How hard the current decree pushes each gathering job.
   function decreeJobWeights(state) {
-    var w = { wood: 1, stone: 1, food: 1, farm: 1, scout: 0, iron: 0.7, gold: 0.7 };
+    var w = { wood: 1, stone: 1, food: 1, farm: 1, scout: 0, iron: 0.7, gold: 0.7, hunt: 0.8, fish: 0.8 };
     var d = state.king.decree && state.king.decree.id;
     if (d === 'stockpile_food') { w.food = 2.3; w.farm = 2.3; w.wood = 0.55; w.stone = 0.45; }
     else if (d === 'stockpile_wood') { w.wood = 2.4; w.stone = 0.5; w.food = 0.7; }
@@ -632,6 +709,9 @@
     else if (d === 'mine_iron') { w.iron = 2.8; w.wood = 0.6; w.food = 0.7; }
     else if (d === 'mine_gold') { w.gold = 2.8; w.wood = 0.6; w.food = 0.7; }
     else if (d === 'raise_militia') { w.food = 1.15; w.iron = 1.5; }
+    else if (d === 'build_quarry') { w.wood = 2.0; w.food = 0.75; }
+    else if (d === 'build_mine') { w.wood = 2.0; w.stone = 1.4; w.food = 0.75; }
+    else if (d === 'stockpile_food') { w.hunt = 1.8; w.fish = 1.8; }
     else if (d === 'raise_palisade' || d === 'extend_walls') {
       w.wood = 2.5; w.stone = 0.5; w.food = 0.8;
     }
@@ -725,11 +805,15 @@
       return;
     }
     if (p.sick) { goHome(state, p, 'Sick in bed', 'Sick'); return; }
-    if (p.status === 'refusing') {
+    if (p.status === 'refusing' &&
+        state.stock.food > state.peasants.length * 3) {
       goHome(state, p, 'Refusing to work', 'Refusing');
       p.idleReason = 'refusing to work until things improve';
       return;
     }
+    // Starving refusers still forage/hunt/fish for their own
+    // families — hunger breaks a strike before it breaks a village,
+    // which keeps a cruel reign recoverable instead of a death spiral.
     if (state.time < (p.fleeUntil || 0)) {
       goHome(state, p, 'Fleeing to safety', 'Fleeing');
       return;
@@ -853,22 +937,42 @@
       if (scouts < wantScouts && scout(state, p)) return;
     }
     // 2) Score gathering jobs by need x the king's decree, shared out.
-    var counts = { wood: 0, stone: 0, food: 0, farm: 0, iron: 0, gold: 0 };
+    var counts = { wood: 0, stone: 0, food: 0, farm: 0, iron: 0, gold: 0,
+                   hunt: 0, fish: 0 };
     state.peasants.forEach(function (q) {
       if (q !== p && q.task && counts[q.task.res] !== undefined) counts[q.task.res]++;
       if (q !== p && q.task && q.task.type === 'farm') counts.farm++;
+      if (q !== p && q.task && q.task.type === 'hunt') counts.hunt++;
+      if (q !== p && q.task && q.task.type === 'fish') counts.fish++;
     });
     var farms = state.buildings.filter(function (b) { return b.type === 'farm' && b.done; });
+    // v1.5: stone/iron/gold come ONLY from a built quarry/mine over
+    // the deposit. No mine, no mining — the king must decree one.
+    var quarry = SC.living ? SC.living.mineFor(state, 0, 'stone') : null;
+    var ironMine = SC.living ? SC.living.mineFor(state, 0, 'iron') : null;
+    var goldMine = SC.living ? SC.living.mineFor(state, 0, 'gold') : null;
+    var foodNeed = needScore(state, 'food');
     var options = [
       { res: 'wood', score: needScore(state, 'wood') * 1.0 * weights.wood },
-      { res: 'stone', score: needScore(state, 'stone') * 0.8 * weights.stone },
-      { res: 'food', score: needScore(state, 'food') * 1.15 * weights.food }
+      { res: 'food', score: foodNeed * 1.15 * weights.food },
+      { res: 'hunt', score: foodNeed * 1.05 * (weights.hunt || 0.8) },
+      { res: 'fish', score: foodNeed * 1.0 * (weights.fish || 0.8) }
     ];
-    if (state.discovered.iron)
-      options.push({ res: 'iron', score: needScore(state, 'iron') * 0.9 * weights.iron });
-    if (state.discovered.gold)
-      options.push({ res: 'gold', score: needScore(state, 'gold') * 0.85 * weights.gold });
-    options.forEach(function (o) { o.score = o.score / (1 + counts[o.res] * 0.9); });
+    if (quarry)
+      options.push({ res: 'stone', mine: quarry,
+                     score: needScore(state, 'stone') * 0.95 * weights.stone });
+    if (ironMine)
+      options.push({ res: 'iron', mine: ironMine,
+                     score: needScore(state, 'iron') * 0.95 * weights.iron });
+    if (goldMine)
+      options.push({ res: 'gold', mine: goldMine,
+                     score: needScore(state, 'gold') * 0.9 * weights.gold });
+    options.forEach(function (o) {
+      o.score = o.score / (1 + (counts[o.res] || 0) * 0.9);
+      // Job stickiness: a worker keeps their trade unless need
+      // clearly pulls elsewhere (less thrash, shorter trips).
+      if (p.lastRes === o.res) o.score *= 1.3;
+    });
     options.sort(function (a, b) { return b.score - a.score; });
 
     // A farmer beats foraging once a farm exists and food is wanted.
@@ -885,21 +989,56 @@
       p.task = null;
     }
     for (var i = 0; i < options.length; i++) {
-      var res = options[i].res;
-      if (options[i].score <= 0.03) break; // stores full: scout/rest instead
+      var opt = options[i], res = opt.res;
+      if (opt.score <= 0.03) break; // stores full: scout/rest instead
+      if (res === 'hunt' && SC.living) {
+        if (counts.hunt >= 2) continue;
+        var prey = SC.living.nearestWild(state, t, 72);
+        if (!prey) continue;
+        var ptx = Math.floor(prey.x / CFG.TILE), pty = Math.floor(prey.y / CFG.TILE);
+        p.job = 'Hunter';
+        p.task = { type: 'hunt', phase: 'go', res: 'food', animalId: prey.id,
+                   tx: ptx, ty: pty, label: 'Stalking ' + prey.kind };
+        if (setPath(state, p, findPathAdjacent(state, t.x, t.y, ptx, pty))) {
+          maybeLogSwitch(state, p, 'hunt'); return;
+        }
+        p.task = null; continue;
+      }
+      if (res === 'fish' && SC.living) {
+        if (counts.fish >= 2) continue;
+        var dock = state.buildings.filter(function (b) {
+          return b.type === 'dock' && b.done;
+        })[0];
+        var shore = dock ? { x: dock.x + Math.floor(dock.w / 2), y: dock.y + dock.h }
+                         : SC.living.nearestShore(state, t, 52);
+        if (!shore) continue;
+        p.job = 'Fisherman';
+        p.task = { type: 'fish', phase: 'go', res: 'food',
+                   tx: shore.x, ty: shore.y, dock: !!dock,
+                   label: dock ? 'Heading to the dock' : 'Heading to the shore' };
+        var fpath = dock
+          ? findPathToBuilding(state, t.x, t.y, dock)
+          : findPath(state, t.x, t.y, shore.x, shore.y);
+        if (setPath(state, p, fpath)) { maybeLogSwitch(state, p, 'fish'); return; }
+        p.task = null; continue;
+      }
+      if (opt.mine) {
+        p.job = JOB_FOR[res];
+        p.task = { type: 'mine', phase: 'go', res: res,
+                   buildingId: opt.mine.id,
+                   label: 'Heading to the ' + opt.mine.name.toLowerCase() };
+        if (setPath(state, p, findPathToBuilding(state, t.x, t.y, opt.mine))) {
+          maybeLogSwitch(state, p, res); return;
+        }
+        p.task = null; continue;
+      }
       var target = null;
       if (res === 'wood') target = nearestNode(state, t, [N.TREE, N.PINE]);
-      else if (res === 'stone') target = nearestNode(state, t, [N.STONE]);
-      else if (res === 'iron') target = nearestNode(state, t, [N.IRON]);
-      else if (res === 'gold') target = nearestNode(state, t, [N.GOLD]);
       else target = nearestFertile(state, t);
       if (!target) continue;
       p.job = JOB_FOR[res];
       p.task = { type: 'gather', phase: 'go', res: res, tx: target.x, ty: target.y,
                  label: res === 'wood' ? 'Heading to the trees'
-                      : res === 'stone' ? 'Heading to the stone'
-                      : res === 'iron' ? 'Heading to the iron seam'
-                      : res === 'gold' ? 'Heading to the gold seam'
                       : 'Foraging for food' };
       var path = res === 'food'
         ? findPath(state, t.x, t.y, target.x, target.y)
@@ -925,9 +1064,10 @@
     if (needScore(state, res) > 0.35) {
       var why = { wood: 'Wood is running low', stone: 'Stone is running low',
                   food: 'Food is running low', iron: 'The militia needs iron',
-                  gold: 'The treasury wants gold' }[res];
+                  gold: 'The treasury wants gold', hunt: 'Food is running low',
+                  fish: 'Food is running low' }[res];
       log(state, why + ', so ' + p.name + ' switched to ' +
-        JOB_FOR[res].toLowerCase() + ' work.', 'work');
+        (JOB_FOR[res] || res).toLowerCase() + ' work.', 'work');
     }
   }
   function scout(state, p) {
@@ -991,16 +1131,23 @@
     if (task.phase === 'go' || task.phase === 'haul') {
       if (followPath(state, p, dt)) {
         if (task.phase === 'haul') { deposit(state, p); return; }
-        if (task.type === 'gather' || task.type === 'farm') {
+        if (task.type === 'gather' || task.type === 'farm' ||
+            task.type === 'hunt' || task.type === 'fish' ||
+            task.type === 'mine') {
           task.phase = 'work';
-          p.workT = (task.type === 'farm' ? CFG.FARM_WORK_SECONDS : CFG.WORK_SECONDS) /
+          p.workT = (task.type === 'farm' ? CFG.FARM_WORK_SECONDS
+                     : task.type === 'hunt' ? 3.2
+                     : task.type === 'fish' ? 9.0
+                     : task.type === 'mine' ? 6.0
+                     : CFG.WORK_SECONDS) /
             (state.king.mods.pace * (p.paceMul || 1) *
              (state.eventMods ? state.eventMods.paceMul : 1));
           task.label = task.type === 'farm' ? 'Tending the crops'
-            : task.res === 'wood' ? 'Chopping wood'
-            : task.res === 'stone' ? 'Mining stone'
-            : task.res === 'iron' ? '⛏️ Mining iron'
-            : task.res === 'gold' ? '🪙 Mining gold' : 'Gathering food';
+            : task.type === 'hunt' ? '🏹 Loosing an arrow'
+            : task.type === 'fish' ? '🎣 Fishing'
+            : task.type === 'mine' ? (task.res === 'stone'
+                ? '⛏️ Quarrying stone' : '⛏️ Mining ' + task.res)
+            : task.res === 'wood' ? 'Chopping wood' : 'Gathering food';
         } else if (task.type === 'study') {
           task.phase = 'work';
           var cur = SC.research && SC.research.researchOf(state, 0).current;
@@ -1077,6 +1224,58 @@
       }
       p.workT -= dt;
       if (p.workT > 0) return;
+      if (task.type === 'hunt') {
+        var prey2 = SC.living ? SC.living.ensure(state).animals.filter(
+          function (a) { return a.id === task.animalId; })[0] : null;
+        if (!prey2) { p.task = null; p.waitT = 0.3; return; }
+        if (Math.hypot(prey2.x - p.x, prey2.y - p.y) > CFG.TILE * 6.5) {
+          log(state, '🏹 The ' + prey2.kind + ' outran ' + p.name + '.',
+            'work');
+          p.task = null; p.waitT = 0.4; return;
+        }
+        var hunt = SC.living.huntResolve(state, p, prey2);
+        if (hunt.meat) {
+          p.carry = { res: 'food', amt: hunt.meat };
+          log(state, '🏹 ' + p.name + ' brought down a ' + hunt.kind +
+            ' — ' + hunt.meat + ' food for the stores.', 'work');
+          haulHome(state, p);
+        } else {
+          log(state, '🏹 The ' + prey2.kind + ' bolted from ' + p.name +
+            (hunt.wounded ? ', wounded but gone.' : '.'), 'work');
+          p.task = null; p.waitT = 0.4;
+        }
+        return;
+      }
+      if (task.type === 'fish') {
+        var fx2 = SC.buildings.effects(state, 0);
+        var catchAmt = Math.round((4 + state.rng.int(0, 4)) * fx2.fishYield *
+          (state.eventMods ? state.eventMods.yieldMul : 1));
+        state.stats.fished = (state.stats.fished || 0) + catchAmt;
+        p.carry = { res: 'food', amt: Math.max(3, catchAmt) };
+        haulHome(state, p);
+        return;
+      }
+      if (task.type === 'mine') {
+        var mb = buildingOf(state, task.buildingId);
+        if (!mb || !mb.deposit || mb.deposit.amt <= 0) {
+          p.task = null; return;
+        }
+        var bfx2 = SC.buildings.effects(state, 0);
+        var mamt = Math.round(CFG.CARRY[task.res] * bfx2.mineYield *
+          (SC.research && SC.research.has(state, 'ironworking') &&
+           task.res !== 'stone' ? 1.2 : 1));
+        mamt = Math.min(mamt, Math.ceil(mb.deposit.amt));
+        mb.deposit.amt -= mamt;
+        if (mb.deposit.amt <= 0) {
+          log(state, '⛏️ The ' + mb.name.toLowerCase() + ' is worked out — ' +
+            'the ' + task.res + ' seam is exhausted. A new deposit must be found.',
+            'warn');
+          state._depositCache = {};
+        }
+        p.carry = { res: task.res, amt: mamt };
+        haulHome(state, p);
+        return;
+      }
       if (task.type === 'farm') {
         var yieldMul = state.eventMods ? state.eventMods.yieldMul : 1;
         if (SC.research && SC.research.has(state, 'crop_rotation'))
@@ -1090,8 +1289,6 @@
       var amt = CFG.CARRY[task.res];
       var bfx = SC.buildings.effects(state, 0);
       if (task.res === 'wood') amt = Math.round(amt * bfx.woodYield);
-      if (task.res === 'stone' || task.res === 'iron' || task.res === 'gold')
-        amt = Math.round(amt * bfx.mineYield);
       if (task.res === 'food' && state.eventMods)
         amt = Math.max(2, Math.round(amt * state.eventMods.yieldMul));
       if (task.res !== 'food') {
@@ -1244,11 +1441,33 @@
     if (SC.research) SC.research.tick(state, dt);
     if (SC.rivals) SC.rivals.tick(state, dt);
     if (SC.walls) SC.walls.tick(state, dt);
+    if (SC.living) SC.living.tick(state, dt);
     state.plannerT -= dt;
     if (state.plannerT <= 0) { state.plannerT = CFG.PLANNER.tickSeconds; planner(state); }
     state.peasants.slice().forEach(function (p) {
       if (state.peasants.indexOf(p) >= 0) tickPeasant(state, p, dt);
     });
+    // Unstuck sweep: a building finished against the wall ring can
+    // seal a villager in a pocket (or a wall segment can rise under
+    // a resting villager). Anyone who cannot path home is walked
+    // out through the nearest gap — modelled as a relocation to the
+    // town hall door, checked staggered so it costs one A* a second.
+    state._unstuckT = (state._unstuckT || 0) - dt;
+    if (state._unstuckT <= 0 && state.peasants.length) {
+      state._unstuckT = 0.34;
+      state._unstuckI = ((state._unstuckI || 0) + 1) %
+        state.peasants.length;
+      var up = state.peasants[state._unstuckI];
+      var uth = townHall(state);
+      if (up && uth && !(up.task && up.task.type === 'flee')) {
+        var ut = tileOf(up);
+        var doorX = uth.x + 3, doorY = uth.y + uth.h;
+        if (!findPath(state, ut.x, ut.y, doorX, doorY)) {
+          up.x = doorX + 0.5; up.y = doorY + 0.5;
+          up.path = null; up.task = null;
+        }
+      }
+    }
     tickKing(state, dt);
     state.fogT -= dt;
     if (state.fogT <= 0) { state.fogT = 0.25; updateFog(state); }

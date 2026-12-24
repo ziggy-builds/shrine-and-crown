@@ -5,7 +5,7 @@
   'use strict';
   var SC = (typeof window !== 'undefined' ? window : globalThis).SC =
     (typeof window !== 'undefined' ? window : globalThis).SC || {};
-  SC.VERSION = 'SHRINE & CROWN — Stage 6 · v1.4 Walls';
+  SC.VERSION = 'SHRINE & CROWN — Stage 6 · v1.5 Living World';
   SC.CFG = {
     MAP_W: 288, MAP_H: 288, TILE: 32,
     DAY_SECONDS: 90,               // one in-game day at 1x
@@ -58,21 +58,34 @@
                   effect: 'Disease catches/spreads less; fires far likelier to be saved; happiness +3 each.' },
       library:  { name: 'Library', icon: '📖', w: 4, h: 4, cost: { wood: 55, stone: 30, gold: 4 },
                   buildSeconds: 72, housing: 0, cap: 1, goal: 'grow', prereq: 'population 8+',
-                  effect: 'Research runs 45% faster. Needs population 8+.' }
+                  effect: 'Research runs 45% faster. Needs population 8+.' },
+      // v1.5 living world: animals, wagons, mines over deposits.
+      stables:  { name: 'Stables', icon: '🐴', w: 6, h: 4, cost: { wood: 65, stone: 15 },
+                  buildSeconds: 64, housing: 0, cap: 1, goal: 'grow',
+                  effect: 'Horses for scouts, wagons and cavalry; sheep, cows and chickens in the pens.' },
+      quarry:   { name: 'Quarry', icon: '🪨', w: 5, h: 4, cost: { wood: 35 },
+                  buildSeconds: 48, housing: 0, cap: 3, goal: 'defend', prereq: 'stone deposit',
+                  effect: 'Built over a stone deposit — miners work it until it runs out.' },
+      mine:     { name: 'Mine', icon: '⛏️', w: 5, h: 4, cost: { wood: 45, stone: 15 },
+                  buildSeconds: 58, housing: 0, cap: 4, goal: 'grow', prereq: 'iron/gold deposit',
+                  effect: 'Built over an iron or gold seam — miners work it until it runs out.' },
+      dock:     { name: 'Fishing Dock', icon: '🎣', w: 4, h: 3, cost: { wood: 30 },
+                  buildSeconds: 40, housing: 0, cap: 2, goal: 'content', prereq: 'water nearby',
+                  effect: 'Fishermen land bigger catches from the dock.' }
     },
     // v1.3: pre-scale saves (96x96) keep their original footprints.
     LEGACY_FOOTPRINTS: { townhall: [3,2], house: [2,2], shrine: [2,2],
       farm: [3,2], watchtower: [2,2], granary: [2,2], sawmill: [3,2],
       smithy: [2,2], market: [3,2], tavern: [3,2], barracks: [3,2],
-      well: [2,2], library: [2,2] },
+      well: [2,2], library: [2,2], stables: [3,2], quarry: [3,2], mine: [3,2], dock: [2,2] },
     NEW_BUILDINGS: ['granary', 'sawmill', 'smithy', 'market',
-                    'tavern', 'barracks', 'well', 'library'],
+                    'tavern', 'barracks', 'well', 'library', 'stables'],
     FOOD_SOFT_CAP: 240,           // spoilage above this without a granary
     FOOD_SPOIL_PER_DAY: 0.10,     // fraction of the excess lost per day
     PLANNER: { maxFarms: 3, maxHouses: 7, maxWatchtowers: 1, tickSeconds: 1 },
     // Stage 4 people: 1 in-game day = 1 year of age. Population is
     // capped for performance; houses/farms caps rise with growth.
-    PEOPLE: { POP_CAP: 40, ADULT_AGE: 14, BIRTH_COOLDOWN_DAYS: 2.6 },
+    PEOPLE: { POP_CAP: 40, ADULT_AGE: 12, BIRTH_COOLDOWN_DAYS: 2.0 },
     EVENTS: { FIRST_AT_DAY: 2.6, MIN_GAP_DAYS: 1.5, MAX_GAP_DAYS: 2.9 },
     // Stage 2 king brain: base seconds between decrees (~6 in-game hours;
     // trait modifiers stretch/shrink this a lot — lazy vs industrious).
@@ -143,7 +156,12 @@
       unrestEase: n('tavern') ? 6 : 0,
       diseaseMul: Math.pow(0.65, wells),
       fireSaveBonus: wells ? 0.25 : 0,
-      researchMul: n('library') ? 1.45 : 1
+      researchMul: n('library') ? 1.45 : 1,
+      stables: n('stables'), quarry: n('quarry'), mine: n('mine'), dock: n('dock'),
+      cavalry: n('stables') ? 1.22 : 1,
+      caravanSpeed: n('stables') ? 1.3 : 1,
+      scoutSpeed: n('stables') ? 1.45 : 1,
+      fishYield: n('dock') ? 1.6 : 1
     };
   }
   SC.buildings = {

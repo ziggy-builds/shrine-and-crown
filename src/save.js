@@ -272,6 +272,7 @@
     for (var ei = 0; ei < n; ei++) state.exploredCount += state.explored[ei];
     // v1.4: old saves have no walls — default to none, then block.
     if (SC.walls) SC.walls.ensure(state);
+    if (SC.living) SC.living.ensure(state);
     if (SC.economy) SC.economy.rebuildBlocked(state);
     // Older/partial saves: fill any missing subsystem state.
     if (SC.research) { SC.research.ensure(state); }

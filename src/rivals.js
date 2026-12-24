@@ -89,7 +89,8 @@
         }).length
       : popOf(state, idx) * 0.8;
     return +(militiaOf(state, idx) * 1.7 * ironBonus * ironwork *
-             SC.buildings.effects(state, idx).militiaStrength +
+             SC.buildings.effects(state, idx).militiaStrength *
+             SC.buildings.effects(state, idx).cavalry +
              towers * towerEach +
              adults * 0.34 +
              (SC.walls ? SC.walls.strengthAdd(state, idx) : 0)).toFixed(1);
@@ -109,6 +110,21 @@
     d.relations[a][b] = clamp(d.relations[a][b] + delta, -100, 100);
     d.relations[b][a] = d.relations[a][b];
     return d.relations[a][b];
+  }
+  // v1.5 rival memory: grudges + trade dependence shape decisions.
+  function memory(state) {
+    var d = state.diplomacy;
+    if (!d.memory) {
+      var z = function () { return [[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]]; };
+      d.memory = { grudge: z(), trades: z(), raidsSuffered: [0,0,0,0] };
+    }
+    return d.memory;
+  }
+  function noteGrudge(state, victim, offender, amt) {
+    var m = memory(state);
+    m.grudge[victim][offender] =
+      clamp(m.grudge[victim][offender] + amt, 0, 60);
+    m.raidsSuffered[victim]++;
   }
   function allied(state, a, b) { return !!state.diplomacy.alliances[a][b]; }
   function warKey(a, b) { return Math.min(a, b) + '-' + Math.max(a, b); }
@@ -427,7 +443,13 @@
       id: ++d.partySeq, kind: kind, from: from, to: to,
       phase: 'marching', path: path, pathI: 0, dist: 0,
       x: start.x, y: start.y, units: units,
-      speed: kind === 'caravan' ? 96 : 84, // world px/s (v1.3: horse cart / marching)
+      speed: kind === 'caravan'
+        ? 96 * SC.buildings.effects(state, from).caravanSpeed : 84,
+      wagon: kind === 'caravan', // v1.5 visible merchant wagon
+      guards: kind === 'caravan' &&
+        (countBuildings(state, from, 'barracks') > 0 ||
+         countBuildings(state, from, 'stables') > 0) ? 1 : 0,
+      raidT: state.rng.range(25, 70), facing: 1,
       cargo: opts.cargo || null, payment: opts.payment || null,
       loot: {}, battleT: 0, rounds: 0,
       pool: 0, poolMax: 0, defPool: 0, defPoolMax: 0,
@@ -449,6 +471,7 @@
     } else {
       party.x += dx / dist * step; party.y += dy / dist * step;
     }
+    if (dx < -1) party.facing = -1; else if (dx > 1) party.facing = 1;
     party.units.forEach(function (u, i) {
       var back = i * 26;
       var ux = party.x - (dist ? dx / dist * back : 0) + (i % 2 ? 14 : -14);
@@ -626,10 +649,17 @@
         party.loot[res] = (party.loot[res] || 0) + amt;
       }
     });
+    if (attackerWon && party.to === 0 && SC.living) {
+      var stolenAnimals = SC.living.stealLivestock(state, 2);
+      if (stolenAnimals.length)
+        party.lootTextExtra = ' They drove off your ' +
+          stolenAnimals.join(' and ') + '.';
+    }
     var lootBits = Object.keys(party.loot).filter(function (r) {
       return party.loot[r] > 0;
     }).map(function (r) { return party.loot[r] + ' ' + r; });
     if (lootBits.length) lootText = ' They fled/took ' + lootBits.join(', ') + '.';
+    if (party.lootTextExtra) lootText += party.lootTextExtra;
     var dmg = attackerWon ? damageBuildings(state, party, party.kind === 'war') : null;
     addRel(state, party.from, party.to, party.kind === 'war' ? -10 : -12);
     if (party.to === 0) {
@@ -810,6 +840,33 @@
   function tickParties(state, dt) {
     var d = state.diplomacy;
     d.parties.slice().forEach(function (party) {
+      // v1.5: merchant wagons can be waylaid on the road.
+      if (party.kind === 'caravan' && party.phase === 'marching' &&
+          party.cargo && party.cargo.amt > 0) {
+        party.raidT = (party.raidT === undefined ? 40 : party.raidT) - dt;
+        if (party.raidT <= 0) {
+          party.raidT = state.rng.range(45, 95);
+          var warRisk = Object.keys(d.wars).length > 0 ? 0.05 : 0;
+          var pRaid = (0.055 + warRisk) * (party.guards ? 0.35 : 1);
+          if (state.rng.chance(pRaid)) {
+            var stolen = Math.max(1, Math.floor(party.cargo.amt * 0.4));
+            party.cargo.amt -= stolen;
+            state.diplomacy.counts.wagonRaids =
+              (state.diplomacy.counts.wagonRaids || 0) + 1;
+            if (state.stats) state.stats.wagonRaids =
+              (state.stats.wagonRaids || 0) + 1;
+            dlog(state, '🐴 Bandits waylaid the wagon from ' +
+              villageName(state, party.from) + ' and made off with ' +
+              stolen + ' ' + party.cargo.res + '.' +
+              (party.guards ? ' The guard drove them off before worse.'
+                            : ' No guard rode with it.'),
+              party.from, party.to);
+            if (party.from === 0 || party.to === 0)
+              banner(state, '🐴 Your trade wagon was raided on the road!',
+                'warn');
+          }
+        }
+      }
       if (party.phase === 'marching') {
         // v1.4: a ring completed mid-march still stops raiders —
         // if their road now leads inside an intact ring, divert
@@ -845,6 +902,11 @@
           if (party.from === 0 && party.to !== 0)
             discoverRival(state, party.to - 1, 'arrival');
           if (party.kind === 'caravan') {
+            if (party.from === 0 || party.to === 0)
+              dlog(state, '🐴 The merchant wagon from ' +
+                villageName(state, party.from) + ' rolls into ' +
+                villageName(state, party.to) + ' through the gate.',
+                party.from, party.to);
             deliverCargo(state, party);
             if (party.cargo) sendHome(state, party);
             else removeParty(state, party);
@@ -937,8 +999,10 @@
     });
     if (!party) { stock[terms.giveRes] += amt; return null; }
     state.diplomacy.counts.trades++;
+    var mem = memory(state);
+    mem.trades[a][b]++; mem.trades[b][a]++;
     if (state.stats) state.stats.trades = (state.stats.trades || 0) + 1;
-    dlog(state, '🐴 ' + villageTitle(state, a) + ' sends a trade caravan to ' +
+    dlog(state, '🐴 ' + villageTitle(state, a) + ' sends a merchant wagon to ' +
       villageName(state, b) + ': ' + amt + ' ' + terms.giveRes + ' for ' +
       terms.getAmt + ' ' + terms.getRes + '.', a, b);
     return party;
@@ -989,6 +1053,7 @@
     var party = spawnParty(state, 'raid', a, b, { count: count, force: opts.force });
     if (!party) return null;
     state.diplomacy.counts.raids++;
+    noteGrudge(state, b, a, 14);
     if (state.stats) state.stats.raids = (state.stats.raids || 0) + 1;
     addRel(state, a, b, -8);
     pairCool(state, a, b, b === 0 ? 4.2 : 3.1);
@@ -1252,6 +1317,7 @@
         return;
       }
       add('trade', (r > -25 ? 1.15 : 0.25) +
+        Math.min(0.6, memory(state).trades[actor][target] * 0.12) +
         (hasTraits(t, 'greedy') ? 0.75 : 0) +
         (hasTraits(t, 'generous') ? 0.35 : 0) -
         (hasTraits(t, 'paranoid') ? 0.45 : 0));
@@ -1266,10 +1332,19 @@
       if (ratio > 1.45 && (hasTraits(t, 'greedy') || hasTraits(t, 'ambitious') ||
           hasTraits(t, 'warlike')))
         add('tribute', 0.55 + (ratio - 1.45) * 0.7);
+      var mem2 = memory(state);
+      var grudge = mem2.grudge[actor][target];
+      var dependence = Math.min(1, mem2.trades[actor][target] / 4);
+      // Opportunism: a breached wall or starving village invites
+      // raiders who would not dare a strong one.
+      var weak = 0;
+      if (SC.walls && SC.walls.of(state, target).breachT > 0) weak += 0.55;
+      if (stockOf(state, target).food < popOf(state, target) * 4) weak += 0.3;
       if (state.day > CFG.RIVALS.GRACE_DAYS && r < (actor === 0 ? -42 : target === 0 ? -28 : -22) &&
           (hasTraits(t, 'warlike') || hasTraits(t, 'cruel') ||
            hasTraits(t, 'greedy')) && ratio > 1.0)
-        add('raid', 0.5 + (-r - 28) / 55 + (ratio - 1.0) * 0.6);
+        add('raid', (0.5 + (-r - 28) / 55 + (ratio - 1.0) * 0.6 +
+          grudge / 45 + weak) * (1 - dependence * 0.55));
       if (state.day > CFG.RIVALS.GRACE_DAYS + 1 && r < (actor === 0 ? -62 : -50) &&
           ratio > 1.12 && (hasTraits(t, 'warlike') ||
           hasTraits(t, 'ambitious') || hasTraits(t, 'cruel')))
@@ -1349,12 +1424,18 @@
         CFG.FOOD_SPOIL_PER_DAY * rfx.spoilMul * dtDays;
     r.stock.wood = clamp(r.stock.wood + workers * 3.1 * pace *
       rfx.woodYield * dtDays - r.pop * 0.35 * dtDays, 0, 520);
-    r.stock.stone = clamp(r.stock.stone + workers * 1.45 * pace *
-      rfx.mineYield * dtDays, 0, 420);
-    if (r.ironNear) r.stock.iron = clamp(r.stock.iron +
+    // v1.5: rivals obey the same rule — no quarry/mine, no stone,
+    // iron or gold from bare rock.
+    var quarries = countBuildings(state, r.index, 'quarry');
+    var mines = countBuildings(state, r.index, 'mine');
+    if (quarries) r.stock.stone = clamp(r.stock.stone +
+      workers * 1.45 * pace * rfx.mineYield * dtDays, 0, 420);
+    if (mines && r.ironNear) r.stock.iron = clamp(r.stock.iron +
       workers * 0.5 * pace * rfx.mineYield * dtDays, 0, 220);
-    if (r.goldNear) r.stock.gold = clamp(r.stock.gold +
+    if (mines && r.goldNear) r.stock.gold = clamp(r.stock.gold +
       workers * 0.32 * pace * rfx.mineYield * dtDays, 0, 220);
+    // Hunting/fishing/livestock trickle mirrors the player's.
+    r.stock.food = clamp(r.stock.food + workers * 0.55 * pace * dtDays, 0, 620);
     r.stock.gold = clamp(r.stock.gold + rfx.goldPerDay * dtDays, 0, 220);
     // Happiness / unrest (simplified mirror of people.js).
     var foodDays = r.stock.food / Math.max(1, r.pop * CFG.EAT_PER_PERSON_DAY);
@@ -1376,7 +1457,7 @@
     // Population growth / decline.
     if (r.stock.food > r.pop * 9 && r.pop < housing &&
         r.pop < CFG.RIVALS.POP_CAP && r.happiness > 47) {
-      var birthP = 0.22 * (hasTraits(t, 'kind') ? 1.25 : 1) *
+      var birthP = 0.34 * (hasTraits(t, 'kind') ? 1.25 : 1) *
         (hasTraits(t, 'cruel') ? 0.6 : 1);
       if (state.rng.chance(birthP * dtDays)) r.pop += 1;
     }
@@ -1431,10 +1512,18 @@
       else if (houses < 10 && (hasTraits(t, 'ambitious') || r.pop > housing - 5))
         type = 'house';
       else if (farms < 4) type = 'farm';
+      // v1.5: quarry/mine first (same rules as the player), then
+      // stables/dock join the expansion pool.
+      var quarries2 = countBuildings(state, r.index, 'quarry');
+      var mines2 = countBuildings(state, r.index, 'mine');
+      if (!quarries2 && r.pop >= 6) type = 'quarry';
+      else if (!mines2 && (r.ironNear || r.goldNear) && r.pop >= 8)
+        type = 'mine';
       // v1.2: expansion buildings, trait-weighted like the player's
       // king (same decree weights), caps + prereqs honoured. Often
       // pre-empts another house/farm once the village is established.
-      if (r.pop >= 8 && state.rng.chance(type ? 0.62 : 1)) {
+      if (r.pop >= 8 && type !== 'quarry' && type !== 'mine' &&
+          state.rng.chance(type ? 0.62 : 1)) {
         var bestType = null, bestScore = 0.55;
         CFG.NEW_BUILDINGS.forEach(function (bt) {
           if (countBuildings(state, r.index, bt) >= CFG.BUILDINGS[bt].cap)
@@ -1466,10 +1555,25 @@
           return r.stock[k] >= cost[k];
         });
         if (afford) {
-          var site = findRivalSite(state, r.index, type);
+          var site = null, rDeposit = null;
+          if ((type === 'quarry' || type === 'mine') && SC.living) {
+            var ress2 = type === 'quarry' ? ['stone'] : ['iron', 'gold'];
+            for (var rj = 0; rj < ress2.length && !site; rj++) {
+              var ds2 = SC.living.depositSite(state, r.index, ress2[rj],
+                { ignoreExplored: true, maxDist: 70 });
+              if (ds2) {
+                site = ds2;
+                rDeposit = { res: ress2[rj], amt: ds2.amt,
+                             maxAmt: ds2.amt, tx: ds2.tx, ty: ds2.ty };
+              }
+            }
+          } else {
+            site = findRivalSite(state, r.index, type);
+          }
           if (site) {
             Object.keys(cost).forEach(function (k) { r.stock[k] -= cost[k]; });
-            addRivalBuilding(state, r.index, type, site.x, site.y);
+            var rb2 = addRivalBuilding(state, r.index, type, site.x, site.y);
+            if (rb2 && rDeposit) rb2.deposit = rDeposit;
             if (r.discovered)
               dlog(state, (CFG.BUILDINGS[type].icon || '🏠') + ' ' + r.name +
                 ' raises a new ' + CFG.BUILDINGS[type].name.toLowerCase() + '.',

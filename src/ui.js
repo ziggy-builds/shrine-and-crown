@@ -252,12 +252,14 @@
                 : vil.unrest >= 65 ? '🤫 Whispers of plotting…'
                 : vil.unrest >= 45 ? '💬 Open complaints against the king.'
                 : vil.unrest >= 25 ? '💬 Grumbling spreads.'
-                : 'The village is calm.') + '</p>' : '') +
+                : 'The village is calm.') +
+               unrestCausesHtml(state) + '</p>' : '') +
         '<p style="margin:5px 0 2px">' + esc(k.moodReason) + '</p>' +
         '<p style="margin-top:7px"><b>Current decree:</b> ' +
         (k.decree ? k.decree.icon + ' ' + esc(k.decree.label) +
           '<br><span class="dim">Why: ' + esc(k.decree.why) + '</span>'
           : 'none yet — he is taking stock.') + '</p>' +
+        planHtml(state) +
         '<p class="dim">Ruling since Day ' + k.rulingSinceDay + ' · ' +
         k.decisions + ' decrees issued · shrine visits: ' + k.shrineVisits +
         ' · prayers: ' + (pr ? pr.resolved : 0) +
@@ -638,6 +640,45 @@
     box.classList.remove('hidden');
   }
 
+  function unrestCausesHtml(state) {
+    var causes = state.unrestCauses || [];
+    var top = causes.filter(function (c) { return Math.abs(c.value) >= 2; })
+      .slice(0, 4);
+    if (!top.length) return '';
+    return '<br><span class="dim">Why: ' + top.map(function (c) {
+      return esc(c.label) + ' ' + (c.value > 0 ? '+' : '') +
+        Math.round(c.value);
+    }).join(' · ') + '</span>';
+  }
+  function planHtml(state) {
+    var k = state.king;
+    if (SC.king.computePlan && (!k.plan || !k.plan.length))
+      SC.king.computePlan(state);
+    var f = k.forecast || {};
+    var plan = (k.plan || []).map(function (st) { return st.label; });
+    var animals = '';
+    if (state.living && state.living.animals) {
+      var counts = {};
+      state.living.animals.forEach(function (a) {
+        if (a.owner === 0) counts[a.kind] = (counts[a.kind] || 0) + 1;
+      });
+      var bits = Object.keys(counts).map(function (kind) {
+        return counts[kind] + ' ' + kind + (counts[kind] > 1 ? 's' : '');
+      });
+      if (bits.length) animals = '<br><span class="dim">🐾 Village animals: ' +
+        bits.join(', ') + '.</span>';
+    }
+    var wagons = state.diplomacy ? state.diplomacy.parties.filter(
+      function (pt) { return pt.kind === 'caravan'; }).length : 0;
+    return '<p style="margin:5px 0 2px"><b>🧭 The king\'s plan:</b> ' +
+      (plan.length ? esc(plan.join(' → ')) : 'watch and grow') +
+      '<br><span class="dim">Forecast: food for ~' +
+      (f.foodDays !== undefined ? f.foodDays.toFixed(1) : '?') +
+      ' days · housing headroom ' + (f.headroom !== undefined ? f.headroom : '?') +
+      ' · threat ' + Math.round((f.threat || 0) * 100) + '%' +
+      (wagons ? ' · 🐴 ' + wagons + ' merchant wagon(s) on the road' : '') +
+      '</span>' + animals + '</p>';
+  }
   function defenceHtml(state) {
     if (!SC.walls) return '';
     var inf = SC.walls.info(state, 0);
@@ -692,7 +733,8 @@
   }
   function buildingsHtml(state) {
     var cap = SC.king.caps(state);
-    var types = ['house', 'farm', 'watchtower'].concat(SC.CFG.NEW_BUILDINGS);
+    var types = ['house', 'farm', 'watchtower'].concat(SC.CFG.NEW_BUILDINGS,
+      ['quarry', 'mine', 'dock']);
     var rows = types.map(function (type) {
       var def = SC.CFG.BUILDINGS[type];
       var done = SC.buildings.count(state, 0, type, true);
@@ -806,7 +848,7 @@
   function renderStart(info) {
     var box = $('start-screen');
     var html = '<div class="start-title">SHRINE &amp; CROWN</div>' +
-      '<div class="start-sub">Stage 6 · v1.4 Walls — the complete game<br>' +
+      '<div class="start-sub">Stage 6 · v1.5 Living World — the complete game<br>' +
       'You are the god. You watch — you do not command.</div>' +
       '<div class="start-loop">👑 A king rules a small village by his ' +
       'own traits. 🙏 When he prays at your shrine, you may counsel ' +

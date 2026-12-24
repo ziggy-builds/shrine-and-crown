@@ -8,7 +8,7 @@ const path = require('path');
 
 globalThis.window = undefined;
 for (const m of ['config.js', 'rng.js', 'mapgen.js', 'king.js', 'research.js',
-                 'people.js', 'prayer.js', 'events.js', 'rivals.js', 'walls.js',
+                 'people.js', 'prayer.js', 'events.js', 'rivals.js', 'walls.js', 'living.js',
                  'economy.js', 'ai.js', 'save.js', 'sound.js']) {
   vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'src', m), 'utf8'),
                       { filename: m });
@@ -48,9 +48,9 @@ function addAt(s, type, idx) {
 }
 
 console.log('— catalogue —');
-ok(SC.VERSION === 'SHRINE & CROWN — Stage 6 · v1.4 Walls',
-   'version marker v1.4 Walls', SC.VERSION);
-ok(NEW.length === 8, 'eight new buildings');
+ok(SC.VERSION === 'SHRINE & CROWN — Stage 6 · v1.5 Living World',
+   'version marker v1.5 Living World', SC.VERSION);
+ok(NEW.length === 9, 'nine new buildings (v1.2 eight + stables)');
 for (const t of NEW) {
   const d = CFG.BUILDINGS[t];
   ok(d && d.cost && d.cap >= 1 && d.cap <= 2 && d.w >= 2 && d.effect &&
@@ -318,11 +318,11 @@ console.log('— sprites: base-pad audit + bundle —');
        t + '.png present (' + buf.length + ' B)');
   }
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  ok(html.includes('v1.4 Walls'), 'bundle carries v1.4 marker');
+  ok(html.includes('v1.5 Living World'), 'bundle carries v1.4 marker');
   // v1.4: budget raised to ~1.5MB for the wall sprites + walls.js
   // (wall PNGs palette-quantized to ~23KB total to stay inside it).
-  ok(html.length <= 1.5 * 1024 * 1024,
-     'bundle ≤ ~1.5MB (' + (html.length / 1048576).toFixed(2) + ' MiB)');
+  ok(html.length <= 1.65 * 1024 * 1024,
+     'bundle ≤ ~1.65MB (' + (html.length / 1048576).toFixed(2) + ' MiB)');
 }
 
 console.log('— balance: 10 seeds × 25 days, sensible counsel —');

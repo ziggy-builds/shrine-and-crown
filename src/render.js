@@ -19,6 +19,7 @@
     townhall: 5.4, house: 3.55, house2: 3.55, shrine: 3.8, farm: 6.4,
     watchtower: 2.6, granary: 3.5, sawmill: 5.2, smithy: 3.2,
     market: 5.4, tavern: 5.2, barracks: 5.2, well: 2.2, library: 3.6,
+    stables: 5.6, mine: 4.9, quarry: 4.9, dock: 3.9, wagon: 3.5,
     tree: 2.35, tree2: 2.2, pine: 2.0,
     rock: 2.2, iron: 2.2, gold: 2.2,
     // v1.4 wall segments: one tile of footprint each; horizontal
@@ -111,6 +112,9 @@
         return { sheet: 'char', anim: t.res === 'wood' ? 'chop'
                : t.res === 'food' ? 'harvest' : 'mine' };
       if (t.type === 'farm') return { sheet: 'char', anim: 'harvest' };
+      if (t.type === 'hunt') return { sheet: 'char', anim: 'fight' };
+      if (t.type === 'fish') return { sheet: 'char', anim: 'harvest' };
+      if (t.type === 'mine') return { sheet: 'char', anim: 'mine' };
       if (t.type === 'build' || t.type === 'wall')
         return { sheet: 'char', anim: 'build' };
       if (t.type === 'guard') return { sheet: 'militia', anim: 'guard' };
@@ -335,6 +339,42 @@
     return cv;
   }
   var animClock = 0, lastSimTime = null, lastNowMs = null;
+  var ANIMAL_ROW = { deer: 0, boar: 1, rabbit: 2, wolf: 3, horse: 4,
+                     cow: 5, sheep: 6, chicken: 7 };
+  var ANIMAL_SIZE = { deer: 1.55, boar: 1.15, rabbit: 0.78, wolf: 1.25,
+                      horse: 1.7, cow: 1.6, sheep: 1.05, chicken: 0.72 };
+  function drawAnimal(ctx, a, tilePx, sx, sy) {
+    var img = images.animals;
+    var cx = sx(a.x), groundY = sy(a.y + 4);
+    var size = (ANIMAL_SIZE[a.kind] || 1) * tilePx * drawScale;
+    ctx.save();
+    ctx.fillStyle = 'rgba(30,40,20,0.34)';
+    ctx.beginPath();
+    ctx.ellipse(cx, groundY - size * 0.035, size * 0.42,
+                size * 0.13, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    if (!img || !img.naturalWidth) {
+      ctx.font = Math.round(size * 0.8) + 'px system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.fillText({ deer: '🦌', boar: '🐗', rabbit: '🐇', wolf: '🐺',
+                     horse: '🐴', cow: '🐄', sheep: '🐑',
+                     chicken: '🐔' }[a.kind] || '🐾', cx, groundY);
+      return;
+    }
+    var fw = img.naturalWidth / 4, fh = img.naturalHeight / 8;
+    var col = a.moving ? (Math.floor(animClock * 7 + a.phase * 4) % 2)
+            : a.state === 'graze' ? 2 : 3;
+    var row = ANIMAL_ROW[a.kind] || 0;
+    var dw = size * 1.333, dh = size;
+    ctx.save();
+    if ((a.facing || 1) < 0) {
+      ctx.translate(cx, 0); ctx.scale(-1, 1); ctx.translate(-cx, 0);
+    }
+    ctx.drawImage(img, col * fw, row * fh, fw, fh,
+                  cx - dw / 2, groundY - dh * 0.94, dw, dh);
+    ctx.restore();
+  }
   function render(ctx, view, state, cam, selected, nowMs) {
     // Animation clock: follows sim time (pause freezes frames) but is
     // capped at 1.7x real time so 4x speed doesn't strobe.
@@ -485,6 +525,44 @@
         Object.keys(layout.street).forEach(function (k) {
           var p2 = k.split(','); drawStreetTile(+p2[0], +p2[1], false);
         });
+        // v1.5 layout v2: narrower side lanes (inset dirt), garden
+        // plots behind the houses with fence posts, plaza paving.
+        if (layout.lane) Object.keys(layout.lane).forEach(function (k) {
+          var p2 = k.split(','), lx = +p2[0], ly = +p2[1];
+          if (lx < x0 || lx > x1 || ly < y0 || ly > y1) return;
+          var li = ly * m.w + lx;
+          if (!state.explored[li] || m.terrain[li] === T.WATER ||
+              layout.street[k] || layout.plaza[k]) return;
+          ctx.fillStyle = 'rgba(189,156,95,0.45)';
+          ctx.fillRect(sx(lx * TILE) + tilePx * 0.16,
+                       sy(ly * TILE) + tilePx * 0.16,
+                       tilePx * 0.68, tilePx * 0.68);
+        });
+        if (layout.garden) Object.keys(layout.garden).forEach(function (k) {
+          var p2 = k.split(','), gx2 = +p2[0], gy2 = +p2[1];
+          if (gx2 < x0 || gx2 > x1 || gy2 < y0 || gy2 > y1) return;
+          var gi = gy2 * m.w + gx2;
+          if (!state.explored[gi] || m.terrain[gi] === T.WATER ||
+              m.node[gi] !== N.NONE || state.blocked[gi] ||
+              layout.street[k] || layout.plaza[k] ||
+              (layout.lane && layout.lane[k])) return;
+          ctx.fillStyle = 'rgba(94,143,62,0.55)';
+          ctx.fillRect(sx(gx2 * TILE) + tilePx * 0.08,
+                       sy(gy2 * TILE) + tilePx * 0.08,
+                       tilePx * 0.84, tilePx * 0.84);
+          ctx.fillStyle = 'rgba(70,110,45,0.8)';
+          for (var gr = 0; gr < 3; gr++)
+            ctx.fillRect(sx(gx2 * TILE) + tilePx * (0.18 + gr * 0.3),
+                         sy(gy2 * TILE) + tilePx * 0.18,
+                         Math.max(1.5, tilePx * 0.07), tilePx * 0.64);
+          ctx.fillStyle = 'rgba(120,84,44,0.9)';
+          [[0.06,0.06],[0.9,0.06],[0.06,0.9],[0.9,0.9]].forEach(function (c2) {
+            ctx.fillRect(sx(gx2 * TILE) + tilePx * c2[0],
+                         sy(gy2 * TILE) + tilePx * c2[1],
+                         Math.max(1.5, tilePx * 0.08),
+                         Math.max(1.5, tilePx * 0.08));
+          });
+        });
         // Door paths: worn dirt from each front door, two tiles south.
         SC.buildings.list(state, vi).forEach(function (b) {
           if (b.type === 'farm') return;
@@ -542,12 +620,35 @@
       });
     });
     if (state.diplomacy) state.diplomacy.parties.forEach(function (party) {
+      if (party.kind === 'caravan' && images.wagon &&
+          images.wagon.naturalWidth) {
+        var wi = Math.floor(party.y / TILE) * m.w +
+          Math.floor(party.x / TILE);
+        if (state.explored[wi] || party.phase === 'battling') {
+          drawables.push({ kind: 'wagon', party: party,
+                           baseY: party.y + 10 });
+          if (party.guards && party.units[1])
+            drawables.push({ kind: 'person', p: party.units[1],
+                             baseY: party.units[1].y + 6, party: party });
+          return;
+        }
+      }
       party.units.forEach(function (u) {
         var ui = Math.floor(u.y / TILE) * m.w + Math.floor(u.x / TILE);
         if (!state.explored[ui] && party.phase !== 'battling') return;
         drawables.push({ kind: 'person', p: u, baseY: u.y + 6, party: party });
       });
     });
+    // v1.5 animals (LOD: skipped at very low zoom).
+    if (state.living && state.living.animals && tilePx >= 9) {
+      state.living.animals.forEach(function (a) {
+        var ax = Math.floor(a.x / TILE), ay = Math.floor(a.y / TILE);
+        if (ax < x0 - 2 || ax > x1 + 2 || ay < y0 - 2 || ay > y1 + 2)
+          return;
+        if (!state.explored[ay * m.w + ax]) return;
+        drawables.push({ kind: 'animal', a: a, baseY: a.y + 4 });
+      });
+    }
     // v1.4 wall segments, painter-sorted with everything else:
     // people behind the wall are occluded, in front drawn over.
     if (SC.walls && state.walls) {
@@ -673,6 +774,37 @@
             ctx.fillRect(wcx - tilePx * 0.4 + 1, wbase + 4,
                          (tilePx * 0.8 - 2) * 0.6, 4);
           }
+        }
+      } else if (d.kind === 'animal') {
+        drawAnimal(ctx, d.a, tilePx, sx, sy);
+      } else if (d.kind === 'wagon') {
+        var wp = d.party;
+        var wx2 = sx(wp.x), wy2 = sy(wp.y + 10);
+        shadow(ctx, wx2, wy2 - tilePx * 0.08, tilePx * 1.45);
+        ctx.save();
+        if ((wp.facing || 1) < 0) {
+          ctx.translate(wx2, 0); ctx.scale(-1, 1); ctx.translate(-wx2, 0);
+        }
+        drawSprite(ctx, 'wagon', wx2, wy2, tilePx);
+        ctx.restore();
+        // Origin banner pennant + cargo label.
+        ctx.fillStyle = wp.color || '#ffd34d';
+        ctx.beginPath();
+        ctx.moveTo(wx2 - tilePx * 0.55, wy2 - tilePx * 2.05);
+        ctx.lineTo(wx2 - tilePx * 0.12, wy2 - tilePx * 1.92);
+        ctx.lineTo(wx2 - tilePx * 0.55, wy2 - tilePx * 1.78);
+        ctx.closePath(); ctx.fill();
+        if (tilePx >= 17 && wp.cargo) {
+          ctx.font = 'bold ' + Math.round(tilePx * 0.42) +
+            'px system-ui, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+          ctx.fillStyle = 'rgba(0,0,0,0.55)';
+          var label = '🐴 ' + wp.cargo.amt + ' ' + wp.cargo.res;
+          var tw = ctx.measureText(label).width;
+          ctx.fillRect(wx2 - tw / 2 - 4, wy2 - tilePx * 2.62, tw + 8,
+                       tilePx * 0.58);
+          ctx.fillStyle = '#ffe9b0';
+          ctx.fillText(label, wx2, wy2 - tilePx * 2.06);
         }
       } else if (d.kind === 'grave') {
         var gx = sx((d.g.x + 0.5) * TILE), gy = sy((d.g.y + 0.85) * TILE);

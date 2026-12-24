@@ -168,7 +168,12 @@
     raise_palisade:  { label: 'Raise the palisade', icon: '🪵', goal: 'defend', wall: 'build' },
     upgrade_walls:   { label: 'Upgrade to stone walls', icon: '🏰', goal: 'defend', wall: 'upgrade' },
     extend_walls:    { label: 'Extend the walls', icon: '🛡️', goal: 'defend', wall: 'extend' },
-    repair_walls:    { label: 'Repair the walls', icon: '🔨', goal: 'defend', wall: 'repair' }
+    repair_walls:    { label: 'Repair the walls', icon: '🔨', goal: 'defend', wall: 'repair' },
+    // v1.5 living world.
+    build_stables:   { label: 'Build stables', icon: '🐴', goal: 'grow', build: 'stables' },
+    build_quarry:    { label: 'Build a quarry', icon: '🪨', goal: 'defend', build: 'quarry' },
+    build_mine:      { label: 'Build a mine', icon: '⛏️', goal: 'grow', build: 'mine' },
+    build_dock:      { label: 'Build a fishing dock', icon: '🎣', goal: 'content', build: 'dock' }
   };
   // v1.4: how each trait feels about wall decrees (applied in
   // computeMods alongside the per-trait decree weights above).
@@ -205,6 +210,16 @@
       });
       if (m.decree) Object.keys(m.decree).forEach(function (d) {
         mods.decreeWeights[d] *= m.decree[d];
+      });
+      var LIVING_W = { greedy:{build_mine:1.9,build_stables:1.3}, warlike:{build_stables:1.7,build_mine:1.3},
+        paranoid:{build_quarry:1.4}, ambitious:{build_mine:1.7,build_stables:1.5,build_quarry:1.4},
+        industrious:{build_quarry:1.8,build_mine:1.8,build_stables:1.5,build_dock:1.4},
+        lazy:{build_quarry:0.45,build_mine:0.45,build_stables:0.5,build_dock:0.8},
+        kind:{build_dock:1.5,build_stables:1.3}, generous:{build_dock:1.4},
+        cautious:{build_quarry:1.3,build_dock:1.2}, cruel:{build_mine:1.5,build_quarry:1.4},
+        pious:{build_dock:1.1}, stubborn:{build_quarry:1.2} }[id];
+      if (LIVING_W) Object.keys(LIVING_W).forEach(function (d) {
+        mods.decreeWeights[d] *= LIVING_W[d];
       });
       if (WALL_TRAIT_W[id]) ['raise_palisade', 'upgrade_walls',
         'extend_walls', 'repair_walls'].forEach(function (d) {
@@ -396,6 +411,9 @@
     SC.CFG.NEW_BUILDINGS.forEach(function (t) {
       out[t] = SC.CFG.BUILDINGS[t].cap;
     });
+    out.quarry = SC.CFG.BUILDINGS.quarry.cap;
+    out.mine = SC.CFG.BUILDINGS.mine.cap;
+    out.dock = SC.CFG.BUILDINGS.dock.cap;
     return out;
   }
   // Prerequisites for the v1.2 buildings (player village).
@@ -403,7 +421,86 @@
     if (type === 'smithy') return !!(state.discovered && state.discovered.iron);
     if (type === 'library')
       return SC.economy.population(state) >= 8;
+    if (type === 'quarry') return !!depositSiteCached(state, 'stone');
+    if (type === 'mine')
+      return !!(depositSiteCached(state, 'iron') ||
+                depositSiteCached(state, 'gold'));
+    if (type === 'dock')
+      return !!(SC.living && SC.living.nearestShore(state,
+        state.map.start, 60));
     return true;
+  }
+  // Deposit scans are cached per day (exploration changes slowly).
+  function depositSiteCached(state, res) {
+    if (!SC.living) return null;
+    if (SC.living.hasMine(state, 0, res) ||
+        SC.living.mineUnderConstruction(state, 0, res)) return null;
+    var cache = state._depositCache || (state._depositCache = {});
+    var key = res + ':' + state.day + ':' +
+      Math.floor((state.exploredCount || 0) / 400);
+    if (!(key in cache)) {
+      // Keep only the latest entry per resource.
+      Object.keys(cache).forEach(function (k) {
+        if (k.indexOf(res + ':') === 0) delete cache[k];
+      });
+      cache[key] = SC.living.depositSite(state, 0, res);
+    }
+    return cache[key];
+  }
+  // v1.5 AI: forecast + multi-step project plan. The king looks
+  // ahead — houses before the pop crunch, granary before winter,
+  // quarry before smithy before stone walls, walls before war —
+  // and the plan boosts those decrees in chooseDecree. The plan is
+  // plain data shown in the King panel: "Plan: quarry → smithy → …"
+  function forecast(state) {
+    var pop = SC.economy.population(state);
+    var housing = SC.economy.housingCap(state);
+    var foodDays = state.stock.food /
+      Math.max(1, pop * SC.CFG.EAT_PER_PERSON_DAY);
+    var season = state.season || 'Spring';
+    var threat = SC.walls ? SC.walls.threatLevel(state, 0)
+      : (state.diplomacy ? state.diplomacy.threatLevel : 0);
+    return { pop: pop, housing: housing, headroom: housing - pop,
+             foodDays: foodDays, season: season, threat: threat,
+             winterSoon: season === 'Autumn' || season === 'Winter',
+             raidMemory: !!(state.village && state.village.trauma > 8) };
+  }
+  function computePlan(state) {
+    var f = forecast(state), steps = [];
+    var has = function (t) { return countType(state, t) > 0; };
+    var done = function (t) { return countType(state, t, true) > 0; };
+    if (f.headroom <= 4 && countType(state, 'house') < caps(state).house)
+      steps.push({ decree: 'build_house', label: 'houses before the crunch' });
+    if (f.foodDays < 3.2 && countType(state, 'farm') < Math.ceil(f.pop / 7))
+      steps.push({ decree: 'build_farm', label: 'a farm before hunger' });
+    if (f.winterSoon && !has('granary'))
+      steps.push({ decree: 'build_granary', label: 'granary before winter' });
+    if (!SC.living || !SC.living.hasMine(state, 0, 'stone')) {
+      if (depositSiteCached(state, 'stone'))
+        steps.push({ decree: 'build_quarry', label: 'quarry on the stone' });
+    }
+    if ((state.discovered.iron || state.discovered.gold) &&
+        SC.living && !SC.living.hasMine(state, 0, 'iron') &&
+        !SC.living.hasMine(state, 0, 'gold') &&
+        (depositSiteCached(state, 'iron') || depositSiteCached(state, 'gold')))
+      steps.push({ decree: 'build_mine', label: 'mine on the seam' });
+    if (state.discovered.iron && !has('smithy'))
+      steps.push({ decree: 'build_smithy', label: 'smithy for spears' });
+    if ((f.threat > 0.35 || f.raidMemory) && SC.walls &&
+        SC.walls.info(state, 0).tier === 0)
+      steps.push({ decree: 'raise_palisade', label: 'walls before war' });
+    if (SC.walls && SC.walls.canUpgrade(state, 0))
+      steps.push({ decree: 'upgrade_walls', label: 'stone walls' });
+    if (f.pop >= 9 && !has('stables'))
+      steps.push({ decree: 'build_stables', label: 'stables and horses' });
+    if (f.pop >= 8 && !has('market') &&
+        (state.rivals || []).some(function (r) { return r.discovered; }))
+      steps.push({ decree: 'build_market', label: 'market for caravans' });
+    if (f.foodDays < 2.6)
+      steps.push({ decree: 'stockpile_food', label: 'fill the stores' });
+    state.king.plan = steps.slice(0, 4);
+    state.king.forecast = f;
+    return state.king.plan;
   }
   // Stock targets scale with population (Stage 4 growth): a village of
   // 18 needs deeper stores than a village of 6.
@@ -453,7 +550,7 @@
     var avgHappy = state.village ? state.village.avgHappiness : 65;
     var resp = responsiveness(k);
     // Farms: first farm is near-mandatory; growing villages need more.
-    var farmsWanted = Math.max(1, Math.ceil(pop / 8));
+    var farmsWanted = Math.max(1, Math.ceil(pop / 6.5)); // v1.5 faster pop
     need.build_farm = farms >= cap.farm ? 0
       : farms === 0 ? 4.4
       : farms < farmsWanted ? clamp(1.7 - foodFrac, 0.5, 1.7)
@@ -492,9 +589,11 @@
     else if (sinceRest < 100) need.rest *= 0.5;
     // Stage 5: iron/gold only once scouted; militia when neighbours
     // threaten (or the king's nature demands spears regardless).
-    need.mine_iron = state.discovered.iron
+    need.mine_iron = state.discovered.iron && SC.living &&
+        SC.living.hasMine(state, 0, 'iron')
       ? clamp(1.25 - stockFrac(state, 'iron') * 1.1, 0.04, 1.3) : 0;
-    need.mine_gold = state.discovered.gold
+    need.mine_gold = state.discovered.gold && SC.living &&
+        SC.living.hasMine(state, 0, 'gold')
       ? clamp(1.2 - stockFrac(state, 'gold') * 1.1, 0.04, 1.25) : 0;
     var threat = state.diplomacy ? state.diplomacy.threatLevel : 0;
     var militia = state.peasants.filter(function (p) { return p.militia; }).length;
@@ -515,12 +614,12 @@
     if (SC.research && SC.research.available(state, 0).length) {
       // v1.4: walls compete for decrees; study holds its own once
       // the village is established, especially with no art known.
-      need.research = state.day < 2 ? 0.22 : state.day < 5 ? 0.58 : 1.12;
+      need.research = state.day < 2 ? 0.22 : state.day < 5 ? 0.66 : 1.38;
       var rsNow = SC.research.researchOf(state, 0);
       if (state.day > 6 && rsNow.known.length === 0 && !rsNow.current)
         need.research += 0.45;
       if (rsNow.current && rsNow.progress > 0) {
-        need.research += 0.85; studyActive = true;
+        need.research += 1.1; studyActive = true;
       }
       if (rsNow.nudge) need.research += 0.30;
       if (s.food < 45 || unrest > 55) need.research *= 0.25;
@@ -566,7 +665,7 @@
       // next one less urgent than research/rest/essentials.
       var ownedNew = 0;
       SC.CFG.NEW_BUILDINGS.forEach(function (t2) { ownedNew += countType(state, t2); });
-      n *= 1 / (1 + ownedNew * 0.16);
+      n *= 1.3 / (1 + ownedNew * 0.08);
       if (studyActive) n *= 0.7; // he finishes the study first
       // v1.4: walls/research compete for decrees; civic ambition
       // holds its own in an established village.
@@ -616,11 +715,42 @@
           need.extend_walls = 0.95 + wThreat * 0.5;
       }
     }
+    // v1.5: stables/quarry/mine/dock needs.
+    need.build_stables = 0; need.build_quarry = 0;
+    need.build_mine = 0; need.build_dock = 0;
+    var plan = computePlan(state);
+    if (countType(state, 'stables') < cap.stables)
+      need.build_stables = pop >= 9 ? 0.72 + threat * 0.4 : 0.08;
+    if (SC.living && !SC.living.hasMine(state, 0, 'stone') &&
+        !SC.living.mineUnderConstruction(state, 0, 'stone') &&
+        depositSiteCached(state, 'stone'))
+      need.build_quarry = clamp(1.5 - stockFrac(state, 'stone'), 0.55, 1.9) +
+        (state.day < 3 ? -0.25 : 0.25);
+    if (SC.living && (state.discovered.iron || state.discovered.gold) &&
+        !SC.living.hasMine(state, 0, 'iron') &&
+        !SC.living.hasMine(state, 0, 'gold') &&
+        (depositSiteCached(state, 'iron') || depositSiteCached(state, 'gold')))
+      need.build_mine = 1.05 + threat * 0.4;
+    if (countType(state, 'dock') < cap.dock && buildingAvailable(state, 'dock'))
+      need.build_dock = pop >= 8 ? 0.42 + (foodFrac < 0.7 ? 0.35 : 0) : 0.06;
+    if (s.food < 40) {
+      need.build_stables *= 0.35; need.build_quarry *= 0.6;
+      need.build_mine *= 0.5;
+    }
+    // Plan steps pull their decrees forward (earlier = stronger).
+    plan.forEach(function (step, i) {
+      if (need[step.decree] !== undefined)
+        need[step.decree] = Math.max(need[step.decree],
+          (1.55 - i * 0.28) * (step.decree === 'build_house' ||
+            step.decree === 'build_quarry' ? 1.25 : 1));
+    });
     if (underConstruction) { // one site at a time; gather meanwhile
       need.build_farm *= 0.15; need.build_house *= 0.15; need.fortify *= 0.3;
       SC.CFG.NEW_BUILDINGS.forEach(function (type) {
         need['build_' + type] *= 0.15;
       });
+      need.build_quarry *= 0.15; need.build_mine *= 0.15;
+      need.build_dock *= 0.15;
     }
 
     var best = null;
@@ -720,7 +850,11 @@
       })(),
       upgrade_walls: 'stone does not burn and gates of stone shrug off raids — the palisade must become a wall',
       extend_walls: 'the village has outgrown its ring — a larger wall must enclose the whole core',
-      repair_walls: 'a breached or battered wall is an invitation — builders must make it whole'
+      repair_walls: 'a breached or battered wall is an invitation — builders must make it whole',
+      build_stables: 'horses mean faster scouts, richer wagons and cavalry',
+      build_quarry: 'stone cannot be scratched from bare rock — a quarry must be built over the deposit',
+      build_mine: 'the seam is worthless until a mine stands over it',
+      build_dock: 'a dock turns the lake into a larder'
     }[choice.id];
     var driver = drivingTrait(k, choice.id);
     return needWhy + (driver ? ' — ' + TRAIT_WHY[driver] + '.' : '.');
@@ -802,6 +936,8 @@
     buildingAvailable: buildingAvailable,
     chooseDecree: chooseDecree, issueDecree: issueDecree, setTraits: setTraits,
     tickBrain: tickBrain, updateMood: updateMood, tickFaith: tickFaith,
-    stockTarget: stockTarget, responsiveness: responsiveness
+    stockTarget: stockTarget, responsiveness: responsiveness,
+    computePlan: computePlan, forecast: forecast,
+    depositSiteCached: depositSiteCached
   };
 })();

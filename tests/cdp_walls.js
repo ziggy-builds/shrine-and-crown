@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* v1.4 Walls verification: phone walled village (default zoom +
+/* v1.5 Living World verification: phone walled village (default zoom +
    ring view), raid besieging the gate, breach rubble, rival
    walled village, desktop. Zero console errors required. */
 'use strict';

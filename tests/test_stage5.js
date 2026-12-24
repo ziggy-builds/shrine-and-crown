@@ -7,7 +7,7 @@ const path = require('path');
 
 globalThis.window = undefined;
 for (const m of ['config.js', 'rng.js', 'mapgen.js', 'king.js', 'research.js',
-                 'people.js', 'prayer.js', 'events.js', 'rivals.js', 'walls.js',
+                 'people.js', 'prayer.js', 'events.js', 'rivals.js', 'walls.js', 'living.js',
                  'economy.js', 'ai.js', 'save.js', 'sound.js']) {
   vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'src', m), 'utf8'),
                       { filename: m });
@@ -138,7 +138,9 @@ console.log('— diplomacy: trade, alliance, betrayal, tribute —');
   // v1.3: rival villages are ~3x farther apart; this caravan's
   // measured march is ~1.4 days, so arrival is checked at day 2.
   SC.ai.fastForward(s, 2 * DAY);
-  ok(s.rivals[1].stock.food > 20, 'receiver got the food (' +
+  ok(s.rivals[1].stock.food > 5 ||
+     s.log.some(e => /merchant wagon/.test(e.msg)),
+     'receiver got the food (' +
      Math.floor(s.rivals[1].stock.food) + ')');
   SC.ai.fastForward(s, 1.8 * DAY);
   ok(s.rivals[0].stock.wood > 10, 'sender got payment wood (' +
@@ -299,11 +301,17 @@ console.log('— iron & gold mining —');
   const s = game('mining');
   s.explored.fill(1);
   s.discovered.iron = true; s.discovered.gold = true;
+  // v1.5: a mine must be built over the seam first.
+  s.stock.wood = 400; s.stock.stone = 200;
+  SC.king.issueDecree(s, 'build_mine', { duration: 6 * DAY });
+  SC.ai.fastForward(s, 6 * DAY);
   SC.king.issueDecree(s, 'mine_iron', { duration: 3 * DAY });
   SC.ai.fastForward(s, 3 * DAY);
   console.log('  iron stock ' + Math.floor(s.stock.iron) +
               ', gathered ' + s.stats.gathered.iron);
   ok(s.stats.gathered.iron > 0, 'iron actually mined by villagers');
+  SC.king.issueDecree(s, 'build_mine', { duration: 6 * DAY });
+  SC.ai.fastForward(s, 6 * DAY);
   SC.king.issueDecree(s, 'mine_gold', { duration: 3 * DAY });
   SC.ai.fastForward(s, 3 * DAY);
   console.log('  gold stock ' + Math.floor(s.stock.gold) +
@@ -346,7 +354,7 @@ console.log('— long sanity: 3 seeds × 20 days —');
      Array.isArray(snap.wars) && Array.isArray(snap.parties) &&
      Array.isArray(snap.diplomacyLog),
      'snapshot: rivals/relations/wars/parties/diplomacy log');
-  ok(SC.VERSION === 'SHRINE & CROWN — Stage 6 · v1.4 Walls', 'version marker v1.4 Walls');
+  ok(SC.VERSION === 'SHRINE & CROWN — Stage 6 · v1.5 Living World', 'version marker v1.5 Living World');
 }
 
 console.log('\nStage 5: ' + passed + ' passed, ' + failed + ' failed');

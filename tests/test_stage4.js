@@ -7,7 +7,7 @@ const path = require('path');
 
 globalThis.window = undefined;
 for (const m of ['config.js', 'rng.js', 'mapgen.js', 'king.js', 'research.js',
-                 'people.js', 'prayer.js', 'events.js', 'rivals.js', 'walls.js',
+                 'people.js', 'prayer.js', 'events.js', 'rivals.js', 'walls.js', 'living.js',
                  'economy.js', 'ai.js', 'save.js', 'sound.js']) {
   vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'src', m), 'utf8'),
                       { filename: m });
@@ -126,7 +126,7 @@ console.log('— misery ladder + recovery —');
   s.stock.food = 0;
   s.peasants.forEach(p => { p.happiness = 18; p.loyalty = 12; p.hunger = 0.8; });
   const levelsSeen = [];
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 100; i++) { // v1.5 fair ladder: days of warning
     s.stock.food = 0; // famine held open
     SC.ai.fastForward(s, 5);
     if (!levelsSeen.includes(s.village.unrestLevel)) {

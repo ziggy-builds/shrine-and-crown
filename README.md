@@ -1,4 +1,4 @@
-# SHRINE & CROWN — Stage 6 · v1.4 Walls (complete)
+# SHRINE & CROWN — Stage 6 · v1.5 Living World (complete)
 
 A 2D top-down god simulation for the web browser. You are the god. You
 watch over a small civilization — **you never control anyone directly.**
@@ -12,7 +12,7 @@ rebellion, and rival villages with trade, alliances and war.
 
 ## Play it
 
-Open `index.html` (or `~/workspace/Shrine-and-Crown-v1.4.html`) in
+Open `index.html` (or `~/workspace/Shrine-and-Crown-v1.5.html`) in
 any browser — phone or desktop. It is one self-contained file: no
 server, no CDN, no dependencies, works from `file://`.
 
@@ -173,6 +173,33 @@ starts that specific world directly.
   Forced raids (6 seeds each): no walls + 2 militia → avg loot 114,
   4 deaths; palisade + 2 militia → loot 0, 0 deaths (all sieges
   held); palisade, no militia → loot 21, 1 breach.
+- **Living world (v1.5).** Events come in three tiers: **minor**
+  everyday moments (lost sheep, a bard, a stray dog, a wedding
+  feast — roughly daily), **major** troubles and blessings
+  (drought, flood, wolf pack, market fair, pilgrims, mine
+  cave-in — every 2–3 days), and rare **mega** events (Great
+  Plague, Earthquake, Comet Omen, Warlord Horde, Royal Envoy,
+  Golden Age, Long Winter, Great Flood — at most one at a time,
+  never before day 6) that send the king to pray. Rivals are hit
+  too, as rumours. Population grows noticeably faster (births,
+  travelers, maturation) and unrest is rebalanced: sensible rule
+  sees occasional grumbling with named causes in the King tab,
+  rebellion needs sustained misery. Trade arrives as a visible
+  **merchant wagon** (horse, driver, loaded goods, origin banner)
+  rolling through the gates; unguarded wagons can be waylaid.
+  Towns grow by **layout v2**: main street, side lanes, garden
+  plots, civic plaza, industrial edge. **Deer/rabbits/boar**
+  wander and flee, **hunters** stalk them, **fishermen** work the
+  shore (a **dock** doubles the catch), wolves menace travelers.
+  **Stables** bring horses (faster scouts/wagons, cavalry) and
+  sheep/cows/chickens trickle milk/eggs/wool — raiders may drive
+  them off. **Stone/iron/gold need a quarry/mine built over the
+  deposit** — no more scratching bare rock; seams deplete and
+  cave-ins happen. The king keeps a **project plan + forecast**
+  (King tab: "houses before the crunch → quarry → smithy → stone
+  walls"), peasants keep their trade instead of thrashing, and
+  rivals remember grudges and trade dependence, raiding the
+  weak and breached.
 - **Saga.** The King tab keeps the story so far: reigns, births/deaths,
   wars won/lost, trades, counsel followed/half/ignored/silence,
   influence axes, explored %.
@@ -270,7 +297,12 @@ arts by day 25 (lazy kings may know none; that is who they are).
    building footprints), 288×288 map, A* pathfinding + spatial
    search, RLE-compressed saves, old saves still load
 10. ✅ **v1.4 Walls** — palisade→stone ring, street gates, sieges,
-    breaches, repairs, extensions, rival walls ← this build
+    breaches, repairs, extensions, rival walls
+11. ✅ **v1.5 Living World** — tiered events (minor/major/mega),
+    faster population + rebalanced unrest, visible merchant
+    wagons, town-layout v2 (lanes/gardens/districts), hunting/
+    fishing/stables/animals, mines built over deposits, king
+    project plan + forecast, rival memory ← this build
 
 ## Project layout
 
@@ -294,6 +326,7 @@ shrine-and-crown/
     events.js    random events, seasons, event counsel + effects
     rivals.js    rival villages, diplomacy, caravans, raids, war, militia, sieges
     walls.js     v1.4 ring geometry, projects, damage/breach, rival walls
+    living.js    v1.5 wild/livestock animals, hunting/fishing, mine sites
     economy.js   game state, stockpiles, buildings, eating, day cycle, log
     ai.js        decree execution, peasant task AI, king movement, fog, A*
     save.js      versioned save schema, slots/autosave, export/import
@@ -316,6 +349,9 @@ shrine-and-crown/
     test_scale.js   288 map, proportions, perf bounds, old-save fixture
     test_walls.js   ring geometry, pathing, siege/breach/repair, rivals
     balance_walls.js 10 seeds x 25 days + forced raid comparison
+    test_living.js v1.5 events/pop/unrest/wagons/layout/animals/mines/plan
+    balance_living.js 10x25 sensible/silence/cruel vs v1.4
+    cdp_living.js  wagon/village/hunter/mine/mega/layout screenshots
     cdp_walls.js    walled village / gate raid / rival screenshots
     cdp_scale.js    default/grown/region/world screenshots + fps
     cdp_buildings.js  grown-village + King-panel screenshots
@@ -333,7 +369,7 @@ Android file viewer.
 ## Rebuild & verify
 
 ```bash
-python3 build.py   # also writes ~/workspace/Shrine-and-Crown-v1.4.html
+python3 build.py   # also writes ~/workspace/Shrine-and-Crown-v1.5.html
 node tests/test_stage1.js   # 44 checks
 node tests/test_stage2.js   # 21 checks
 node tests/test_stage3.js   # 29 checks

@@ -7,7 +7,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.join(__dirname, '..');
 for (const m of ['config.js', 'rng.js', 'mapgen.js', 'king.js',
                  'research.js', 'people.js', 'prayer.js', 'events.js',
-                 'rivals.js', 'walls.js', 'economy.js', 'ai.js',
+                 'rivals.js', 'walls.js', 'living.js', 'economy.js', 'ai.js',
                  'save.js', 'render.js'])
   vm.runInThisContext(fs.readFileSync(path.join(ROOT, 'src', m), 'utf8'),
                       { filename: m });

@@ -5,9 +5,14 @@
    refuse work, leave, and — if unrest stays at boiling point — march on
    the town hall and depose the king. Succession (rebellion or the king's
    death) crowns a new ruler with new traits; the chronicle remembers.
-   Pure logic: browser + Node. Loaded after king.js, before prayer.js;
-   movement/task execution lives in ai.js, which asks this module who
-   is able and willing to work. */
+   v1.5: faster family growth (adult at 12, quicker pairing/births,
+   hopeful immigration when roofs+food allow) and a causes-based unrest
+   model — state.unrestCauses = [{label, value}] explains the number,
+   so a content village still grumbles a little (10-35 after shocks)
+   instead of sitting pinned at 0, while cruel/neglectful rule can
+   still boil over. Pure logic: browser + Node. Loaded after king.js,
+   before prayer.js; movement/task execution lives in ai.js, which
+   asks this module who is able and willing to work. */
 (function () {
   'use strict';
   var root = (typeof window !== 'undefined' ? window : globalThis);
@@ -18,6 +23,15 @@
   function log(state, msg, kind) { SC.economy.log(state, msg, kind || 'people'); }
   function hasKing(state, id) { return SC.king.has(state.king, id); }
   function hasTrait(p, id) { return p.personTraits && p.personTraits.indexOf(id) >= 0; }
+  // v1.5 growth tuning lives here so it ships without a config change;
+  // parent may mirror ADULT_AGE=12 / BIRTH_COOLDOWN_DAYS=2.0 into
+  // CFG.PEOPLE (economy mouths + render child-sprite still read CFG).
+  var ADULT_AGE = 12;
+  var BIRTH_COOLDOWN_DAYS = 2.0;
+  var BIRTH_CHECK_SECONDS = 5;
+  function adultAge() {
+    return Math.min(ADULT_AGE, CFG.PEOPLE.ADULT_AGE || ADULT_AGE);
+  }
 
   // ---------- personal traits ----------
   // pace: work/move speed. happy: flat happiness. loyal: flat loyalty.
@@ -85,10 +99,15 @@
       morale: 0,               // decaying village mood modifier (events/feasts)
       loyaltyMod: 0,           // decaying loyalty modifier (crackdowns, feasts)
       trauma: 0,               // decaying safety shock (bandits/fire/disease)
+      eventShock: 0,           // v1.5 slower unrest shock from big events
+      warWeariness: 0,         // v1.5 builds while at war / threatened
       crackdownUntil: 0, feastUntil: 0,
       rebellionT: 0, rebellion: null, // {phase:'marching', t}
-      successions: 0, checkT: 0, pairT: 3, birthT: 5
+      successions: 0, checkT: 0, pairT: 3, birthT: 5,
+      immigrateT: CFG.DAY_SECONDS * 1.1, lastUnrestPrayerAt: -999
     };
+    state.unrestCauses = [];   // v1.5 [{label, value}] for the UI
+    state.warWeariness = 0;
     state.chronicle = [{
       name: state.king.name, traits: state.king.traits.slice(),
       fromDay: 1, toDay: null, end: 'reigning'
@@ -110,7 +129,23 @@
     state.king.health = 92;
     assignHomes(state);
     computeAverages(state);
+    unrestCauses(state);
     return state.village;
+  }
+
+  // Old saves lack the v1.5 village fields; fill defaults in place
+  // (snapshot-friendly plain numbers/arrays only).
+  function ensureVillage(state) {
+    var v = state.village;
+    if (!v) return null;
+    if (v.eventShock === undefined) v.eventShock = 0;
+    if (v.warWeariness === undefined)
+      v.warWeariness = state.warWeariness || 0;
+    if (v.immigrateT === undefined) v.immigrateT = CFG.DAY_SECONDS;
+    if (v.lastUnrestPrayerAt === undefined) v.lastUnrestPrayerAt = -999;
+    if (!state.unrestCauses) state.unrestCauses = v.unrestCauses || [];
+    state.warWeariness = v.warWeariness;
+    return v;
   }
 
   function initPerson(state, p, i) {
@@ -139,8 +174,8 @@
     if (state.king && state.king.id === id) return state.king;
     return state.peasants.filter(function (p) { return p.id === id; })[0] || null;
   }
-  function isAdult(p) { return p.age >= CFG.PEOPLE.ADULT_AGE; }
-  function isChild(p) { return !p.isKing && p.age < CFG.PEOPLE.ADULT_AGE; }
+  function isAdult(p) { return p.age >= adultAge(); }
+  function isChild(p) { return !p.isKing && p.age < adultAge(); }
   function ableToWork(p) {
     return !p.isKing && isAdult(p) && !p.sick && !p.leaving &&
            p.status !== 'refusing' && p.status !== 'marching';
@@ -228,7 +263,18 @@
       (v ? v.trauma : 0) -
       (SC.events && SC.events.hasActive(state, 'bandits') ? 22 : 0) -
       (SC.events && SC.events.hasActive(state, 'disease') ? 8 : 0) -
-      (SC.events && SC.events.hasActive(state, 'fire') ? 12 : 0);
+      (SC.events && SC.events.hasActive(state, 'fire') ? 12 : 0) -
+      // v1.5 tiered events (guarded: hasActive is false for old saves
+      // and for kinds a future build might rename).
+      (SC.events && SC.events.hasActive(state, 'wolf_pack') ? 14 : 0) -
+      (SC.events && SC.events.hasActive(state, 'warlord_horde') ? 26 : 0) -
+      (SC.events && SC.events.hasActive(state, 'great_plague') ? 12 : 0) -
+      (SC.events && SC.events.hasActive(state, 'earthquake') ? 10 : 0) -
+      (SC.events && SC.events.hasActive(state, 'flood') ? 6 : 0) -
+      (SC.events && SC.events.hasActive(state, 'great_flood') ? 9 : 0) -
+      (SC.events && SC.events.hasActive(state, 'comet_omen') ? 4 : 0) +
+      (SC.events && SC.events.hasActive(state, 'golden_age') ? 6 : 0) +
+      (SC.events && SC.events.hasActive(state, 'royal_envoy') ? 4 : 0);
     return clamp(safety, 4, 96);
   }
   function kingNatureHappiness(state, p) {
@@ -330,30 +376,93 @@
     { at: 65, name: 'whispers of plotting' },
     { at: 82, name: 'ultimatum' }
   ];
-  function unrestTarget(state) {
-    var v = state.village;
+  // v1.5 causes-based unrest. Every term is named and published on
+  // state.unrestCauses (and village.unrestCauses) as [{label, value}]
+  // sorted biggest-first, values rounded to 0.1; positive = pushes
+  // unrest up, negative = relief. A content village rests around
+  // 5-15 (everyday grievances + a little crowding/shock), a shock or
+  // a hard season lifts it into the 20s-30s, and sustained misery
+  // under a cruel/neglectful king can still reach the ultimatum.
+  function unrestCauses(state) {
+    var v = ensureVillage(state);
+    if (!v) return [];
     var pop = SC.economy.population(state);
     var housing = SC.economy.housingCap(state);
-    var t = (68 - v.avgHappiness) * 1.4 + (58 - v.avgLoyalty) * 1.1;
-    if (foodDays(state) < 0.45) t += 16;
-    else if (foodDays(state) < 1) t += 7;
-    if (pop > housing) t += Math.min(18, (pop - housing) * 4);
-    t -= SC.buildings.effects(state, 0).unrestEase; // tavern soothes
-    if (state.time < state.celebrateUntil) t -= 10;
-    if (state.time < v.feastUntil) t -= 14;
-    if (state.time < v.crackdownUntil) t -= 18; // fear keeps streets quiet…
-    t -= Math.max(0, v.morale) * 0.5;
-    return clamp(t, 0, 100);
+    var fd = foodDays(state);
+    var fx = SC.buildings.effects(state, 0);
+    var causes = [];
+    function add(label, value) {
+      if (Math.abs(value) >= 0.45)
+        causes.push({ label: label, value: Math.round(value * 10) / 10 });
+    }
+    add('Everyday grievances', 8);
+    add('Unhappiness', Math.min(24, Math.max(0, (72 - v.avgHappiness)) * 0.75));
+    add('Low loyalty', Math.min(18, Math.max(0, (62 - v.avgLoyalty)) * 0.6));
+    add('Food shortage', fd < 0.45 ? 20 : fd < 1 ? 11 : fd < 1.8 ? 5 :
+        fd < 2.6 ? 2 : 0);
+    add('Overcrowding', pop > housing
+      ? Math.min(20, 4 + (pop - housing) * 5)
+      : (housing > 0 && pop >= housing - 1 ? 4
+        : housing > 0 && pop >= housing - 3 ? 2 : 0));
+    var pace = state.king.mods ? state.king.mods.pace : 1;
+    add('Driven hard', pace > 1 ? Math.min(9, (pace - 1) * 36)
+                                 : pace < 0.97 ? -2 : 0);
+    var nature = 0;
+    if (hasKing(state, 'cruel')) nature += 9;
+    if (hasKing(state, 'greedy')) nature += 5;
+    if (hasKing(state, 'warlike')) nature += 3;
+    if (hasKing(state, 'paranoid')) nature += 3;
+    if (hasKing(state, 'stubborn')) nature += 3;
+    if (hasKing(state, 'industrious')) nature += 2;
+    if (hasKing(state, 'kind')) nature -= 6;
+    if (hasKing(state, 'generous')) nature -= 5;
+    if (hasKing(state, 'pious')) nature -= 2;
+    if (hasKing(state, 'lazy')) nature -= 2;
+    add("The king's nature", nature);
+    add('War weariness', clamp(v.warWeariness || 0, 0, 24));
+    add('Recent shocks', Math.min(18, (v.eventShock || 0) +
+        Math.max(0, v.trauma || 0) * 0.32));
+    add('Fear for safety', v.safety < 45 ? (45 - v.safety) * 0.35 : 0);
+    add('Sickness in the village',
+        state.peasants.some(function (p) { return p.sick; }) ? 4 : 0);
+    var relief = 0;
+    relief -= fx.unrestEase || 0;              // tavern soothes
+    if (fx.tavern) relief -= 2;
+    if (fx.well) relief -= Math.min(3, fx.well * 1.5);
+    if (state.time < state.celebrateUntil) relief -= 9;
+    if (state.time < v.feastUntil) relief -= 13;
+    relief -= Math.max(0, v.morale) * 0.3;
+    // Relief is capped: taverns and good spirits soften grievances,
+    // they do not erase them (unrest must not pin at 0).
+    add('Amenities & good spirits', Math.max(-9, relief));
+    if (state.time < v.crackdownUntil)
+      add('Fear of the guard', -16); // quiet streets, cold hearts
+    causes.sort(function (a, b) { return b.value - a.value; });
+    state.unrestCauses = causes;
+    v.unrestCauses = causes;
+    return causes;
+  }
+  function unrestTarget(state) {
+    var total = 0;
+    unrestCauses(state).forEach(function (c) { total += c.value; });
+    return clamp(total, 0, 100);
   }
   function setBanner(state, text, kind, seconds) {
     state.banner = { text: text, kind: kind || 'event',
                      until: state.time + (seconds || 14) };
   }
   function updateUnrest(state, dt) {
-    var v = state.village;
-    if (v.rebellion) return; // the march decides it now
+    var v = ensureVillage(state);
+    if (!v || v.rebellion) return; // the march decides it now
     var target = unrestTarget(state);
-    var rate = target > v.unrest ? 0.34 : 0.55; // per second; fixes bite faster
+    // v1.5 fair ladder: unrest climbs a little slower than it falls,
+    // and slower still near the top, so warnings (25/45/65/82) and a
+    // prayer have time to matter; real fixes still bite fast.
+    // ~18/day climb, ~31/day fall (day = 90s): the ladder gives
+    // days of warning, not seconds.
+    var rate = target > v.unrest ? 0.09 : 0.16;
+    if (target > v.unrest && v.unrest > 82) rate *= 0.35;
+    else if (target > v.unrest && v.unrest > 72) rate *= 0.55;
     v.unrest += clamp(target - v.unrest, -rate * dt * 2.2, rate * dt * 2.2);
     if (v.unrestFloor && state.time < v.unrestFloorUntil)
       v.unrest = Math.max(v.unrest, v.unrestFloor);
@@ -371,16 +480,24 @@
         log(state, msgs[i] + ' (Unrest ' + Math.round(v.unrest) + ')', 'unrest');
         if (i >= 2) setBanner(state, msgs[i], 'unrest', 16);
       }
-      if (level >= 4 && SC.prayer && SC.prayer.requestPrayer)
-        SC.prayer.requestPrayer(state, 'unrest', true);
-      else if (level === 3 && SC.prayer && SC.prayer.requestPrayer)
-        SC.prayer.requestPrayer(state, 'unrest', false);
+      if (level >= 3 && SC.prayer && SC.prayer.requestPrayer &&
+          SC.prayer.requestPrayer(state, 'unrest', level >= 4))
+        v.lastUnrestPrayerAt = state.time;
     }
+    // Still at ultimatum a day later: he prays again rather than the
+    // warning going stale (prayer cooldown still caps the rate).
+    if (level >= 4 && SC.prayer && SC.prayer.requestPrayer &&
+        state.time - (v.lastUnrestPrayerAt || -999) > CFG.DAY_SECONDS &&
+        SC.prayer.requestPrayer(state, 'unrest', true))
+      v.lastUnrestPrayerAt = state.time;
     v.unrestLevel = level;
-    // Rebellion: boiling unrest sustained.
-    if (v.unrest >= 90) {
+    // Rebellion: boiling unrest sustained. v1.5: 94+ for ~20s (was
+    // 90+ for 9s) — the ultimatum must be ignored, not just touched,
+    // and a king who finally acts (or counsel that lands) can save
+    // the crown at the brink.
+    if (v.unrest >= 94) {
       v.rebellionT += dt;
-      if (v.rebellionT >= 9) startRebellion(state);
+      if (v.rebellionT >= 20) startRebellion(state);
     } else {
       v.rebellionT = Math.max(0, v.rebellionT - dt * 1.6);
     }
@@ -388,8 +505,9 @@
 
   // Test/debug hook: set unrest directly, logging threshold crossings.
   function setUnrest(state, n) {
-    var v = state.village;
+    var v = ensureVillage(state);
     v.unrest = clamp(n, 0, 100);
+    unrestCauses(state); // keep the UI breakdown fresh
     // Sustain briefly so a forced crisis can actually boil over.
     v.unrestFloor = v.unrest;
     v.unrestFloorUntil = state.time + 25;
@@ -495,32 +613,47 @@
 
   // ---------- families ----------
   function tryPairing(state) {
-    var singles = state.peasants.filter(function (p) {
-      return isAdult(p) && p.age <= 46 && !p.partnerId && !p.leaving &&
-             p.happiness > 42;
-    });
-    if (singles.length < 2) return;
-    var a = singles[0];
-    for (var i = 1; i < singles.length; i++) {
-      var b = singles[i];
-      if (a.parentIds.indexOf(b.id) >= 0 || b.parentIds.indexOf(a.id) >= 0) continue;
-      if (a.parentIds.length && b.parentIds.length &&
-          a.parentIds.some(function (id) { return b.parentIds.indexOf(id) >= 0; }))
-        continue; // no siblings
-      var chance = 0.5 * traitMod(a, 'birth', 1) * traitMod(b, 'birth', 1);
-      if (!state.rng.chance(clamp(chance, 0.03, 0.9))) continue;
-      a.partnerId = b.id; b.partnerId = a.id;
-      log(state, '❤️ ' + a.name + ' and ' + b.name +
-        ' have paired up — a new household begins.', 'people');
-      assignHomes(state);
-      return;
+    // v1.5: up to two new households per check, and people pair up
+    // even when merely content (happiness > 38, was 42).
+    var made = 0;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      var singles = state.peasants.filter(function (p) {
+        return isAdult(p) && p.age <= 46 && !p.partnerId && !p.leaving &&
+               p.happiness > 38;
+      });
+      if (singles.length < 2) break;
+      var a = singles[0], paired = false;
+      for (var i = 1; i < singles.length; i++) {
+        var b = singles[i];
+        if (a.parentIds.indexOf(b.id) >= 0 || b.parentIds.indexOf(a.id) >= 0) continue;
+        if (a.parentIds.length && b.parentIds.length &&
+            a.parentIds.some(function (id) { return b.parentIds.indexOf(id) >= 0; }))
+          continue; // no siblings
+        var chance = 0.65 * traitMod(a, 'birth', 1) * traitMod(b, 'birth', 1);
+        if (!state.rng.chance(clamp(chance, 0.04, 0.92))) continue;
+        a.partnerId = b.id; b.partnerId = a.id;
+        log(state, '❤️ ' + a.name + ' and ' + b.name +
+          ' have paired up — a new household begins.', 'people');
+        paired = true; made++;
+        break;
+      }
+      if (!paired) break;
     }
+    if (made) assignHomes(state);
+    return made;
   }
   function tryBirths(state) {
     var pop = SC.economy.population(state);
     var housing = SC.economy.housingCap(state);
-    if (pop >= CFG.PEOPLE.POP_CAP || pop >= housing) return;
-    if (foodDays(state) < 1.15) return;
+    if (pop >= CFG.PEOPLE.POP_CAP || pop >= housing + 2) return;
+    if (foodDays(state) < 0.85) return; // hungry villages pause, not stop
+    // Housing pressure stays real: a full village still has babies,
+    // just far fewer — and overcrowding feeds unrest until roofs rise.
+    var spare = housing - pop;
+    var crowdFactor = spare >= 2 ? 1 : spare === 1 ? 0.8 :
+                      spare === 0 ? 0.45 : 0.25;
+    var golden = state.eventMods && state.eventMods.birthMul
+      ? state.eventMods.birthMul : 1;
     var couples = state.peasants.filter(function (p) {
       return p.partnerId && p.id < p.partnerId && isAdult(p) && p.age <= 43 &&
              !p.sick && !p.leaving;
@@ -529,17 +662,48 @@
       var a = couples[i], b = personById(state, a.partnerId);
       if (!b || b.age > 44 || b.sick) continue;
       if (!a.homeId || a.homeId !== b.homeId) continue;
-      if ((a.happiness + b.happiness) / 2 < 47) continue;
+      if ((a.happiness + b.happiness) / 2 < 44) continue;
       if (state.time < a.birthCooldownUntil) continue;
-      // ~0.34 births/couple/day when conditions are good, trait-scaled.
+      // v1.5: ~0.42 births/couple/day when conditions are good
+      // (was ~0.3), trait- and mood-scaled, crowding-damped.
       var moodFactor = clamp(((a.happiness + b.happiness) / 2 - 40) / 35, 0.12, 1.15) *
                        clamp(1 - state.village.unrest / 130, 0.25, 1);
-      var perDay = 0.30 * traitMod(a, 'birth', 1) * traitMod(b, 'birth', 1) *
-                   moodFactor;
-      if (!state.rng.chance(clamp(perDay * 0.09, 0, 0.12))) continue; // per ~8s check
+      var perDay = 0.42 * traitMod(a, 'birth', 1) * traitMod(b, 'birth', 1) *
+                   moodFactor * crowdFactor * golden;
+      if (!state.rng.chance(clamp(
+          perDay * BIRTH_CHECK_SECONDS / CFG.DAY_SECONDS, 0, 0.14))) continue;
       birth(state, a, b);
       return;
     }
+  }
+  // v1.5 hopeful immigration: a village with spare roofs, full
+  // stores and a decent reputation draws a newcomer every day or
+  // two. Crowding, hunger or high unrest shut the gate again.
+  function tryImmigration(state) {
+    var v = state.village;
+    var pop = SC.economy.population(state);
+    var housing = SC.economy.housingCap(state);
+    if (pop >= CFG.PEOPLE.POP_CAP) return null;
+    // A shrunken village with food and empty roofs draws refugees
+    // even under a hard king — recovery is possible, not guaranteed.
+    if (pop <= 6 && housing >= pop && foodDays(state) > 1.2 &&
+        v.unrest < 72 && state.rng.chance(0.55)) {
+      var rp = addTraveler(state);
+      log(state, '🧭 Refugees reach the shrine road — ' + rp.name +
+        ' begs shelter, and the village takes them in.', 'people');
+      return rp;
+    }
+    if (housing - pop < 2 || foodDays(state) < 1.8) return null;
+    if (v.avgHappiness < 52 || v.unrest > 42) return null;
+    var chance = 0.30 + (SC.buildings.has(state, 0, 'tavern') ? 0.14 : 0) +
+                 (SC.buildings.has(state, 0, 'market') ? 0.10 : 0) +
+                 clamp((v.avgHappiness - 60) / 150, 0, 0.16);
+    if (!state.rng.chance(chance)) return null;
+    var p = addTraveler(state);
+    log(state, '🧭 Word of a thriving village spreads — ' + p.name +
+      ' arrives seeking a home, and finds roof and welcome.', 'people');
+    v.morale = clamp(v.morale + 2, -25, 25);
+    return p;
   }
   function birth(state, a, b) {
     var rng = state.rng;
@@ -566,7 +730,8 @@
     child.paceMul = traitMod(child, 'pace', 1);
     child.homeId = a.homeId;
     a.childrenIds.push(child.id); b.childrenIds.push(child.id);
-    var cool = state.time + CFG.DAY_SECONDS * CFG.PEOPLE.BIRTH_COOLDOWN_DAYS;
+    var cool = state.time + CFG.DAY_SECONDS *
+      Math.min(BIRTH_COOLDOWN_DAYS, CFG.PEOPLE.BIRTH_COOLDOWN_DAYS || 99);
     a.birthCooldownUntil = cool; b.birthCooldownUntil = cool;
     state.peasants.push(child);
     state.stats.births++;
@@ -721,6 +886,9 @@
     }
     v.unrest = 12; v.unrestLevel = 0; v.rebellionT = 0; v.rebellion = null;
     v.unrestFloor = 0; v.unrestFloorUntil = 0;
+    v.eventShock = Math.min(v.eventShock || 0, 4); // grief, not fury
+    v.warWeariness = (v.warWeariness || 0) * 0.5;
+    state.warWeariness = v.warWeariness;
     v.loyaltyMod = 0; v.morale = clamp(v.morale + 6, -25, 25);
     v.crackdownUntil = 0;
     state.peasants.forEach(function (pp) {
@@ -760,13 +928,31 @@
 
   // ---------- main people tick ----------
   function tick(state, dt) {
-    var v = state.village;
+    var v = ensureVillage(state);
     if (!v) return;
     var dayDt = dt / CFG.DAY_SECONDS;
     // Decaying village modifiers.
     v.morale += (0 - v.morale) * Math.min(1, dt * 0.006);
     v.loyaltyMod += (0 - v.loyaltyMod) * Math.min(1, dt * 0.005);
     v.trauma = Math.max(0, v.trauma - dt * 0.35);
+    v.eventShock = Math.max(0, (v.eventShock || 0) - dt * 0.055);
+    // War weariness: builds while the player is at war (or under
+    // heavy threat), eases in peacetime. All diplomacy fields guarded
+    // so old saves / partial states cannot crash the tick.
+    var atWar = false, threat = 0;
+    if (state.diplomacy) {
+      threat = state.diplomacy.threatLevel || 0;
+      var wars = state.diplomacy.wars || {};
+      atWar = Object.keys(wars).some(function (k) {
+        return k.indexOf('0-') === 0 && wars[k];
+      });
+    }
+    if (atWar) v.warWeariness = clamp((v.warWeariness || 0) +
+      dayDt * 5.5, 0, 24);
+    else if (threat > 0.55) v.warWeariness = clamp(
+      (v.warWeariness || 0) + dayDt * 1.8, 0, 24);
+    else v.warWeariness = Math.max(0, (v.warWeariness || 0) - dayDt * 3.2);
+    state.warWeariness = v.warWeariness;
     computeAverages(state);
 
     // The king ages too.
@@ -826,9 +1012,14 @@
     tickRebellion(state, dt);
 
     v.pairT -= dt;
-    if (v.pairT <= 0) { v.pairT = 4; tryPairing(state); }
+    if (v.pairT <= 0) { v.pairT = 3; tryPairing(state); }
     v.birthT -= dt;
-    if (v.birthT <= 0) { v.birthT = 8; tryBirths(state); }
+    if (v.birthT <= 0) { v.birthT = BIRTH_CHECK_SECONDS; tryBirths(state); }
+    v.immigrateT -= dt;
+    if (v.immigrateT <= 0) {
+      v.immigrateT = CFG.DAY_SECONDS * state.rng.range(1.6, 2.4);
+      if (!v.rebellion) tryImmigration(state);
+    }
     if (state.banner && state.time > state.banner.until) state.banner = null;
     if (state.ping && state.time > state.ping.until) state.ping = null;
   }
@@ -847,6 +1038,10 @@
     assignHomes: assignHomes, homeBuilding: homeBuilding,
     computeAverages: computeAverages, computeSafety: computeSafety,
     foodDays: foodDays, unrestTarget: unrestTarget,
+    unrestCauses: unrestCauses, ensureVillage: ensureVillage,
+    ADULT_AGE: ADULT_AGE, adultAge: adultAge,
+    tryPairing: tryPairing, tryBirths: tryBirths,
+    tryImmigration: tryImmigration,
     UNREST_LEVELS: UNREST_LEVELS,
     addTraveler: addTraveler, birth: birth, killPerson: killPerson,
     succession: succession, killKing: killKing, startRebellion: startRebellion,

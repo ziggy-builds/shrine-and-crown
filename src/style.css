@@ -194,6 +194,11 @@ button { font-family: inherit; cursor: pointer; }
 #sheet-toggle { width: 40px; }
 #event-banner.war { background: rgba(72, 10, 10, 0.97); border-color: #ff5a4e; color: #ffe0da; }
 #event-banner.alliance { background: rgba(12, 52, 30, 0.97); border-color: #5fd68a; color: #dcffe8; }
+#event-banner.minor { background: rgba(20,44,28,0.88); border-color: #7ed957;
+  color: #e4ffd8; font-size: 13px; padding: 6px 12px; }
+#event-banner.mega { background: rgba(52,26,72,0.97); border-color: #c9a8ff;
+  color: #f2e8ff; font-size: 17px; padding: 12px 18px;
+  box-shadow: 0 0 24px rgba(160,110,255,0.55); }
 #event-banner.diplomacy { background: rgba(14, 34, 64, 0.97); border-color: #6db3f2; color: #e2f0ff; }
 .log-line.diplomacy { color: #a8d8ff; }
 .rival-card { border: 1px solid rgba(255,255,255,0.13); border-radius: 12px;

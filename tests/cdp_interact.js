@@ -229,7 +229,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     seedBeforeSave + ' day ' + autoDay + ' -> ' +
       await evl(`window.__SC.state.seed + ' day ' + window.__SC.state.day`));
   check('version marker Stage 6',
-    await evl(`document.getElementById('version').textContent`) === 'Stage 6 · v1.4 Walls');
+    await evl(`document.getElementById('version').textContent`) === 'Stage 6 · v1.5 Living World');
   check('no page exceptions', errors.length === 0, errors.join('; ') || 'none');
   console.log(`RESULT: ${pass} passed, ${fail} failed`);
   ws.close(); chrome.kill();

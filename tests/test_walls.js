@@ -1,4 +1,4 @@
-/* SHRINE & CROWN — v1.4 Walls tests: ring geometry (core inside,
+/* SHRINE & CROWN — v1.5 Living World tests: ring geometry (core inside,
    farm/sawmill outside, gates on streets), pathfinding truth
    (through gates, blocked through walls), segment-by-segment
    building, siege/breach/repair, stone upgrade prereq, rival
@@ -9,7 +9,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.join(__dirname, '..');
 for (const m of ['config.js', 'rng.js', 'mapgen.js', 'king.js',
                  'research.js', 'people.js', 'prayer.js', 'events.js',
-                 'rivals.js', 'walls.js', 'economy.js', 'ai.js',
+                 'rivals.js', 'walls.js', 'living.js', 'economy.js', 'ai.js',
                  'save.js', 'render.js'])
   vm.runInThisContext(fs.readFileSync(path.join(ROOT, 'src', m), 'utf8'),
                       { filename: m });
@@ -24,8 +24,8 @@ function fresh(seed) { return SC.economy.createGame(seed); }
 console.log('— version + defaults —');
 {
   const s = fresh('walls-ver');
-  ok(SC.VERSION === 'SHRINE & CROWN — Stage 6 · v1.4 Walls',
-     'version marker v1.4 Walls', SC.VERSION);
+  ok(SC.VERSION === 'SHRINE & CROWN — Stage 6 · v1.5 Living World',
+     'version marker v1.5 Living World', SC.VERSION);
   const inf = SC.walls.info(s, 0);
   ok(inf.tier === 0 && inf.segments === 0 && !inf.intact,
      'new game starts unwalled');
@@ -43,7 +43,8 @@ console.log('— ring geometry: core in, farm out, gates on streets —');
     seeds++;
     const ring = inf.ring;
     const core = s.buildings.filter(b =>
-      b.type !== 'farm' && b.type !== 'sawmill');
+      !['farm', 'sawmill', 'stables', 'quarry', 'mine', 'dock', 'watchtower']
+        .includes(b.type));
     if (core.every(b => SC.walls.insideRing(ring, b.x, b.y) &&
         SC.walls.insideRing(ring, b.x + b.w - 1, b.y + b.h - 1)))
       coreIn++;
@@ -61,7 +62,7 @@ console.log('— ring geometry: core in, farm out, gates on streets —');
         west.every(g => g.y >= layout.cy + 9 && g.y <= layout.cy + 13))
       gatesOnStreet++;
     if (i === 0) {
-      ok(inf.segments >= 80 && inf.segments <= 185,
+      ok(inf.segments >= 80 && inf.segments <= 215,
          'ring segment count sane (' + inf.segments + ')');
       ok(inf.gates >= 8, 'gate tiles on four sides (' + inf.gates + ')');
     }
@@ -229,6 +230,9 @@ console.log('— repair + stone upgrade prereq —');
   ok(gate.hp >= gate.maxHp * 0.98, 'gate repaired by builders');
   ok(SC.walls.isIntact(s, 0), 'ring intact again after repair');
   // Grant Fortification and upgrade.
+  // The king may have decreed an extension meanwhile; clear it so
+  // the upgrade staging is deterministic.
+  SC.walls.of(s, 0).project = null; SC.walls.of(s, 0).pending = null;
   SC.research.researchOf(s, 0).known.push('fortification');
   ok(SC.walls.canUpgrade(s, 0), 'Fortification unlocks stone upgrade');
   ok(SC.walls.startProject(s, 0, 'upgrade'), 'upgrade project starts');

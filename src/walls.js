@@ -45,11 +45,11 @@
     REPAIR_SECONDS: 6,
     MARGIN: 4,          // tiles of breathing room around the core
     MIN_HALF_X: 14, MIN_HALF_Y: 13,
-    MAX_HALF: 26,
+    MAX_HALF: 32,
     CORNER_CUT: 3,      // rounded corners (diagonal steps)
     STRENGTH: { 1: 3.5, 2: 6 }  // intact-ring addition to strengthOf
   };
-  var CORE_EXCLUDE = { farm: 1, sawmill: 1 }; // fields/forest live outside
+  var CORE_EXCLUDE = { farm: 1, sawmill: 1, stables: 1, quarry: 1, mine: 1, dock: 1 }; // fields/forest live outside
 
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
   function log(state, msg, kind) {
@@ -683,6 +683,8 @@
     // Player auto-repair: a breached ring left gaping for a day
     // gets patched even without a decree (villagers insist).
     var w = of(state, 0);
+    if (w.project && !projectWorkList(w).length)
+      checkProjectDone(state, 0); // work finished by other hands
     if (!w.project && w.tier > 0 && w.damagedAt &&
         state.time - w.damagedAt > CFG.DAY_SECONDS) {
       var inf = info(state, 0);

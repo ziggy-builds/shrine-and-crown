@@ -9,7 +9,7 @@ const vm = require('vm');
 const ROOT = path.join(__dirname, '..');
 globalThis.window = undefined;
 for (const mod of ['config.js', 'rng.js', 'mapgen.js', 'king.js', 'research.js',
-                   'people.js', 'prayer.js', 'events.js', 'rivals.js', 'walls.js',
+                   'people.js', 'prayer.js', 'events.js', 'rivals.js', 'walls.js', 'living.js',
                    'economy.js', 'ai.js', 'save.js', 'sound.js']) {
   vm.runInThisContext(fs.readFileSync(path.join(ROOT, 'src', mod), 'utf8'),
                       { filename: mod });
@@ -315,8 +315,8 @@ for (const seed of ['11', '222', '3333', '44444', '555555']) {
         // Stage 4: event prayers make 'going' at the boundary normal;
         // only a card stuck open would be a deadlock. s.day >= 4,
         'resolved ' + s.prayer.resolved + ', day ' + s.day);
-  check('version marker is v1.4 Walls',
-        SC.VERSION === 'SHRINE & CROWN — Stage 6 · v1.4 Walls', SC.VERSION);
+  check('version marker is v1.5 Living World',
+        SC.VERSION === 'SHRINE & CROWN — Stage 6 · v1.5 Living World', SC.VERSION);
 }
 
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);

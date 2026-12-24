@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Bundle SHRINE & CROWN v1.4 Walls into ONE self-contained HTML file.
+"""Bundle SHRINE & CROWN v1.5 Living World into ONE self-contained HTML file.
 Concatenates src/*.js (plain scripts on window.SC, no ES modules),
 inlines src/style.css, and embeds assets/sprites/*.png as base64 data URIs.
-Outputs: index.html (here) and ~/workspace/Shrine-and-Crown-v1.4.html
+Outputs: index.html (here) and ~/workspace/Shrine-and-Crown-v1.5.html
 (Earlier stage delivery files are left untouched.)
 The result works opened directly as file:// — zero dependencies, no server.
 """
@@ -10,7 +10,7 @@ import base64, os, shutil, sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 MODULES = ["config.js", "rng.js", "mapgen.js", "king.js", "research.js",
-           "people.js", "prayer.js", "events.js", "rivals.js", "walls.js",
+           "people.js", "prayer.js", "events.js", "rivals.js", "walls.js", "living.js",
            "economy.js", "ai.js", "save.js", "sound.js",
            "render.js", "ui.js", "main.js"]
 SPRITES = ["townhall", "house", "house2", "shrine", "farm", "watchtower",
@@ -21,6 +21,7 @@ SPRITES = ["townhall", "house", "house2", "shrine", "farm", "watchtower",
            "gate_h", "gate_v", "gate_h_open",
            "stonewall_h", "stonewall_v", "stonewall_corner",
            "stonegate_h", "stonegate_v", "stonegate_h_open",
+           "stables", "mine", "quarry", "dock", "wagon", "animals",
            "char", "king", "militia"]
 
 def read(path):
@@ -42,7 +43,13 @@ def main():
     sprite_js.append("};")
     js_parts = ["\n".join(sprite_js)]
     for mod in MODULES:
-        js_parts.append(f"\n/* ===== src/{mod} ===== */\n" + read(os.path.join("src", mod)))
+        code = read(os.path.join("src", mod))
+        # v1.5 bundle budget: strip full-line comments + blank lines
+        # from the shipped bundle only (sources keep their docs).
+        lines = [ln for ln in code.splitlines()
+                 if ln.strip() and not ln.strip().startswith("//")]
+        js_parts.append(f"\n/* ===== src/{mod} ===== */\n" +
+                        "\n".join(lines))
     html = read(os.path.join("src", "template.html"))
     html = html.replace("/*__CSS__*/", read(os.path.join("src", "style.css")))
     html = html.replace("/*__JS__*/", "\n".join(js_parts))
@@ -50,7 +57,7 @@ def main():
     out = os.path.join(ROOT, "index.html")
     with open(out, "w", encoding="utf-8") as f:
         f.write(html)
-    versioned = os.path.expanduser("~/workspace/Shrine-and-Crown-v1.4.html")
+    versioned = os.path.expanduser("~/workspace/Shrine-and-Crown-v1.5.html")
     shutil.copyfile(out, versioned)
     print(f"sprites: {len(SPRITES)} PNGs, {total // 1024} KB raw")
     print(f"built {out} ({os.path.getsize(out) // 1024} KB)")

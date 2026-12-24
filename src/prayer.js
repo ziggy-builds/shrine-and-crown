@@ -264,6 +264,60 @@
       return 'Winter bites hard: ' + f.food + ' food, ' + f.wood +
         ' wood, ' + f.pop + ' souls to keep warm and fed. Guide me ' +
         'through the cold.'; } },
+    event_wolf_pack: { title: 'Wolves at the treeline', body: function (f) {
+      return 'A wolf pack circles my village, god — ' + f.pop +
+        ' souls, livestock in the pens, hunters afraid of the dark. ' +
+        'How do I keep my people safe?'; } },
+    event_flood: { title: 'The rising water', body: function (f) {
+      return 'The river is over its banks and the fields are drowning. ' +
+        'Stores hold ' + f.food + ' food. What do I save first?'; } },
+    event_market_fair: { title: 'A fair in the plaza', body: function (f) {
+      return 'Traders and jugglers crowd the plaza, god. Coin is ' +
+        'moving and spirits are high. How do I make the most of it?'; } },
+    event_pilgrims: { title: 'Pilgrims at your shrine', body: function (f) {
+      return 'Pilgrims have come to pray at your shrine, god — hungry, ' +
+        'hopeful, watching how I treat them. What would you have me do?'; } },
+    event_family_feud: { title: 'A feud between families', body: function (f) {
+      return 'Two of my families are at each other\'s throats and the ' +
+        'village takes sides. Happiness is ' + f.happiness +
+        '. How does a king end a feud?'; } },
+    event_tax_collector: { title: 'The tax collector', body: function (f) {
+      return 'A tax collector from some far-off power demands ' +
+        'payment, god. We hold ' + f.gold + ' gold and ' + f.food +
+        ' food. Pay, haggle, or send him away?'; } },
+    event_mine_cavein: { title: 'The mine has fallen in', body: function (f) {
+      return 'The earth swallowed part of our workings, god. Miners ' +
+        'are shaken and the seam is buried. What comes first — ' +
+        'rescue, repair, or rest?'; } },
+    event_great_plague: { title: 'The Great Plague', body: function (f) {
+      return 'Plague, god — the real thing. ' + f.sick + ' sick of ' +
+        f.pop + ' souls and fear in every house. Tell me how we survive this.'; } },
+    event_great_flood: { title: 'The Great Flood', body: function (f) {
+      return 'Water everywhere, god. Fields, paths, stores — all ' +
+        'threatened. We hold ' + f.food + ' food. Guide my hands.'; } },
+    event_earthquake: { title: 'The earth shook', body: function (f) {
+      return 'The ground itself moved, god. Roofs cracked, people ' +
+        'terrified, happiness at ' + f.happiness +
+        '. Is this an omen, or merely the world?'; } },
+    event_comet_omen: { title: 'A comet in the sky', body: function (f) {
+      return 'A comet burns over my village and every tongue has a ' +
+        'prophecy. Faith stands at ' + f.faith +
+        '. What should I tell my people it means?'; } },
+    event_warlord_horde: { title: 'The warlord\'s horde', body: function (f) {
+      return 'A warlord\'s horde camps beyond our fields, god, ' +
+        'counting our spears. We hold ' + f.food + ' food and ' +
+        f.gold + ' gold. Fight, pay, or pray?'; } },
+    event_royal_envoy: { title: 'A royal envoy', body: function (f) {
+      return 'An envoy of some great king demands tribute or ' +
+        'alliance, god. Our strength is small but our pride is not. ' +
+        'How do I answer?'; } },
+    event_golden_age: { title: 'A golden age dawns', body: function (f) {
+      return 'Everything flourishes, god — crops, coin, children. ' +
+        'Stores hold ' + f.food + ' food. How do I make this age last?'; } },
+    event_long_winter: { title: 'The Long Winter', body: function (f) {
+      return 'This winter will not end soon, god. ' + f.food +
+        ' food, ' + f.wood + ' wood, ' + f.pop +
+        ' souls. How do we outlast the cold?'; } },
     periodic: { title: 'Seeking guidance', body: function (f) {
       return 'I come for counsel. We are ' + f.pop + ' people with room ' +
         'for ' + f.housing + '; stores hold ' + f.food + ' food, ' +
@@ -278,7 +332,15 @@
                        event_drought: 1, event_fire: 1, event_winter: 1,
                        first_contact: 1, trade_offer: 1, alliance_offer: 1,
                        war_declared: 1, army_sighted: 1, betrayal: 1,
-                       peace_offer: 1, tribute_demand: 1 };
+                       peace_offer: 1, tribute_demand: 1,
+                       event_wolf_pack: 1, event_flood: 1,
+                       event_market_fair: 1, event_pilgrims: 1,
+                       event_family_feud: 1, event_tax_collector: 1,
+                       event_mine_cavein: 1, event_great_plague: 1,
+                       event_great_flood: 1, event_earthquake: 1,
+                       event_comet_omen: 1, event_warlord_horde: 1,
+                       event_royal_envoy: 1, event_golden_age: 1,
+                       event_long_winter: 1 };
   var DIPLO_KINDS = { first_contact: 1, trade_offer: 1, alliance_offer: 1,
                       war_declared: 1, army_sighted: 1, betrayal: 1,
                       peace_offer: 1, tribute_demand: 1 };
@@ -349,7 +411,8 @@
       tavern: ['mercy', 'Raise a tavern — laughter is also a kind of bread.'],
       barracks: ['war', 'Raise barracks — more spears, mustered faster.'],
       well: ['mercy', 'Dig a well — clean water against sickness and fire.'],
-      library: ['devotion', 'Raise a library — let learning have a house of its own.']
+      library: ['devotion', 'Raise a library — let learning have a house of its own.'],
+      stables: ['war', 'Raise stables — horses for scouts, wagons and cavalry.']
     };
     // Only in calm counsel — a food crisis prayer must offer food
     // counsel, not a well. (Event prayers have their own curated sets.)
@@ -363,6 +426,23 @@
                     decree: 'build_' + type, metric: 'buildings',
                     label: BUILD_COUNSEL[type][1] });
     });
+    if (calmKind && SC.living) {
+      if (!SC.living.hasMine(state, 0, 'stone') &&
+          SC.king.depositSiteCached(state, 'stone'))
+        list.push({ leaning: 'defence', decree: 'build_quarry',
+          metric: 'stone',
+          label: 'Build a quarry over the stone — walls begin there.' });
+      if ((state.discovered.iron || state.discovered.gold) &&
+          !SC.living.hasMine(state, 0, 'iron') &&
+          !SC.living.hasMine(state, 0, 'gold'))
+        list.push({ leaning: 'wealth', decree: 'build_mine',
+          metric: 'iron',
+          label: 'Sink a mine over the seam — wealth sleeps in rock.' });
+      if (count('dock') < 1 && SC.king.buildingAvailable(state, 'dock'))
+        list.push({ leaning: 'mercy', decree: 'build_dock',
+          metric: 'food',
+          label: 'Build a fishing dock — let the lake feed them.' });
+    }
     // Stage 6: counsel can point his research. The suggested tech is
     // the one his traits/needs already favour (or the one you nudged).
     if (SC.research && SC.research.available(state, 0).length) {
