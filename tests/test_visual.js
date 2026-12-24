@@ -22,7 +22,7 @@ function ok(cond, label, extra) {
 }
 
 console.log('— version —');
-ok(SC.VERSION === 'SHRINE & CROWN — Stage 6 · v1.5 Living World', 'v1.5 Living World marker', SC.VERSION);
+ok(SC.VERSION === 'SHRINE & CROWN — Stage 6 · v1.6 Polish', 'v1.6 Polish marker', SC.VERSION);
 
 console.log('— animation state mapping (every job) —');
 const cases = [
@@ -98,7 +98,7 @@ if (fs.existsSync(bundle)) {
   for (const name of ['char', 'king', 'militia', 'house2', 'tree2'])
     ok(html.includes(name + ': "data:image/png;base64,'),
        'bundle embeds ' + name);
-  ok(html.includes('v1.5 Living World'), 'bundle carries v1.4 marker');
+  ok(html.includes('v1.6 Polish'), 'bundle carries v1.4 marker');
   ok(html.length <= 1.65 * 1024 * 1024,
      'bundle <= ~1.65MB (' + Math.round(html.length / 1024) + 'KB)');
 }

@@ -272,6 +272,17 @@
     for (var ei = 0; ei < n; ei++) state.exploredCount += state.explored[ei];
     // v1.4: old saves have no walls — default to none, then block.
     if (SC.walls) SC.walls.ensure(state);
+    // v1.6: relink siegeGate to the live segment object (clone
+    // duplicated the shared reference; hp in the copy went stale).
+    if (state.walls) Object.keys(state.walls).forEach(function (wk) {
+      var wv = state.walls[wk];
+      if (wv && wv.siegeGate && wv.segments) {
+        var sg = wv.siegeGate;
+        wv.siegeGate = wv.segments.filter(function (x) {
+          return x.x === sg.x && x.y === sg.y;
+        })[0] || null;
+      }
+    });
     if (SC.living) SC.living.ensure(state);
     if (SC.economy) SC.economy.rebuildBlocked(state);
     // Older/partial saves: fill any missing subsystem state.

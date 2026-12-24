@@ -264,7 +264,7 @@
   };
   function spawnParticles(anim, wx, wy, dt, rateMul) {
     var style = PARTICLE_STYLE[anim];
-    if (!style || dt <= 0 || particles.length > 220) return;
+    if (!style || dt <= 0 || particles.length > 160) return;
     var rate = (anim === 'walk' || anim === 'carry' ? 2.2 : 7) * rateMul;
     if (Math.random() > rate * dt) return;
     var n = anim === 'walk' || anim === 'carry' ? 1 : 2;
@@ -341,14 +341,16 @@
   var animClock = 0, lastSimTime = null, lastNowMs = null;
   var ANIMAL_ROW = { deer: 0, boar: 1, rabbit: 2, wolf: 3, horse: 4,
                      cow: 5, sheep: 6, chicken: 7 };
-  var ANIMAL_SIZE = { deer: 1.55, boar: 1.15, rabbit: 0.78, wolf: 1.25,
-                      horse: 1.7, cow: 1.6, sheep: 1.05, chicken: 0.72 };
+  // v1.6: ~20% larger so livestock reads at phone zoom (chickens
+  // were specks); still well under person height for small stock.
+  var ANIMAL_SIZE = { deer: 1.8, boar: 1.35, rabbit: 0.95, wolf: 1.45,
+                      horse: 1.95, cow: 1.85, sheep: 1.25, chicken: 0.9 };
   function drawAnimal(ctx, a, tilePx, sx, sy) {
     var img = images.animals;
     var cx = sx(a.x), groundY = sy(a.y + 4);
     var size = (ANIMAL_SIZE[a.kind] || 1) * tilePx * drawScale;
     ctx.save();
-    ctx.fillStyle = 'rgba(30,40,20,0.34)';
+    ctx.fillStyle = 'rgba(30,40,20,0.42)';
     ctx.beginPath();
     ctx.ellipse(cx, groundY - size * 0.035, size * 0.42,
                 size * 0.13, 0, 0, Math.PI * 2);
@@ -363,8 +365,13 @@
       return;
     }
     var fw = img.naturalWidth / 4, fh = img.naturalHeight / 8;
+    // Idle variety: graze/alert alternate on a per-animal rhythm.
+    var idleCol = (Math.floor(animClock / 3.2 + (a.phase || 0) * 5) % 3 === 0)
+      ? 3 : 2;
     var col = a.moving ? (Math.floor(animClock * 7 + a.phase * 4) % 2)
-            : a.state === 'graze' ? 2 : 3;
+            : a.state === 'graze' ? idleCol : 3;
+    var hop = (a.kind === 'rabbit' || a.kind === 'chicken') && a.moving
+      ? Math.abs(Math.sin(animClock * 9 + (a.phase || 0) * 6)) * size * 0.10 : 0;
     var row = ANIMAL_ROW[a.kind] || 0;
     var dw = size * 1.333, dh = size;
     ctx.save();
@@ -372,7 +379,7 @@
       ctx.translate(cx, 0); ctx.scale(-1, 1); ctx.translate(-cx, 0);
     }
     ctx.drawImage(img, col * fw, row * fh, fw, fh,
-                  cx - dw / 2, groundY - dh * 0.94, dw, dh);
+                  cx - dw / 2, groundY - dh * 0.94 - hop, dw, dh);
     ctx.restore();
   }
   function render(ctx, view, state, cam, selected, nowMs) {
@@ -398,6 +405,22 @@
     function sx(wx) { return (wx - cam.x) * zoom + view.w / 2; }
     function sy(wy) { return (wy - cam.y) * zoom + view.h / 2; }
     var time = nowMs / 1000;
+    // v1.6 label declutter: first label wins, overlapping
+    // non-essential labels are skipped this frame.
+    var labelRects = [];
+    function labelFree(x, y, w, h, force) {
+      if (!force) for (var li = 0; li < labelRects.length; li++) {
+        var r = labelRects[li];
+        if (x < r.x + r.w && x + w > r.x && y < r.y + r.h && y + h > r.y)
+          return false;
+      }
+      labelRects.push({ x: x, y: y, w: w, h: h });
+      return true;
+    }
+    var season = state.season || 'Spring';
+    var nightFrac = state.dayFrac < 0.22
+      ? (0.22 - state.dayFrac) / 0.22
+      : state.dayFrac > 0.78 ? (state.dayFrac - 0.78) / 0.22 : 0;
 
     // ---- terrain ----
     if (lowZoom) {
@@ -418,7 +441,7 @@
         ctx.fillRect(px - 0.5, py - 0.5, tilePx + 1, tilePx + 1);
         // animated shimmer: two drifting sparkle dashes per tile
         ctx.fillStyle = 'rgba(210,240,255,0.5)';
-        for (var wv = 0; wv < 2; wv++) {
+        for (var wv = 0; wv < (tilePx > 24 ? 2 : 1); wv++) {
           var phase = (v * 37 + wv * 53) % 100 / 100;
           var drift = (time * 0.12 + phase) % 1;
           var wy2 = py + tilePx * (0.2 + 0.55 * ((v >> (wv * 3)) % 5) / 5);
@@ -436,6 +459,23 @@
         ctx.fillStyle = terr === T.FERTILE ? FERTILE[v % 3]
                       : terr === T.SAND ? SAND[v % 3] : GRASS[v % 5];
         ctx.fillRect(px - 0.5, py - 0.5, tilePx + 1, tilePx + 1);
+        if (season === 'Winter' && terr !== T.SAND && v % 3 === 0) {
+          // patchy snow dusting, heavier in hollows (by variant);
+          // sparse + soft so it doesn't read as polka dots
+          ctx.fillStyle = 'rgba(238,246,255,' +
+            (0.16 + (v % 5) * 0.035).toFixed(2) + ')';
+          ctx.beginPath();
+          ctx.ellipse(px + tilePx * (0.25 + (v % 5) * 0.13),
+                      py + tilePx * (0.4 + (v % 3) * 0.18),
+                      tilePx * 0.34, tilePx * 0.22, 0, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (season === 'Autumn' && terr === T.GRASS && v % 4 === 0) {
+          ctx.fillStyle = 'rgba(200,120,40,0.20)';
+          ctx.beginPath();
+          ctx.ellipse(px + tilePx * 0.5, py + tilePx * 0.6,
+                      tilePx * 0.4, tilePx * 0.28, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
         if (terr === T.FERTILE && tilePx > 14) {
           ctx.fillStyle = 'rgba(255,230,120,0.32)';
           for (var s = 0; s < 2; s++) {
@@ -443,7 +483,7 @@
             var gy = py + tilePx * (((v >> (s * 2 + 1)) % 7) / 8 + 0.1);
             ctx.fillRect(gx, gy, 2, 3);
           }
-        } else if (terr === T.GRASS && tilePx > 15) {
+        } else if (terr === T.GRASS && tilePx > 18) {
           // deterministic scatter: tufts, flowers, bushes (by variant)
           var hx = ((v * 2654435761) >>> 8) % 100 / 100;
           var hy = ((v * 40503) >>> 4) % 100 / 100;
@@ -508,16 +548,72 @@
           var ii = ty2 * m.w + tx2;
           if (!state.explored[ii] || m.terrain[ii] === T.WATER) return;
           var px2 = sx(tx2 * TILE), py2 = sy(ty2 * TILE);
-          ctx.fillStyle = plazaTile ? '#c9a86a' : '#bd9c5f';
-          ctx.fillRect(px2 - 0.5, py2 - 0.5, tilePx + 1, tilePx + 1);
-          ctx.fillStyle = 'rgba(120,92,52,0.35)';
           var hv = m.variant[ii];
+          // v1.6 paving: plaza gets checker flagstones, streets a
+          // worn centre with cobble joints — no more flat slabs.
+          if (plazaTile) {
+            ctx.fillStyle = ((tx2 + ty2) % 2 === 0) ? '#cdb07a' : '#c2a468';
+          } else {
+            ctx.fillStyle = '#bd9c5f';
+          }
+          ctx.fillRect(px2 - 0.5, py2 - 0.5, tilePx + 1, tilePx + 1);
+          if (tilePx > 15) {
+            ctx.strokeStyle = plazaTile ? 'rgba(110,84,44,0.32)'
+                                        : 'rgba(110,84,44,0.18)';
+            ctx.lineWidth = Math.max(1, tilePx * 0.035);
+            ctx.beginPath();
+            ctx.moveTo(px2, py2 + tilePx * 0.5);
+            ctx.lineTo(px2 + tilePx, py2 + tilePx * 0.5);
+            var jointX = px2 + tilePx * ((hv % 3) / 3 + 0.17);
+            ctx.moveTo(jointX, py2); ctx.lineTo(jointX, py2 + tilePx * 0.5);
+            var jointX2 = px2 + tilePx * (((hv >> 3) % 3) / 3 + 0.17);
+            ctx.moveTo(jointX2, py2 + tilePx * 0.5);
+            ctx.lineTo(jointX2, py2 + tilePx);
+            ctx.stroke();
+            // centre wear where feet and carts actually pass
+            ctx.fillStyle = 'rgba(226,204,152,0.20)';
+            ctx.beginPath();
+            ctx.ellipse(px2 + tilePx / 2, py2 + tilePx / 2,
+                        tilePx * 0.34, tilePx * 0.26, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.fillStyle = 'rgba(120,92,52,0.35)';
           ctx.fillRect(px2 + tilePx * ((hv % 5) / 6 + 0.1),
                        py2 + tilePx * (((hv >> 3) % 5) / 6 + 0.1),
                        Math.max(1.5, tilePx * 0.09), Math.max(1.5, tilePx * 0.09));
-          ctx.fillRect(px2 + tilePx * (((hv >> 5) % 5) / 6 + 0.1),
-                       py2 + tilePx * (((hv >> 2) % 5) / 6 + 0.1),
-                       Math.max(1.5, tilePx * 0.07), Math.max(1.5, tilePx * 0.07));
+          // Edge stones where street meets grass; plank terminus
+          // where a street runs into water (jetty posts + boards).
+          var dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+          for (var di = 0; di < 4; di++) {
+            var nx2 = tx2 + dirs[di][0], ny2 = ty2 + dirs[di][1];
+            if (nx2 < 0 || ny2 < 0 || nx2 >= m.w || ny2 >= m.h) continue;
+            var nk = nx2 + ',' + ny2;
+            if (layout.street[nk] || layout.plaza[nk]) continue;
+            var ni2 = ny2 * m.w + nx2;
+            if (m.terrain[ni2] === T.WATER) {
+              ctx.fillStyle = '#8a6a42';
+              if (dirs[di][1] === 1)
+                ctx.fillRect(px2 + tilePx * 0.08, py2 + tilePx * 0.82,
+                             tilePx * 0.84, tilePx * 0.18);
+              else if (dirs[di][1] === -1)
+                ctx.fillRect(px2 + tilePx * 0.08, py2,
+                             tilePx * 0.84, tilePx * 0.18);
+              else if (dirs[di][0] === 1)
+                ctx.fillRect(px2 + tilePx * 0.82, py2 + tilePx * 0.08,
+                             tilePx * 0.18, tilePx * 0.84);
+              else
+                ctx.fillRect(px2, py2 + tilePx * 0.08,
+                             tilePx * 0.18, tilePx * 0.84);
+            } else if (tilePx > 15 && !state.blocked[ni2]) {
+              ctx.fillStyle = 'rgba(140,128,108,0.85)';
+              var ex = dirs[di][0] === 1 ? px2 + tilePx * 0.92
+                     : dirs[di][0] === -1 ? px2 : px2 + tilePx * 0.42;
+              var ey = dirs[di][1] === 1 ? py2 + tilePx * 0.92
+                     : dirs[di][1] === -1 ? py2 : py2 + tilePx * 0.42;
+              ctx.fillRect(ex, ey, Math.max(2, tilePx * 0.09),
+                           Math.max(2, tilePx * 0.09));
+            }
+          }
         };
         Object.keys(layout.plaza).forEach(function (k) {
           var p2 = k.split(','); drawStreetTile(+p2[0], +p2[1], true);
@@ -555,6 +651,15 @@
             ctx.fillRect(sx(gx2 * TILE) + tilePx * (0.18 + gr * 0.3),
                          sy(gy2 * TILE) + tilePx * 0.18,
                          Math.max(1.5, tilePx * 0.07), tilePx * 0.64);
+          // flower dots along the rows
+          var gcols = ['#ff9ecb', '#ffd34d', '#ffffff'];
+          for (var gf = 0; gf < 3; gf++) {
+            ctx.fillStyle = gcols[(gx2 + gy2 + gf) % 3];
+            ctx.fillRect(sx(gx2 * TILE) + tilePx * (0.2 + gf * 0.28),
+                         sy(gy2 * TILE) + tilePx * (0.3 + ((gx2 + gf) % 3) * 0.22),
+                         Math.max(1.8, tilePx * 0.07),
+                         Math.max(1.8, tilePx * 0.07));
+          }
           ctx.fillStyle = 'rgba(120,84,44,0.9)';
           [[0.06,0.06],[0.9,0.06],[0.06,0.9],[0.9,0.9]].forEach(function (c2) {
             ctx.fillRect(sx(gx2 * TILE) + tilePx * c2[0],
@@ -579,6 +684,105 @@
             ctx.fill();
           }
         });
+        // v1.6 plaza dressing: banner poles + lamps at plaza
+        // corners, market stalls/crates when a market stands.
+        if (tilePx > 15) {
+          if (!layout._plazaBounds) {
+            var pb = { minX: 1e9, minY: 1e9, maxX: -1, maxY: -1 };
+            Object.keys(layout.plaza).forEach(function (k) {
+              var pp = k.split(',');
+              pb.minX = Math.min(pb.minX, +pp[0]);
+              pb.maxX = Math.max(pb.maxX, +pp[0]);
+              pb.minY = Math.min(pb.minY, +pp[1]);
+              pb.maxY = Math.max(pb.maxY, +pp[1]);
+            });
+            layout._plazaBounds = pb;
+          }
+          var minX = layout._plazaBounds.minX,
+              minY = layout._plazaBounds.minY,
+              maxX = layout._plazaBounds.maxX,
+              maxY = layout._plazaBounds.maxY;
+          if (maxX >= 0 && maxX >= x0 - 2 && minX <= x1 + 2 &&
+              maxY >= y0 - 2 && minY <= y1 + 2) {
+            var bannerCol = vi === 0 ? '#ffd34d'
+              : ((state.rivals[vi - 1] || {}).color || '#c9403d');
+            [[minX, minY], [maxX, minY], [minX, maxY], [maxX, maxY]]
+            .forEach(function (c3, ci2) {
+              if (c3[0] < x0 || c3[0] > x1 || c3[1] < y0 || c3[1] > y1)
+                return;
+              if (!state.explored[c3[1] * m.w + c3[0]]) return;
+              var lx = sx((c3[0] + 0.5) * TILE), ly = sy((c3[1] + 1) * TILE);
+              ctx.strokeStyle = '#5a4028';
+              ctx.lineWidth = Math.max(2, tilePx * 0.06);
+              ctx.beginPath(); ctx.moveTo(lx, ly);
+              ctx.lineTo(lx, ly - tilePx * 1.9); ctx.stroke();
+              // pennant, waving
+              var wave = Math.sin(animClock * 3 + ci2 * 1.7) * tilePx * 0.06;
+              ctx.fillStyle = bannerCol;
+              ctx.beginPath();
+              ctx.moveTo(lx, ly - tilePx * 1.9);
+              ctx.lineTo(lx + tilePx * 0.72, ly - tilePx * 1.72 + wave);
+              ctx.lineTo(lx, ly - tilePx * 1.52);
+              ctx.closePath(); ctx.fill();
+              // lamp glow at night
+              if (nightFrac > 0.25) {
+                var lg = ctx.createRadialGradient(
+                  lx, ly - tilePx * 1.35, 2, lx, ly - tilePx * 1.35,
+                  tilePx * 1.5);
+                lg.addColorStop(0, 'rgba(255,190,90,' +
+                  (0.5 * nightFrac).toFixed(2) + ')');
+                lg.addColorStop(1, 'rgba(255,190,90,0)');
+                ctx.fillStyle = lg;
+                ctx.beginPath();
+                ctx.arc(lx, ly - tilePx * 1.35, tilePx * 1.5, 0,
+                        Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#ffdf9a';
+                ctx.beginPath();
+                ctx.arc(lx, ly - tilePx * 1.35,
+                        Math.max(2, tilePx * 0.09), 0, Math.PI * 2);
+                ctx.fill();
+              }
+            });
+            if (SC.buildings.has(state, vi, 'market')) {
+              // two stalls with striped canopies + crates
+              [[minX + 1, maxY], [maxX - 1, maxY]].forEach(
+              function (st, si2) {
+                if (st[0] < x0 || st[0] > x1 || st[1] < y0 || st[1] > y1)
+                  return;
+                if (!state.explored[st[1] * m.w + st[0]]) return;
+                var stx = sx((st[0] + 0.5) * TILE),
+                    sty = sy((st[1] + 1) * TILE);
+                ctx.fillStyle = '#7a5a34';
+                ctx.fillRect(stx - tilePx * 0.62, sty - tilePx * 0.55,
+                             tilePx * 1.24, tilePx * 0.55);
+                for (var stripe = 0; stripe < 4; stripe++) {
+                  ctx.fillStyle = stripe % 2 ? '#f3ead8'
+                    : (si2 ? '#3d6fc9' : '#c9403d');
+                  ctx.beginPath();
+                  ctx.moveTo(stx - tilePx * 0.78 + stripe * tilePx * 0.39,
+                             sty - tilePx * 0.95);
+                  ctx.lineTo(stx - tilePx * 0.39 + stripe * tilePx * 0.39,
+                             sty - tilePx * 0.95);
+                  ctx.lineTo(stx - tilePx * 0.30 + stripe * tilePx * 0.39,
+                             sty - tilePx * 0.58);
+                  ctx.lineTo(stx - tilePx * 0.69 + stripe * tilePx * 0.39,
+                             sty - tilePx * 0.58);
+                  ctx.closePath(); ctx.fill();
+                }
+                ctx.fillStyle = '#e8a33d';
+                ctx.fillRect(stx - tilePx * 0.45, sty - tilePx * 0.72,
+                             tilePx * 0.22, tilePx * 0.18);
+                ctx.fillStyle = '#8fce62';
+                ctx.fillRect(stx + tilePx * 0.18, sty - tilePx * 0.72,
+                             tilePx * 0.22, tilePx * 0.18);
+                ctx.fillStyle = '#9a743f';
+                ctx.fillRect(stx + tilePx * 0.72, sty - tilePx * 0.34,
+                             tilePx * 0.34, tilePx * 0.34);
+              });
+            }
+          }
+        }
       }
     }
 
@@ -640,7 +844,7 @@
       });
     });
     // v1.5 animals (LOD: skipped at very low zoom).
-    if (state.living && state.living.animals && tilePx >= 9) {
+    if (state.living && state.living.animals && tilePx >= 11) {
       state.living.animals.forEach(function (a) {
         var ax = Math.floor(a.x / TILE), ay = Math.floor(a.y / TILE);
         if (ax < x0 - 2 || ax > x1 + 2 || ay < y0 - 2 || ay > y1 + 2)
@@ -682,6 +886,41 @@
           cx += Math.sin(animClock * 26 + d.tx) * tilePx * 0.022;
         shadow(ctx, cx, baseY - tilePx * 0.06, tilePx * 0.55 * drawScale);
         drawSprite(ctx, d.name, cx, baseY, tilePx);
+        // v1.6 seasons: autumn canopy tint, winter snow caps,
+        // spring blossom — cheap overlays, no new sprites.
+        if (tilePx > 14 && (d.name === 'tree' || d.name === 'tree2' ||
+                            d.name === 'pine')) {
+          if (season === 'Autumn' && d.name !== 'pine') {
+            ctx.fillStyle = 'rgba(216,116,32,0.38)';
+            ctx.beginPath();
+            ctx.ellipse(cx, baseY - tilePx * 2.05, tilePx * 0.72,
+                        tilePx * 0.62, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(190,60,30,0.30)';
+            ctx.beginPath();
+            ctx.ellipse(cx - tilePx * 0.3, baseY - tilePx * 1.8,
+                        tilePx * 0.42, tilePx * 0.36, 0, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (season === 'Winter') {
+            ctx.fillStyle = 'rgba(240,248,255,0.85)';
+            ctx.beginPath();
+            ctx.ellipse(cx, baseY - tilePx * 2.45, tilePx * 0.5,
+                        tilePx * 0.22, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.ellipse(cx - tilePx * 0.25, baseY - tilePx * 2.05,
+                        tilePx * 0.38, tilePx * 0.17, 0, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (season === 'Spring' && (d.tx + d.ty) % 3 === 0) {
+            ctx.fillStyle = 'rgba(255,182,213,0.8)';
+            for (var bl2 = 0; bl2 < 4; bl2++)
+              ctx.fillRect(cx + ((d.tx * 7 + bl2 * 13) % 17 - 8) / 17 *
+                             tilePx * 0.8,
+                           baseY - tilePx * (1.7 + (bl2 % 3) * 0.3),
+                           Math.max(2, tilePx * 0.08),
+                           Math.max(2, tilePx * 0.08));
+          }
+        }
       } else if (d.kind === 'wall') {
         var sg = d.seg;
         var wcx = sx((sg.x + 0.5) * TILE), wbase = sy((sg.y + 1) * TILE) + tilePx * 0.04;
@@ -748,6 +987,21 @@
           ctx.restore();
         } else {
           drawSprite(ctx, sprite, wcx, wbase, tilePx);
+          if (sg.kind === 'gate' && tilePx >= 15) {
+            // gate banners in the owner's colour
+            var gcol = d.owner === 0 ? '#ffd34d'
+              : ((state.rivals[d.owner - 1] || {}).color || '#c9403d');
+            ctx.fillStyle = gcol;
+            [-0.34, 0.34].forEach(function (off) {
+              var bx3 = wcx + tilePx * off;
+              var sway = Math.sin(animClock * 2.6 + sg.x) * tilePx * 0.03;
+              ctx.beginPath();
+              ctx.moveTo(bx3, wbase - tilePx * 1.95);
+              ctx.lineTo(bx3 + tilePx * 0.3 + sway, wbase - tilePx * 1.82);
+              ctx.lineTo(bx3, wbase - tilePx * 1.68);
+              ctx.closePath(); ctx.fill();
+            });
+          }
           // Damaged: cracks + scorch so battered segments read.
           if (sg.hp < sg.maxHp * 0.62 && tilePx >= 13) {
             ctx.strokeStyle = 'rgba(25,18,12,0.85)';
@@ -781,6 +1035,9 @@
         var wp = d.party;
         var wx2 = sx(wp.x), wy2 = sy(wp.y + 10);
         shadow(ctx, wx2, wy2 - tilePx * 0.08, tilePx * 1.45);
+        if (animDt > 0 && tilePx > 13 && wp.phase !== 'battling')
+          spawnParticles('walk', wp.x - (wp.facing || 1) * 26, wp.y + 12,
+                         animDt, 1.6);
         ctx.save();
         if ((wp.facing || 1) < 0) {
           ctx.translate(wx2, 0); ctx.scale(-1, 1); ctx.translate(-wx2, 0);
@@ -794,7 +1051,7 @@
         ctx.lineTo(wx2 - tilePx * 0.12, wy2 - tilePx * 1.92);
         ctx.lineTo(wx2 - tilePx * 0.55, wy2 - tilePx * 1.78);
         ctx.closePath(); ctx.fill();
-        if (tilePx >= 17 && wp.cargo) {
+        if (tilePx >= 20 && wp.cargo) {
           ctx.font = 'bold ' + Math.round(tilePx * 0.42) +
             'px system-ui, sans-serif';
           ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
@@ -857,6 +1114,52 @@
           var bSprite = b.type === 'house' && ((b.x * 3 + b.y) % 2 === 0)
             ? 'house2' : b.type;
           drawSprite(ctx, bSprite, bcx, bbase, tilePx);
+          // v1.6 chimney smoke (houses/tavern/smithy/town hall):
+          // three deterministic puffs rising on the anim clock.
+          if (tilePx > 15 && (b.type === 'house' || b.type === 'tavern' ||
+              b.type === 'smithy' || b.type === 'townhall')) {
+            var chimX = bcx + tilePx * (b.type === 'townhall' ? 1.5 : 0.9) *
+                        drawScale;
+            var chimY = bbase - tilePx * (b.type === 'townhall' ? 4.4
+                        : b.type === 'smithy' ? 3.1 : 3.3) * drawScale;
+            for (var puff = 0; puff < 3; puff++) {
+              var pt = (animClock * 0.22 + puff / 3 +
+                        ((b.x * 7 + b.y * 3) % 10) / 10) % 1;
+              ctx.fillStyle = 'rgba(235,238,242,' +
+                (0.34 * (1 - pt)).toFixed(2) + ')';
+              ctx.beginPath();
+              ctx.arc(chimX + pt * tilePx * 0.55,
+                      chimY - pt * tilePx * 1.15,
+                      tilePx * (0.10 + pt * 0.20), 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          // Night window glow so the village reads alive after dark.
+          if (nightFrac > 0.3 && tilePx > 15 &&
+              (b.type === 'house' || b.type === 'tavern' ||
+               b.type === 'townhall' || b.type === 'library')) {
+            ctx.fillStyle = 'rgba(255,205,105,' +
+              (0.55 * nightFrac).toFixed(2) + ')';
+            [[-0.7, 1.15], [0.1, 1.3], [0.75, 1.1]].forEach(function (wo) {
+              ctx.fillRect(bcx + tilePx * wo[0] * drawScale,
+                           bbase - tilePx * wo[1] * drawScale,
+                           Math.max(2.5, tilePx * 0.16),
+                           Math.max(3, tilePx * 0.2));
+            });
+          }
+          if (b.type === 'farm' && tilePx > 14) {
+            // crop rows along the field front
+            ctx.strokeStyle = season === 'Winter'
+              ? 'rgba(240,248,255,0.5)' : 'rgba(120,84,36,0.55)';
+            ctx.lineWidth = Math.max(1.2, tilePx * 0.05);
+            ctx.beginPath();
+            for (var fr = 0; fr < 4; fr++) {
+              var fry = bbase - tilePx * (0.12 + fr * 0.22);
+              ctx.moveTo(bcx - tilePx * 2.9, fry);
+              ctx.lineTo(bcx + tilePx * 2.9, fry - tilePx * 0.1);
+            }
+            ctx.stroke();
+          }
           if (b.type === 'farm' && b.done && tilePx > 14) {
             // crop sway: gold-green strokes breathing over the field
             ctx.strokeStyle = 'rgba(232,195,61,0.55)';
@@ -931,7 +1234,7 @@
           ctx.fillStyle = '#ffd34d';
           ctx.fillText('Your village', bcx, bbase - tilePx * 5.2 * drawScale);
         }
-        if (CFG.NEW_BUILDINGS.indexOf(b.type) >= 0 && tilePx >= 20) {
+        if (CFG.NEW_BUILDINGS.indexOf(b.type) >= 0 && tilePx >= 24) {
           // v1.2 buildings carry a small name chip so their purpose
           // reads at phone zoom without tapping each one.
           var blabel = CFG.BUILDINGS[b.type].icon + ' ' + b.name;
@@ -939,10 +1242,12 @@
           ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
           var btw = ctx.measureText(blabel).width;
           var bly = bbase - tilePx * (b.type === 'well' ? 2.6 : 4.1) * drawScale;
-          ctx.fillStyle = 'rgba(0,0,0,0.62)';
-          ctx.fillRect(bcx - btw / 2 - 5, bly - 15, btw + 10, 16);
-          ctx.fillStyle = '#ffe9a8';
-          ctx.fillText(blabel, bcx, bly);
+          if (labelFree(bcx - btw / 2 - 5, bly - 15, btw + 10, 16, false)) {
+            ctx.fillStyle = 'rgba(0,0,0,0.62)';
+            ctx.fillRect(bcx - btw / 2 - 5, bly - 15, btw + 10, 16);
+            ctx.fillStyle = '#ffe9a8';
+            ctx.fillText(blabel, bcx, bly);
+          }
         }
         if (selected && selected.kind === 'building' && selected.id === b.id) {
           ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 2.5;
@@ -992,6 +1297,19 @@
             spawnParticles(played.anim, p.x, p.y + 8, animDt, rateMul);
         }
         var topY = pbase - personTile * (p.isKing || p.isRuler ? 1.30 : 1.16);
+        // Crown glint: a brief sparkle every few seconds.
+        if ((p.isKing || p.isRuler) && tilePx >= 18 &&
+            (animClock + (p.id || 0)) % 4.5 < 0.35) {
+          ctx.fillStyle = 'rgba(255,240,170,0.95)';
+          var gx3 = pcx + tilePx * 0.16, gy3 = topY + tilePx * 0.22;
+          var gs = tilePx * 0.16;
+          ctx.beginPath();
+          ctx.moveTo(gx3, gy3 - gs); ctx.lineTo(gx3 + gs * 0.28, gy3 - gs * 0.28);
+          ctx.lineTo(gx3 + gs, gy3); ctx.lineTo(gx3 + gs * 0.28, gy3 + gs * 0.28);
+          ctx.lineTo(gx3, gy3 + gs); ctx.lineTo(gx3 - gs * 0.28, gy3 + gs * 0.28);
+          ctx.lineTo(gx3 - gs, gy3); ctx.lineTo(gx3 - gs * 0.28, gy3 - gs * 0.28);
+          ctx.closePath(); ctx.fill();
+        }
         // Stage 2 state icons: praying king, resting/celebrating peasants.
         var stateIcon = d.party ? (d.party.kind === 'caravan' ? '🐴' : '⚔️')
           : d.rivalAgent && p.isRuler ? '👑'
@@ -1040,7 +1358,7 @@
           ctx.fillText(letters[p.carry.res], pcx + tilePx * 0.34, topY + 8.5);
         }
         if (p.name && !d.party && tilePx >= 10 &&
-            ((tilePx >= 24 && !isChild) || tilePx >= 36 || p.isKing ||
+            ((tilePx >= 28 && !isChild) || tilePx >= 40 || p.isKing ||
              (d.rivalAgent && p.isRuler) ||
              (selected && selected.kind === 'person' && selected.id === p.id))) {
           ctx.font = (p.isKing ? 'bold ' : '') + '11px system-ui, sans-serif';
@@ -1049,9 +1367,12 @@
           var label = p.isKing || (d.rivalAgent && p.isRuler)
             ? '👑 ' + p.name.replace(/^King /, '') : p.name;
           var tw = ctx.measureText(label).width;
-          ctx.fillRect(pcx - tw / 2 - 4, topY - 15, tw + 8, 15);
-          ctx.fillStyle = p.isKing ? '#ffd34d' : '#ffffff';
-          ctx.fillText(label, pcx, topY);
+          if (labelFree(pcx - tw / 2 - 4, topY - 15, tw + 8, 15,
+                        p.isKing || (d.rivalAgent && p.isRuler))) {
+            ctx.fillRect(pcx - tw / 2 - 4, topY - 15, tw + 8, 15);
+            ctx.fillStyle = p.isKing ? '#ffd34d' : '#ffffff';
+            ctx.fillText(label, pcx, topY);
+          }
         }
       }
     });
@@ -1102,6 +1423,60 @@
     if (frac > 0.68 && frac <= 0.82) { // dusk warmth
       ctx.fillStyle = 'rgba(255,140,50,0.07)';
       ctx.fillRect(0, 0, view.w, view.h);
+    }
+    // v1.6 weather: rain streaks in flood weather, falling snow
+    // in winter, birds circling the village by day. All capped,
+    // deterministic from the clock, skipped at region zoom.
+    if (!lowZoom && tilePx > 11) {
+      var activeKinds = state.events && state.events.active
+        ? state.events.active.map(function (e) { return e.kind; }) : [];
+      var raining = activeKinds.indexOf('flood') >= 0 ||
+                    activeKinds.indexOf('great_flood') >= 0;
+      if (raining) {
+        ctx.strokeStyle = 'rgba(170,205,255,0.55)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        for (var rd = 0; rd < 90; rd++) {
+          var rx = ((rd * 137.5 + time * 260) % (view.w + 60)) - 30;
+          var ry = ((rd * 89.3 + time * 620) % (view.h + 40)) - 20;
+          ctx.moveTo(rx, ry); ctx.lineTo(rx - 5, ry + 15);
+        }
+        ctx.stroke();
+      } else if (season === 'Winter') {
+        ctx.fillStyle = 'rgba(245,250,255,0.85)';
+        for (var sf = 0; sf < 70; sf++) {
+          var fx4 = ((sf * 113.7 + time * 34 +
+                      Math.sin(time + sf) * 14) % (view.w + 20)) - 10;
+          var fy4 = ((sf * 71.9 + time * 74) % (view.h + 20)) - 10;
+          ctx.beginPath();
+          ctx.arc(fx4, fy4, 1.4 + (sf % 3) * 0.7, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      if (nightFrac < 0.4 && season !== 'Winter') {
+        // birds: five specks wheeling over the village centre
+        var bcx2 = sx((m.start.x + 0.5) * TILE),
+            bcy2 = sy((m.start.y + 0.5) * TILE) - tilePx * 6;
+        if (bcx2 > -80 && bcx2 < view.w + 80 &&
+            bcy2 > -80 && bcy2 < view.h + 80) {
+          ctx.strokeStyle = 'rgba(30,36,48,0.75)';
+          ctx.lineWidth = Math.max(1.4, tilePx * 0.045);
+          for (var bd = 0; bd < 5; bd++) {
+            var ba = animClock * 0.16 + bd * 1.26;
+            var bx4 = bcx2 + Math.cos(ba) * tilePx * (3.4 + bd * 0.7);
+            var by4 = bcy2 + Math.sin(ba) * tilePx * 1.5 +
+                      Math.sin(animClock * 2 + bd * 2.1) * 3;
+            var flap = Math.sin(animClock * 9 + bd * 1.9) * tilePx * 0.14;
+            var bw2 = Math.max(5, tilePx * 0.3);
+            ctx.beginPath();
+            ctx.moveTo(bx4 - bw2, by4 - flap);
+            ctx.quadraticCurveTo(bx4 - bw2 * 0.4, by4 + 2, bx4, by4);
+            ctx.quadraticCurveTo(bx4 + bw2 * 0.4, by4 + 2,
+                                 bx4 + bw2, by4 - flap);
+            ctx.stroke();
+          }
+        }
+      }
     }
   }
 
@@ -1171,6 +1546,7 @@
                 BASELINES: BASELINES, baselineFor: baselineFor,
                 PERSON_SHADOW: PERSON_SHADOW,
                 personShadow: personShadow,
-                SPRITE_DRAW: SPRITE_DRAW, PERSON_DRAW: PERSON_DRAW,
+                SPRITE_DRAW: SPRITE_DRAW, ANIMAL_SIZE: ANIMAL_SIZE,
+                PERSON_DRAW: PERSON_DRAW,
                 KING_DRAW: KING_DRAW };
 })();

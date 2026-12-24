@@ -392,12 +392,21 @@
     if (f.food > 35 && kind !== 'food_low') list.push({ leaning: 'mercy', decree: 'rest',
       metric: 'rests',
       label: 'Let them rest and celebrate — a rested people love their king.' });
-    if (state.discovered.iron) list.push({ leaning: 'war', decree: 'mine_iron',
-      metric: 'iron',
-      label: 'Mine the iron — spears and militia strength begin in the seam.' });
-    if (state.discovered.gold) list.push({ leaning: 'wealth', decree: 'mine_gold',
-      metric: 'gold',
-      label: 'Mine the gold — wealth for trade, tribute and peace.' });
+    // v1.6: only counsel mining a seam that has a mine on it;
+    // otherwise counsel building the mine (wasted counsel before).
+    if (SC.living && SC.living.hasMine(state, 0, 'iron'))
+      list.push({ leaning: 'war', decree: 'mine_iron', metric: 'iron',
+        label: 'Mine the iron — spears and militia strength begin in the seam.' });
+    else if (state.discovered.iron && SC.living)
+      list.push({ leaning: 'war', decree: 'build_mine', metric: 'iron',
+        label: 'Sink a mine over the iron seam — spears begin in rock.' });
+    if (SC.living && SC.living.hasMine(state, 0, 'gold'))
+      list.push({ leaning: 'wealth', decree: 'mine_gold', metric: 'gold',
+        label: 'Mine the gold — wealth for trade, tribute and peace.' });
+    else if (state.discovered.gold && SC.living &&
+             SC.living.hasMine(state, 0, 'iron'))
+      list.push({ leaning: 'wealth', decree: 'build_mine', metric: 'gold',
+        label: 'Sink a second mine over the gold seam — wealth sleeps there.' });
     list.push({ leaning: 'exploration', decree: 'scout', metric: 'explored',
       label: 'Send scouts into the dark — know your world before it knows you.' });
     list.push({ leaning: 'devotion', decree: 'shrine', metric: 'faith',

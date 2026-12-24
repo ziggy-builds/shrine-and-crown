@@ -283,3 +283,46 @@ button { font-family: inherit; cursor: pointer; }
   #save-card .big-btn { min-height: 48px; }
   .slot-btns button { min-height: 44px; }
 }
+
+/* v1.6 Polish: HUD fit on a 412px phone. Badge on its own line so
+   it never truncates behind the minimap; toast moved below the
+   topbar (it covered the decree line); slimmer control column;
+   compact resources; prayer card buttons stay thumb-sized. */
+#title { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px;
+  white-space: normal; line-height: 1.15; }
+#version { white-space: nowrap; }
+#toast { top: auto; bottom: 252px; z-index: 35; max-width: 92%;
+  font-size: 14.5px; padding: 9px 14px; }
+#event-banner { z-index: 34; }
+@media (max-width: 520px) {
+  #topbar { max-width: calc(100% - 122px); padding: 6px 8px 5px; }
+  #title { font-size: 15px; }
+  #version { font-size: 10px; padding: 1px 5px; }
+  #resources { gap: 3px; margin-top: 4px; }
+  .res { font-size: 12.5px; padding: 2px 6px; border-radius: 7px; }
+  #decree-line { font-size: 12px; padding: 3px 7px; margin-top: 4px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #seedline { font-size: 10.5px; margin-top: 3px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #minimap { width: 88px; height: 88px; }
+  #controls { top: 132px; gap: 5px; }
+  .ctl { min-width: 58px; height: 38px; font-size: 13.5px;
+    background: rgba(24,18,10,0.80); border-radius: 10px; }
+  .ctl.wide { font-size: 12px; padding: 0 5px; }
+  #sheet-body { height: 166px; }
+  .tab { height: 42px; }
+  #sheet-toggle { height: 42px; }
+  #toast { bottom: 238px; }
+  #prayer { padding: 8px; }
+  #prayer-card { padding: 13px 13px 10px; }
+  .prayer-title { font-size: 19px; }
+  .prayer-text { font-size: 15.5px; padding: 9px 11px; margin: 10px 0; }
+  .advice-btn { min-height: 54px; font-size: 15px; padding: 10px 11px; }
+  #selection { bottom: 230px; }
+  #prayer-outcome { bottom: 232px; }
+}
+@media (min-width: 700px) { #toast { bottom: 24px; } }
+/* Log tier colours (v1.6): mega/minor events read at a glance. */
+.log-line.mega { color: #d9c2ff; font-weight: 700; }
+.log-line.minor { color: #b8e6a8; }
+.log-line.work { color: #cbbfa5; }

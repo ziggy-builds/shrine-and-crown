@@ -190,7 +190,7 @@
     var base = SC.CFG.STOCK_TARGETS;
     var mods = {
       decision: 1, pace: 1, shrine: 0.09, restBreak: 0.06,
-      scout: [10, 34], idleScout: 0.55,
+      scout: [10, 34], idleScout: 0.45, // v1.6
       stockTargets: { food: base.food, wood: base.wood, stone: base.stone,
                       iron: base.iron, gold: base.gold },
       decreeWeights: {}, caps: { farm: 0, house: 0, watchtower: 0 }
@@ -215,7 +215,7 @@
         paranoid:{build_quarry:1.4}, ambitious:{build_mine:1.7,build_stables:1.5,build_quarry:1.4},
         industrious:{build_quarry:1.8,build_mine:1.8,build_stables:1.5,build_dock:1.4},
         lazy:{build_quarry:0.45,build_mine:0.45,build_stables:0.5,build_dock:0.8},
-        kind:{build_dock:1.5,build_stables:1.3}, generous:{build_dock:1.4},
+        kind:{build_dock:1.5,build_stables:1.3,build_quarry:0.6}, generous:{build_dock:1.4,build_quarry:0.55},
         cautious:{build_quarry:1.3,build_dock:1.2}, cruel:{build_mine:1.5,build_quarry:1.4},
         pious:{build_dock:1.1}, stubborn:{build_quarry:1.2} }[id];
       if (LIVING_W) Object.keys(LIVING_W).forEach(function (d) {
@@ -241,7 +241,7 @@
     });
     mods.decision = clamp(mods.decision, 0.45, 3.2);
     mods.pace = clamp(mods.pace, 0.8, 1.3);
-    mods.idleScout = clamp(mods.idleScout, 0.12, 1);
+    mods.idleScout = clamp(mods.idleScout, 0.12, 1.6); // v1.6
     return mods;
   }
 
@@ -418,7 +418,10 @@
   }
   // Prerequisites for the v1.2 buildings (player village).
   function buildingAvailable(state, type) {
-    if (type === 'smithy') return !!(state.discovered && state.discovered.iron);
+    if (type === 'smithy') // v1.6: discovery alone deadlocked the
+      // decree (costs 10 iron, no mine to get it from)
+      return (SC.living && SC.living.hasMine(state, 0, 'iron')) ||
+             state.stock.iron >= 10;
     if (type === 'library')
       return SC.economy.population(state) >= 8;
     if (type === 'quarry') return !!depositSiteCached(state, 'stone');
@@ -484,7 +487,11 @@
         !SC.living.hasMine(state, 0, 'gold') &&
         (depositSiteCached(state, 'iron') || depositSiteCached(state, 'gold')))
       steps.push({ decree: 'build_mine', label: 'mine on the seam' });
-    if (state.discovered.iron && !has('smithy'))
+    else if (SC.living && SC.living.hasMine(state, 0, 'iron') &&
+        state.discovered.gold && !SC.living.hasMine(state, 0, 'gold') &&
+        depositSiteCached(state, 'gold'))
+      steps.push({ decree: 'build_mine', label: 'gold mine' });
+    if (buildingAvailable(state, 'smithy') && !has('smithy'))
       steps.push({ decree: 'build_smithy', label: 'smithy for spears' });
     if ((f.threat > 0.35 || f.raidMemory) && SC.walls &&
         SC.walls.info(state, 0).tier === 0)
@@ -562,7 +569,10 @@
       : housing - pop <= 5 ? 0.85
       : housing - pop <= 8 ? 0.22
       : 0.05; // spare roofs aplenty: even ambitious kings build other things
-    if (has(k, 'cautious') && foodFrac < 0.85) need.build_house *= 0.35;
+    // v1.6: caution must not veto roofs when people are
+    // already overcrowded (seed: housing 8, pop 13).
+    if (has(k, 'cautious') && foodFrac < 0.85 && housing - pop > 0)
+      need.build_house *= 0.35;
     need.fortify = towers >= cap.watchtower
       ? clamp(0.8 - stockFrac(state, 'stone'), 0.05, 0.7)
       : 0.55 + (towers === 0 ? 0.45 : 0);
@@ -571,15 +581,18 @@
       (s.food < 45 ? 0.9 : 0);
     need.stockpile_wood = clamp(1.3 - stockFrac(state, 'wood') * 1.15, 0.04, 1.4);
     need.stockpile_stone = clamp(1.3 - stockFrac(state, 'stone') * 1.15, 0.04, 1.4);
+    if (SC.living && !SC.living.hasMine(state, 0, 'stone'))
+      need.stockpile_stone *= 0.25; // v1.6: no quarry, no stone to pile
     need.scout = clamp(0.95 - exploredFrac * 1.6, 0.10, 0.95);
     // v1.4: walls/research/civic decrees compete; an ambitious king
     // still sends scouts into the unknown.
-    if (has(k, 'ambitious')) need.scout *= 1.25;
+    if (has(k, 'ambitious')) need.scout *= 1.6; // v1.6
+    if (has(k, 'lazy') || has(k, 'cautious')) need.scout *= 0.6;
     need.rest = s.food < 40 ? 0.05
-      : 0.26 + (state.dayFrac > 0.62 ? 0.18 : 0) +
+      : 0.34 + (state.dayFrac > 0.62 ? 0.18 : 0) +
         (foodFrac > 0.9 ? 0.25 : 0);
     // Stage 4: unrest and misery pull the king toward mercy — if he cares.
-    if (unrest > 28) need.rest += (unrest - 28) / 38 * resp;
+    if (unrest > 28) need.rest += (unrest - 28) / 30 * resp; // v1.6
     if (avgHappy < 50) need.rest += (50 - avgHappy) / 42 * resp;
     if (unrest > 45) need.stockpile_food += (unrest - 45) / 55 * resp;
     if (unrest > 55 && housing - pop <= 3) need.build_house += 0.8 * resp;
@@ -607,6 +620,8 @@
       : 0.10 + threat * 1.6 + Math.max(0, militiaWanted - militia) * 0.18;
     if (state.day < 6 && threat < 0.25) need.raise_militia *= 0.3;
     need.shrine = 0.30 + (k.faith < 35 ? 0.25 : 0);
+    if (has(k, 'pious')) need.shrine *= 1.8; // v1.6 divergence
+    if (has(k, 'greedy') || has(k, 'cruel')) need.shrine *= 0.5;
     // Stage 6 research: steady background ambition, never above a
     // crisis. A half-finished study pulls him back to finish it.
     need.research = 0;
@@ -614,12 +629,12 @@
     if (SC.research && SC.research.available(state, 0).length) {
       // v1.4: walls compete for decrees; study holds its own once
       // the village is established, especially with no art known.
-      need.research = state.day < 2 ? 0.22 : state.day < 5 ? 0.66 : 1.38;
+      need.research = state.day < 2 ? 0.22 : state.day < 5 ? 0.66 : 1.2; // v1.6
       var rsNow = SC.research.researchOf(state, 0);
       if (state.day > 6 && rsNow.known.length === 0 && !rsNow.current)
         need.research += 0.45;
       if (rsNow.current && rsNow.progress > 0) {
-        need.research += 1.1; studyActive = true;
+        need.research += 0.9; studyActive = true; // v1.6
       }
       if (rsNow.nudge) need.research += 0.30;
       if (s.food < 45 || unrest > 55) need.research *= 0.25;
@@ -720,19 +735,27 @@
     need.build_mine = 0; need.build_dock = 0;
     var plan = computePlan(state);
     if (countType(state, 'stables') < cap.stables)
-      need.build_stables = pop >= 9 ? 0.72 + threat * 0.4 : 0.08;
+      need.build_stables = pop >= 7 ? 0.6 + threat * 0.4 : 0.08; // v1.6
     if (SC.living && !SC.living.hasMine(state, 0, 'stone') &&
         !SC.living.mineUnderConstruction(state, 0, 'stone') &&
         depositSiteCached(state, 'stone'))
-      need.build_quarry = clamp(1.5 - stockFrac(state, 'stone'), 0.55, 1.9) +
-        (state.day < 3 ? -0.25 : 0.25);
+      // v1.6: floor raised — quarry was losing the decree lottery
+      // to research for 10+ days in 3/10 seeds (audit).
+      need.build_quarry = clamp(1.9 - stockFrac(state, 'stone'), 1.2, 2.3) +
+        (state.day < 3 ? -0.15 : 0.25);
     if (SC.living && (state.discovered.iron || state.discovered.gold) &&
         !SC.living.hasMine(state, 0, 'iron') &&
         !SC.living.hasMine(state, 0, 'gold') &&
         (depositSiteCached(state, 'iron') || depositSiteCached(state, 'gold')))
-      need.build_mine = 1.05 + threat * 0.4;
+      need.build_mine = 1.7 + threat * 0.4; // v1.6 was 1.05
+    else if (SC.living && SC.living.hasMine(state, 0, 'iron') &&
+        state.discovered.gold &&
+        !SC.living.hasMine(state, 0, 'gold') &&
+        !SC.living.mineUnderConstruction(state, 0, 'gold') &&
+        depositSiteCached(state, 'gold') && pop >= 10)
+      need.build_mine = 0.6; // v1.6 second mine: gold seam
     if (countType(state, 'dock') < cap.dock && buildingAvailable(state, 'dock'))
-      need.build_dock = pop >= 8 ? 0.42 + (foodFrac < 0.7 ? 0.35 : 0) : 0.06;
+      need.build_dock = pop >= 8 ? 0.65 + (foodFrac < 0.7 ? 0.35 : 0) : 0.06; // v1.6
     if (s.food < 40) {
       need.build_stables *= 0.35; need.build_quarry *= 0.6;
       need.build_mine *= 0.5;
@@ -741,8 +764,9 @@
     plan.forEach(function (step, i) {
       if (need[step.decree] !== undefined)
         need[step.decree] = Math.max(need[step.decree],
-          (1.55 - i * 0.28) * (step.decree === 'build_house' ||
-            step.decree === 'build_quarry' ? 1.25 : 1));
+          (step.decree === 'build_quarry' || step.decree === 'build_mine')
+            ? 2.6 // v1.6 plan mines/quarry actually happen
+            : (1.55 - i * 0.28) * (step.decree === 'build_house' ? 1.25 : 1));
     });
     if (underConstruction) { // one site at a time; gather meanwhile
       need.build_farm *= 0.15; need.build_house *= 0.15; need.fortify *= 0.3;
@@ -763,7 +787,7 @@
       var score = (0.12 + need[id]) * goalFactor * traitW;
       // Don't repeat the same decree forever — unless stubborn.
       if (k.decree && k.decree.id === id)
-        score *= id === 'research' ? 0.95 // study is a long project
+        score *= id === 'research' ? 0.85 // v1.6 study repeat penalty
                : (SC.king.DECREES[id].wall && SC.walls &&
                   SC.walls.info(state, 0).project) ? 0.9 // wall project
                : has(k, 'stubborn') ? 0.92 : 0.52;

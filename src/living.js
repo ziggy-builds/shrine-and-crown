@@ -219,7 +219,7 @@
     });
     var best = null;
     // Scan deposit tiles, score a footprint anchored near each.
-    var R = opts.maxDist || 95;
+    var R = opts.maxDist || 60; // v1.6
     var yLo = Math.max(2, Math.floor(centre.y - R)),
         yHi = Math.min(m.h - 3, Math.ceil(centre.y + R));
     var xLo = Math.max(2, Math.floor(centre.x - R)),
@@ -231,7 +231,7 @@
         if (idx === 0 && !opts.ignoreExplored && !state.explored[i0]) continue;
         if (taken[x + ',' + y]) continue;
         var dist = Math.hypot(x - centre.x, y - centre.y);
-        if (dist > (opts.maxDist || 95)) continue;
+        if (dist > (opts.maxDist || 60)) continue;
         // Try footprint placements that cover this tile.
         for (var oy = -fp.h + 1; oy <= 0; oy += 2)
         for (var ox = -fp.w + 1; ox <= 0; ox += 2) {
@@ -248,13 +248,17 @@
                        m.node[i] !== N.PINE) { ok = false; break; }
           }
           if (!ok || amt < 60) continue;
+          // v1.6 reserve caps so seams deplete and second
+          // quarries/mines eventually matter.
+          amt = Math.min(amt, res === 'stone' ? 900
+                              : res === 'iron' ? 600 : 400);
           // No overlap with existing buildings.
           var clash = SC.buildings.list(state, idx).some(function (b) {
             return bx < b.x + b.w && bx + fp.w > b.x &&
                    by < b.y + b.h && by + fp.h > b.y;
           });
           if (clash) continue;
-          var score = amt * 2.2 - dist * 6;
+          var score = Math.min(amt, 600) * 1.2 - dist * 14; // v1.6 nearer wins
           if (!best || score > best.score)
             best = { x: bx, y: by, amt: Math.round(amt), tiles: tiles,
                      tx: x, ty: y, score: score, dist: dist };

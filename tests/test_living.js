@@ -1,4 +1,4 @@
-/* SHRINE & CROWN — v1.5 Living World tests: tiered events,
+/* SHRINE & CROWN — v1.6 Polish tests: tiered events,
    faster population, unrest causes, merchant wagons, layout v2,
    hunting/fishing/stables/animals, mines over deposits, king
    plan/forecast, old-save migration. */
@@ -25,8 +25,8 @@ function fresh(seed) {
 
 console.log('— version + catalogue —');
 {
-  ok(SC.VERSION === 'SHRINE & CROWN — Stage 6 · v1.5 Living World',
-     'version marker v1.5 Living World', SC.VERSION);
+  ok(SC.VERSION === 'SHRINE & CROWN — Stage 6 · v1.6 Polish',
+     'version marker v1.6 Polish', SC.VERSION);
   const cat = SC.events.catalogue || {};
   const minor = Object.keys(cat).filter(k => cat[k].tier === 'minor');
   const major = Object.keys(cat).filter(k => cat[k].tier === 'major');

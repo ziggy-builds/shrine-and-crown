@@ -1647,6 +1647,13 @@
         .sort(function (a, b) { return b.health - a.health; })[0];
       if (recruit) {
         recruit.militia = true;
+        // v1.6: release any construction site he was building,
+        // or it freezes with progress 0 forever.
+        state.buildings.forEach(function (b) {
+          if (b.builderId === recruit.id) b.builderId = null;
+        });
+        if (recruit.task && recruit.task.type === 'build')
+          recruit.task = null;
         recruit.job = 'Soldier';
         recruit.task = null; recruit.carry = null; recruit.waitT = 0;
         log(state, '⚔️ ' + recruit.name + ' takes up a spear in the ' +

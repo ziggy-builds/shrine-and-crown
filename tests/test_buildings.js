@@ -48,8 +48,8 @@ function addAt(s, type, idx) {
 }
 
 console.log('— catalogue —');
-ok(SC.VERSION === 'SHRINE & CROWN — Stage 6 · v1.5 Living World',
-   'version marker v1.5 Living World', SC.VERSION);
+ok(SC.VERSION === 'SHRINE & CROWN — Stage 6 · v1.6 Polish',
+   'version marker v1.6 Polish', SC.VERSION);
 ok(NEW.length === 9, 'nine new buildings (v1.2 eight + stables)');
 for (const t of NEW) {
   const d = CFG.BUILDINGS[t];
@@ -62,10 +62,14 @@ for (const t of NEW) {
 console.log('— prereqs + caps —');
 {
   const s = rich(SC.economy.createGame('pre'));
-  s.discovered.iron = false;
-  ok(!SC.king.buildingAvailable(s, 'smithy'), 'smithy locked before iron found');
-  s.discovered.iron = true;
-  ok(SC.king.buildingAvailable(s, 'smithy'), 'smithy unlocks with iron');
+  // v1.6: smithy needs an iron mine or 10 iron in store —
+  // discovery alone deadlocked the decree (costs 10 iron).
+  s.discovered.iron = true; s.stock.iron = 0;
+  ok(!SC.king.buildingAvailable(s, 'smithy'),
+     'smithy locked on iron discovery alone');
+  s.stock.iron = 10;
+  ok(SC.king.buildingAvailable(s, 'smithy'),
+     'smithy unlocks with 10 iron in store');
   ok(!SC.king.buildingAvailable(s, 'library'),
      'library locked below pop 8 (pop ' + SC.economy.population(s) + ')');
   while (SC.economy.population(s) < 8) {
@@ -318,7 +322,7 @@ console.log('— sprites: base-pad audit + bundle —');
        t + '.png present (' + buf.length + ' B)');
   }
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  ok(html.includes('v1.5 Living World'), 'bundle carries v1.4 marker');
+  ok(html.includes('v1.6 Polish'), 'bundle carries v1.4 marker');
   // v1.4: budget raised to ~1.5MB for the wall sprites + walls.js
   // (wall PNGs palette-quantized to ~23KB total to stay inside it).
   ok(html.length <= 1.65 * 1024 * 1024,

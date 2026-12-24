@@ -1,4 +1,4 @@
-# SHRINE & CROWN — Stage 6 · v1.5 Living World (complete)
+# SHRINE & CROWN — Stage 6 · v1.6 Polish (complete)
 
 A 2D top-down god simulation for the web browser. You are the god. You
 watch over a small civilization — **you never control anyone directly.**
@@ -12,7 +12,7 @@ rebellion, and rival villages with trade, alliances and war.
 
 ## Play it
 
-Open `index.html` (or `~/workspace/Shrine-and-Crown-v1.5.html`) in
+Open `index.html` (or `~/workspace/Shrine-and-Crown-v1.6.html`) in
 any browser — phone or desktop. It is one self-contained file: no
 server, no CDN, no dependencies, works from `file://`.
 
@@ -302,7 +302,17 @@ arts by day 25 (lazy kings may know none; that is who they are).
     faster population + rebalanced unrest, visible merchant
     wagons, town-layout v2 (lanes/gardens/districts), hunting/
     fishing/stables/animals, mines built over deposits, king
-    project plan + forecast, rival memory ← this build
+    project plan + forecast, rival memory
+12. ✅ **v1.6 Polish** — phone HUD fit (badge/toast/controls),
+    paved plaza + cobbled streets with edge stones/jetty ends,
+    market stalls, banner poles + night lamps, chimney smoke,
+    gate banners, birds, seasons on the land (autumn/snow/
+    blossom/rain), bigger animals, label declutter; decree-
+    lottery fixes so quarries/mines actually happen (10/8/8 of
+    10 sensible villages, was 9/6/1), smithy deadlock and gold-
+    mine gating fixed, two critical bugs fixed (unstuck teleport
+    dropped peasants in the sea; builder recruited to militia
+    froze construction) ← this build
 
 ## Project layout
 
@@ -351,6 +361,9 @@ shrine-and-crown/
     balance_walls.js 10 seeds x 25 days + forced raid comparison
     test_living.js v1.5 events/pop/unrest/wagons/layout/animals/mines/plan
     balance_living.js 10x25 sensible/silence/cruel vs v1.4
+    test_polish.js  v1.6 HUD/animals/log tiers/decree fixes/bugs
+    balance_polish.js 10x25 curves sensible/silence/cruel vs v1.5
+    cdp_polish.js   before/after phone screenshots + fps probe
     cdp_living.js  wagon/village/hunter/mine/mega/layout screenshots
     cdp_walls.js    walled village / gate raid / rival screenshots
     cdp_scale.js    default/grown/region/world screenshots + fps
@@ -369,7 +382,7 @@ Android file viewer.
 ## Rebuild & verify
 
 ```bash
-python3 build.py   # also writes ~/workspace/Shrine-and-Crown-v1.5.html
+python3 build.py   # also writes ~/workspace/Shrine-and-Crown-v1.6.html
 node tests/test_stage1.js   # 44 checks
 node tests/test_stage2.js   # 21 checks
 node tests/test_stage3.js   # 29 checks

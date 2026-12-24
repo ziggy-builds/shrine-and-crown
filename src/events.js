@@ -543,7 +543,7 @@
   // ---------- v1.5 minor events (instant, small real effects) ----------
   function minorDone(state, kind, msg, bannerText, detail) {
     var ev = instantEv(kind);
-    log(state, msg, 'event');
+    log(state, msg, 'minor');
     banner(state, bannerText, 'event', 'minor');
     record(state, ev, detail || '');
     return ev;
@@ -853,7 +853,7 @@
       { quarantine: false, spreadT: 14 });
     log(state, '☠️ THE GREAT PLAGUE: a black sickness sweeps the ' +
       'village — ' + (names.join(', ') || 'many') +
-      ' taken ill at once. Bells toll; doors stay shut.', 'event');
+      ' taken ill at once. Bells toll; doors stay shut.', 'mega');
     banner(state, '☠️ THE GREAT PLAGUE — ' + names.length + ' taken ill',
       'event', 'mega');
     rivalRipple(state, 'great_plague', 1.8);
@@ -868,7 +868,7 @@
     log(state, '🌊 THE GREAT FLOOD: the river takes the low fields ' +
       'whole — ' + d.foodLoss + ' food ruined' +
       (d.hit.length ? ', the ' + d.hit.join(', ') + ' battered' : '') +
-      '. Boats where carts should be.', 'event');
+      '. Boats where carts should be.', 'mega');
     banner(state, '🌊 THE GREAT FLOOD — fields and stores drowned',
       'event', 'mega');
     rivalRipple(state, 'great_flood', 1.7);
@@ -894,7 +894,7 @@
     var ev = startActive(state, 'earthquake', { hit: hit });
     log(state, '🫨 EARTHQUAKE: the ground rolls like a sea — the ' +
       (hit.join(', ') || 'village') + ' cracked and leaning. ' +
-      'Aftershocks rumble; +' + rubble + ' stone in rubble.', 'event');
+      'Aftershocks rumble; +' + rubble + ' stone in rubble.', 'mega');
     banner(state, '🫨 EARTHQUAKE — buildings cracked across the village',
       'event', 'mega');
     rivalRipple(state, 'earthquake', 1.6);
@@ -908,7 +908,7 @@
     var ev = startActive(state, 'comet_omen', {});
     log(state, '☄️ COMET OMEN: a great comet hangs over the shrine ' +
       'night after night. Prophets and doom-sayers multiply; ' +
-      'everyone watches the king for a sign.', 'event');
+      'everyone watches the king for a sign.', 'mega');
     banner(state, '☄️ A comet omen hangs over the village', 'event', 'mega');
     rivalRipple(state, 'comet_omen', 0.8);
     record(state, ev, 'omen in the sky');
@@ -942,7 +942,7 @@
                 'on the village, seizing ') +
       stolenFood + ' food, ' + stolenWood + ' wood' +
       (stolenGold ? ' and ' + stolenGold + ' gold' : '') +
-      '. They camp in sight, demanding tribute.', 'event');
+      '. They camp in sight, demanding tribute.', 'mega');
     banner(state, '⚔️ WARLORD HORDE — ' + stolenFood + ' food seized',
       'event', 'mega');
     rivalRipple(state, 'warlord_horde', 1.5);
@@ -970,7 +970,7 @@
     var ev = startActive(state, 'royal_envoy', { gold: gold, food: food });
     log(state, '👑 ROYAL ENVOY: banners, trumpets, and a sealed gift — +' +
       gold + ' gold and +' + food + ' food, with the crown\'s regards ' +
-      'for a rising village.', 'event');
+      'for a rising village.', 'mega');
     banner(state, '👑 Royal envoy — +' + gold + ' gold, +' + food + ' food',
       'event', 'mega');
     record(state, ev, '+' + gold + ' gold');
@@ -983,7 +983,7 @@
       (state.village.eventShock || 0) - 6);
     var ev = startActive(state, 'golden_age', {});
     log(state, '🌅 GOLDEN AGE: full fields, full cradles, full hearts. ' +
-      'Work flies, children multiply, and the village glows.', 'event');
+      'Work flies, children multiply, and the village glows.', 'mega');
     banner(state, '🌅 GOLDEN AGE — the village flourishes', 'event', 'mega');
     rivalRipple(state, 'golden_age', -1);
     record(state, ev, 'golden days');
@@ -994,7 +994,7 @@
     morale(state, -7); shock(state, 9);
     var ev = startActive(state, 'long_winter', {});
     log(state, '🥶 THE LONG WINTER: snow on snow, and no thaw in ' +
-      'sight. Stores shrink fast; work crawls; hearths are life.', 'event');
+      'sight. Stores shrink fast; work crawls; hearths are life.', 'mega');
     banner(state, '🥶 THE LONG WINTER — stores shrink, work crawls',
       'event', 'mega');
     rivalRipple(state, 'long_winter', 1.6);

@@ -5,7 +5,7 @@
   'use strict';
   var SC = (typeof window !== 'undefined' ? window : globalThis).SC =
     (typeof window !== 'undefined' ? window : globalThis).SC || {};
-  SC.VERSION = 'SHRINE & CROWN — Stage 6 · v1.5 Living World';
+  SC.VERSION = 'SHRINE & CROWN — Stage 6 · v1.6 Polish';
   SC.CFG = {
     MAP_W: 288, MAP_H: 288, TILE: 32,
     DAY_SECONDS: 90,               // one in-game day at 1x
@@ -15,13 +15,13 @@
     KING_SPEED: 82,
     SIGHT_PEASANT: 10, SIGHT_KING: 10, SIGHT_BUILDING: 12,
     EAT_PER_PERSON_DAY: 7,         // food eaten per person per day
-    CARRY: { wood: 8, stone: 6, food: 8, farmFood: 12, iron: 5, gold: 4 },
+    CARRY: { wood: 8, stone: 6, food: 8, farmFood: 12, iron: 5, gold: 5 }, // v1.6 gold 4->5
     WORK_SECONDS: 4.5,             // one gather action
     FARM_WORK_SECONDS: 9,          // one farm harvest cycle
     NODE_AMOUNT: { tree: 90, pine: 90, stone: 120, iron: 160, gold: 120 },
     // Base stock targets. Stage 2: each king's traits scale these
     // (greedy hoards, generous shares) — see king.js computeMods.
-    STOCK_TARGETS: { food: 140, wood: 100, stone: 55, iron: 35, gold: 25 },
+    STOCK_TARGETS: { food: 140, wood: 100, stone: 55, iron: 45, gold: 32 }, // v1.6 iron/gold targets up
     BUILDINGS: {
       townhall: { name: 'Town Hall', icon: '🏛️', w: 6, h: 4, cost: {}, buildSeconds: 0, housing: 0,
                   effect: 'Heart of the village; gatherers haul here.' },
@@ -42,8 +42,8 @@
                   buildSeconds: 62, housing: 0, cap: 1, goal: 'grow',
                   effect: 'Woodcutters haul 30% more wood per trip (village-wide).' },
       smithy:   { name: 'Smithy', icon: '⚒️', w: 4, h: 4, cost: { wood: 50, stone: 40, iron: 10 },
-                  buildSeconds: 68, housing: 0, cap: 1, goal: 'defend', prereq: 'iron discovered',
-                  effect: 'Militia strength +25%; stone/iron/gold hauls +25%. Needs iron discovered.' },
+                  buildSeconds: 68, housing: 0, cap: 1, goal: 'defend', prereq: 'iron mine',
+                  effect: 'Militia strength +25%; stone/iron/gold hauls +25%. Needs an iron mine (or 10 iron).' },
       market:   { name: 'Market', icon: '🧺', w: 6, h: 4, cost: { wood: 60, stone: 20, gold: 3 },
                   buildSeconds: 60, housing: 0, cap: 1, goal: 'grow',
                   effect: 'Trade caravans bring 25% more payment; +1 gold/day in market dues.' },
@@ -81,7 +81,7 @@
     NEW_BUILDINGS: ['granary', 'sawmill', 'smithy', 'market',
                     'tavern', 'barracks', 'well', 'library', 'stables'],
     FOOD_SOFT_CAP: 240,           // spoilage above this without a granary
-    FOOD_SPOIL_PER_DAY: 0.10,     // fraction of the excess lost per day
+    FOOD_SPOIL_PER_DAY: 0.13, // v1.6 surplus check     // fraction of the excess lost per day
     PLANNER: { maxFarms: 3, maxHouses: 7, maxWatchtowers: 1, tickSeconds: 1 },
     // Stage 4 people: 1 in-game day = 1 year of age. Population is
     // capped for performance; houses/farms caps rise with growth.

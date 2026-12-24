@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Bundle SHRINE & CROWN v1.5 Living World into ONE self-contained HTML file.
+"""Bundle SHRINE & CROWN v1.6 Polish into ONE self-contained HTML file.
 Concatenates src/*.js (plain scripts on window.SC, no ES modules),
 inlines src/style.css, and embeds assets/sprites/*.png as base64 data URIs.
-Outputs: index.html (here) and ~/workspace/Shrine-and-Crown-v1.5.html
+Outputs: index.html (here) and ~/workspace/Shrine-and-Crown-v1.6.html
 (Earlier stage delivery files are left untouched.)
 The result works opened directly as file:// — zero dependencies, no server.
 """
-import base64, os, shutil, sys
+import base64, os, re, shutil, sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 MODULES = ["config.js", "rng.js", "mapgen.js", "king.js", "research.js",
@@ -46,18 +46,22 @@ def main():
         code = read(os.path.join("src", mod))
         # v1.5 bundle budget: strip full-line comments + blank lines
         # from the shipped bundle only (sources keep their docs).
-        lines = [ln for ln in code.splitlines()
+        lines = [ln.strip() for ln in code.splitlines()
                  if ln.strip() and not ln.strip().startswith("//")]
-        js_parts.append(f"\n/* ===== src/{mod} ===== */\n" +
-                        "\n".join(lines))
+        js_parts.append("\n".join(lines))
     html = read(os.path.join("src", "template.html"))
-    html = html.replace("/*__CSS__*/", read(os.path.join("src", "style.css")))
+    css = re.sub(r"/\*.*?\*/", "", read(os.path.join("src", "style.css")), flags=re.S)
+    css = "\n".join(ln.rstrip() for ln in css.splitlines() if ln.strip())
+    html = html.replace("/*__CSS__*/", css)
     html = html.replace("/*__JS__*/", "\n".join(js_parts))
+    # v1.6 bundle budget: drop blank lines from shipped HTML.
+    html = "\n".join(ln.rstrip() for ln in html.splitlines()
+                     if ln.strip())
     assert "/*__" not in html, "unreplaced placeholder in template"
     out = os.path.join(ROOT, "index.html")
     with open(out, "w", encoding="utf-8") as f:
         f.write(html)
-    versioned = os.path.expanduser("~/workspace/Shrine-and-Crown-v1.5.html")
+    versioned = os.path.expanduser("~/workspace/Shrine-and-Crown-v1.6.html")
     shutil.copyfile(out, versioned)
     print(f"sprites: {len(SPRITES)} PNGs, {total // 1024} KB raw")
     print(f"built {out} ({os.path.getsize(out) // 1024} KB)")

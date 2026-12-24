@@ -69,7 +69,7 @@
   var started = false;        // a world has been chosen/continued
   var saveStatus = '';
   var saveConfirm = null;
-  var lastAutosaveAt = 0, lastAutosaveDay = 0;
+  var lastAutosaveAt = 0, lastAutosaveDay = 0, autosaveQueued = false;
   function currentSummary() {
     return state && started ? SC.save.summaryOf(state) : null;
   }
@@ -439,9 +439,20 @@
       var simDt = dt * speed, steps = Math.max(1, Math.ceil(simDt / 0.05));
       for (var i = 0; i < steps; i++) SC.ai.tick(state, simDt / steps);
       // Stage 6 autosave: every ~30s and on day rollover.
-      if (state.day !== lastAutosaveDay) autosaveNow('dawn');
-      else if (performance.now() - lastAutosaveAt > 30000)
-        autosaveNow('timer');
+      // v1.6: defer to idle time — serialize is ~26ms on desktop
+      // at pop 20 and a visible hitch on a phone mid-frame.
+      if (state.day !== lastAutosaveDay ||
+          performance.now() - lastAutosaveAt > 30000) {
+        if (!autosaveQueued) {
+          autosaveQueued = true;
+          var queueSave = window.requestIdleCallback ||
+            function (fn) { setTimeout(fn, 0); };
+          queueSave(function () {
+            autosaveQueued = false;
+            autosaveNow('timer');
+          }, { timeout: 4000 });
+        }
+      }
     }
     if (followId !== null) {
       var p = state.peasants.concat([state.king])

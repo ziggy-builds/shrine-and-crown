@@ -1,4 +1,4 @@
-/* SHRINE & CROWN — v1.5 Living World tests: ring geometry (core inside,
+/* SHRINE & CROWN — v1.6 Polish tests: ring geometry (core inside,
    farm/sawmill outside, gates on streets), pathfinding truth
    (through gates, blocked through walls), segment-by-segment
    building, siege/breach/repair, stone upgrade prereq, rival
@@ -24,8 +24,8 @@ function fresh(seed) { return SC.economy.createGame(seed); }
 console.log('— version + defaults —');
 {
   const s = fresh('walls-ver');
-  ok(SC.VERSION === 'SHRINE & CROWN — Stage 6 · v1.5 Living World',
-     'version marker v1.5 Living World', SC.VERSION);
+  ok(SC.VERSION === 'SHRINE & CROWN — Stage 6 · v1.6 Polish',
+     'version marker v1.6 Polish', SC.VERSION);
   const inf = SC.walls.info(s, 0);
   ok(inf.tier === 0 && inf.segments === 0 && !inf.intact,
      'new game starts unwalled');

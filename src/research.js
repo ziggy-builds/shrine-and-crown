@@ -176,8 +176,14 @@
   // studying alone still makes progress, so it can never stall forever.
   function tick(state, dt) {
     var rs = ensure(state);
-    if (!state.king.decree || state.king.decree.id !== 'research') return;
-    if (!rs.current) { if (!start(state, 0)) return; }
+    var decreeOn = state.king.decree &&
+                   state.king.decree.id === 'research';
+    if (!rs.current) {
+      if (!decreeOn || !start(state, 0)) return;
+    }
+    // v1.6: notes keep trickling at quarter pace when the decree
+    // rotates away — study no longer stalls for days (audit:
+    // 100/150 after 6 days, research decree kept losing).
     var scholarWorking = false;
     if (rs.scholarId !== null && SC.people) {
       var p = SC.people.personById(state, rs.scholarId);
@@ -185,7 +191,8 @@
                           p.task.phase === 'work');
     }
     var pace = state.king.mods ? state.king.mods.pace : 1;
-    rs.progress += dt * pace * (scholarWorking ? 1.35 : 0.55) *
+    rs.progress += dt * pace * (decreeOn ? 1 : 0.25) *
+      (scholarWorking ? 1.35 : 0.55) *
       SC.buildings.effects(state, 0).researchMul; // v1.2 library
     if (rs.progress >= rs.total) complete(state, 0);
   }

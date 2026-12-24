@@ -476,6 +476,19 @@
           if (m.terrain[i] === T.FERTILE) fertile++;
         }
         if (!ok) continue;
+        // v1.6: ring zoning is a hard rule on the first pass —
+        // a -160 score penalty still won when every outside
+        // candidate was invalid (farm inside ring, 1/8 seeds).
+        if (pass === 0 && wallRing) {
+          var cIn = SC.walls.insideRing(wallRing,
+            Math.round(x0 + def.w / 2), Math.round(y0 + def.h / 2));
+          var outsideType = type === 'farm' || type === 'sawmill' ||
+            type === 'stables' || type === 'quarry' ||
+            type === 'mine' || type === 'dock' ||
+            type === 'watchtower';
+          if (outsideType && cIn) continue;
+          if (!outsideType && !cIn) continue;
+        }
         // Door tile (front-centre, south) must stay walkable.
         var doorX = x0 + Math.floor(def.w / 2), doorY = y0 + def.h;
         if (doorY >= m.h - 1) continue;
@@ -697,9 +710,9 @@
   }
   // How hard the current decree pushes each gathering job.
   function decreeJobWeights(state) {
-    var w = { wood: 1, stone: 1, food: 1, farm: 1, scout: 0, iron: 0.7, gold: 0.7, hunt: 0.8, fish: 0.8 };
+    var w = { wood: 1, stone: 1, food: 1, farm: 1, scout: 0, iron: 1, gold: 1, hunt: 0.8, fish: 0.8 }; // v1.6
     var d = state.king.decree && state.king.decree.id;
-    if (d === 'stockpile_food') { w.food = 2.3; w.farm = 2.3; w.wood = 0.55; w.stone = 0.45; }
+    if (d === 'stockpile_food') { w.food = 2.3; w.farm = 2.3; w.hunt = 1.8; w.fish = 1.8; w.wood = 0.55; w.stone = 0.45; }
     else if (d === 'stockpile_wood') { w.wood = 2.4; w.stone = 0.5; w.food = 0.7; }
     else if (d === 'stockpile_stone') { w.stone = 2.6; w.wood = 0.6; w.food = 0.7; }
     else if (d === 'build_farm') { w.wood = 1.9; w.food = 0.9; }
@@ -711,7 +724,6 @@
     else if (d === 'raise_militia') { w.food = 1.15; w.iron = 1.5; }
     else if (d === 'build_quarry') { w.wood = 2.0; w.food = 0.75; }
     else if (d === 'build_mine') { w.wood = 2.0; w.stone = 1.4; w.food = 0.75; }
-    else if (d === 'stockpile_food') { w.hunt = 1.8; w.fish = 1.8; }
     else if (d === 'raise_palisade' || d === 'extend_walls') {
       w.wood = 2.5; w.stone = 0.5; w.food = 0.8;
     }
@@ -881,7 +893,11 @@
     state.buildings.forEach(function (b) {
       if (!b.done && b.builderId !== null && b.builderId !== p.id) {
         var builder = SC.people ? SC.people.personById(state, b.builderId) : null;
-        if (!builder || !SC.people.ableToWork(builder)) b.builderId = null;
+        // v1.6: a builder recruited to militia froze construction
+        // forever (militia branch returns before building).
+        if (!builder || builder.militia || builder.sick ||
+            builder.leaving || !SC.people.ableToWork(builder))
+          b.builderId = null;
       }
     });
     var site = state.buildings.filter(function (b) {
@@ -1459,12 +1475,22 @@
         state.peasants.length;
       var up = state.peasants[state._unstuckI];
       var uth = townHall(state);
-      if (up && uth && !(up.task && up.task.type === 'flee')) {
+      if (up && uth && !(up.task && up.task.type === 'flee') &&
+          !up.moving && !(up.path && up.pathI < up.path.length)) {
         var ut = tileOf(up);
         var doorX = uth.x + 3, doorY = uth.y + uth.h;
-        if (!findPath(state, ut.x, ut.y, doorX, doorY)) {
-          up.x = doorX + 0.5; up.y = doorY + 0.5;
-          up.path = null; up.task = null;
+        // Standing in water / inside a building is never valid,
+        // even if A* can route out of it.
+        var stranded =
+          state.map.terrain[ut.y * state.map.w + ut.x] === SC.T.WATER ||
+          state.blocked[ut.y * state.map.w + ut.x];
+        if ((stranded || !findPath(state, ut.x, ut.y, doorX, doorY)) &&
+            walkable(state, doorX, doorY)) {
+          // v1.6 CRITICAL fix: tile coords were used as pixels,
+          // dropping peasants in the sea at tile (3,5) forever.
+          up.x = (doorX + 0.5) * CFG.TILE;
+          up.y = (doorY + 0.5) * CFG.TILE;
+          up.path = null; up.task = null; up.waitT = 0.2;
         }
       }
     }
